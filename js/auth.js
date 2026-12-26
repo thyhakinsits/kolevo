@@ -9,7 +9,7 @@
  *
  * IMPORTANT SECURITY NOTES:
  * - Only PUBLIC browser keys belong in this file.
- * - NEVER put CLERK_SECRET_KEY, CLERK_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY,
+ * - NEVER put CLERK_SECRET_KEY, CLERK_WEBHOOK_SECRET, SUPABASE_SECRET_KEY,
  *   or any `sk_*` / `sb_secret_*` / `whsec_*` value in frontend code.
  */
 (function () {
