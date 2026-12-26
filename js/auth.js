@@ -1,16 +1,15 @@
 /**
- * KOLEVO Authentication & Supabase Third-Party Auth Module
+ * KOLEVO Authentication Module — Supabase Auth
  * Pure Vanilla JavaScript (no frameworks, no build-time secrets).
  *
- * Authentication provider: Clerk (single source of truth for identity & sessions).
- * Database client: Supabase JS v2 configured with Clerk's native third-party auth
- * `accessToken` callback so every authenticated query carries a fresh Clerk JWT
- * compatible with Supabase Row Level Security (RLS). Supabase Auth is disabled.
+ * Authentication & Database provider: standalone KOLEVO Supabase project.
+ * Supports Email/Password sign-up & sign-in, Google OAuth, email verification
+ * (magic link + 6-digit OTP code), resend verification, password reset & update,
+ * persistent sessions, and authenticated API calls via Supabase Bearer JWTs.
  *
  * IMPORTANT SECURITY NOTES:
- * - Only PUBLIC browser keys belong in this file.
- * - NEVER put CLERK_SECRET_KEY, CLERK_WEBHOOK_SECRET, SUPABASE_SECRET_KEY,
- *   or any `sk_*` / `sb_secret_*` / `whsec_*` value in frontend code.
+ * - Only PUBLIC browser keys belong in this file (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`).
+ * - NEVER put `SUPABASE_SECRET_KEY`, `service_role`, or any private secret in frontend code.
  */
 (function() {
     "use strict";
@@ -18,57 +17,60 @@
     const PLACEHOLDER_PREFIX = "REPLACE_WITH_";
 
     const DEFAULT_CONFIG = {
-        // Public Clerk publishable key (starts with "pk_test_" or "pk_live_")
-        CLERK_PUBLISHABLE_KEY: "REPLACE_WITH_CLERK_PUBLISHABLE_KEY",
-        // Optional: override derived Clerk Frontend API URL if using a custom proxy domain
-        CLERK_FRONTEND_API_URL: "",
         // Public Supabase Project URL (e.g. "https://<project-ref>.supabase.co")
         SUPABASE_URL: "REPLACE_WITH_SUPABASE_PROJECT_URL",
         // Public Supabase Publishable (or anon) key — NEVER a service_role or secret key
         SUPABASE_PUBLISHABLE_KEY: "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY",
-        // Local/production app routes (canonical production domain prevents Account Portal fallbacks)
-        LOGIN_URL: "https://kolevo.vercel.app/login.html",
-        REGISTER_URL: "https://kolevo.vercel.app/register.html",
-        APP_URL: "https://kolevo.vercel.app/app.html",
+        // Local/production app routes (resolved dynamically against current origin)
+        LOGIN_PATH: "./login.html",
+        REGISTER_PATH: "./register.html",
+        APP_PATH: "./app.html",
     };
 
     // Optional override via global object set before loading this script
     const runtimeConfig = Object.assign({},
         DEFAULT_CONFIG,
         typeof window.KOLEVO_AUTH_CONFIG === "object" && window.KOLEVO_AUTH_CONFIG ?
-        window.KOLEVO_AUTH_CONFIG : {}
+        window.KOLEVO_AUTH_CONFIG :
+        {}
     );
 
-    const CLERK_SDK_VERSION = "6.50.6";
     const SUPABASE_SDK_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+    const RECOVERY_FLAG_KEY = "kolevo_password_recovery_pending";
 
     let initPromise = null;
-    let clerkInstance = null;
     let supabaseClient = null;
     let supabaseLoadPromise = null;
+    let currentSession = null;
+    let authSubscription = null;
+    let recoveryDetected = false;
     let lastInitError = null;
+    const authListeners = [];
 
     /* ------------------------------------------------------------------------
        Validation & Safe Helpers
        ------------------------------------------------------------------------ */
     function isPlaceholder(value) {
         const str = String(value || "").trim();
-        return !str || str.startsWith(PLACEHOLDER_PREFIX) || str === "YOUR_CLERK_PUBLISHABLE_KEY" || str === "YOUR_SUPABASE_URL" || str === "YOUR_SUPABASE_PUBLISHABLE_KEY";
+        return (!str ||
+            str.startsWith(PLACEHOLDER_PREFIX) ||
+            str === "YOUR_SUPABASE_URL" ||
+            str === "YOUR_SUPABASE_PUBLISHABLE_KEY"
+        );
     }
 
     function looksLikeSecretKey(value) {
         const str = String(value || "").trim();
         return (
-            /^sk_(test|live)_/i.test(str) ||
             /^sb_secret_/i.test(str) ||
-            /^whsec_/i.test(str) ||
-            /service_role/i.test(str)
+            /service_role/i.test(str) ||
+            /^sk_(test|live)_/i.test(str) ||
+            /^whsec_/i.test(str)
         );
     }
 
     function assertNoSecretsInConfig() {
         const checks = [
-            ["CLERK_PUBLISHABLE_KEY", runtimeConfig.CLERK_PUBLISHABLE_KEY],
             ["SUPABASE_URL", runtimeConfig.SUPABASE_URL],
             ["SUPABASE_PUBLISHABLE_KEY", runtimeConfig.SUPABASE_PUBLISHABLE_KEY],
         ];
@@ -108,12 +110,6 @@
         }
     }
 
-    function isClerkConfigured() {
-        const key = String(runtimeConfig.CLERK_PUBLISHABLE_KEY || "").trim();
-        if (isPlaceholder(key) || looksLikeSecretKey(key)) return false;
-        return /^pk_(test|live)_/.test(key);
-    }
-
     function isSupabaseConfigured() {
         const url = String(runtimeConfig.SUPABASE_URL || "").trim();
         const key = String(runtimeConfig.SUPABASE_PUBLISHABLE_KEY || "").trim();
@@ -123,7 +119,6 @@
 
     function getConfigStatus() {
         const missing = [];
-        if (!isClerkConfigured()) missing.push("CLERK_PUBLISHABLE_KEY");
         if (!isSupabaseConfigured()) {
             if (isPlaceholder(runtimeConfig.SUPABASE_URL) || !isValidHttpUrl(runtimeConfig.SUPABASE_URL)) {
                 missing.push("SUPABASE_URL");
@@ -133,34 +128,14 @@
             }
         }
         return {
-            clerkConfigured: isClerkConfigured(),
             supabaseConfigured: isSupabaseConfigured(),
-            clerkReady: Boolean(clerkInstance && clerkInstance.loaded),
             supabaseReady: Boolean(supabaseClient),
             missing: missing,
             error: lastInitError,
         };
     }
 
-    function deriveClerkFrontendApi(publishableKey) {
-        if (runtimeConfig.CLERK_FRONTEND_API_URL && isValidHttpUrl(runtimeConfig.CLERK_FRONTEND_API_URL)) {
-            return String(runtimeConfig.CLERK_FRONTEND_API_URL).replace(/\/+$/, "");
-        }
-        const raw = String(publishableKey || "").trim();
-        const match = raw.match(/^pk_(?:test|live)_(.+)$/);
-        if (!match) return "";
-        try {
-            const b64 = match[1].replace(/-/g, "+").replace(/_/g, "/");
-            const padded = b64 + "===".slice((b64.length + 3) % 4);
-            const decoded = atob(padded).replace(/\$$/, "").trim();
-            if (!decoded || /[^a-zA-Z0-9.-]/.test(decoded)) return "";
-            return "https://" + decoded;
-        } catch (_err) {
-            return "";
-        }
-    }
-
-    function loadScriptOnce(src, attributes, existingSelector) {
+    function loadScriptOnce(src, existingSelector) {
         return new Promise(function(resolve, reject) {
             const existing = existingSelector ? document.querySelector(existingSelector) : null;
             if (existing) {
@@ -169,7 +144,9 @@
                     return;
                 }
                 existing.addEventListener("load", function() { resolve(); }, { once: true });
-                existing.addEventListener("error", function() { reject(new Error("Failed to load script: " + src)); }, { once: true });
+                existing.addEventListener("error", function() {
+                    reject(new Error("Failed to load script: " + src));
+                }, { once: true });
                 return;
             }
 
@@ -177,17 +154,12 @@
             script.src = src;
             script.async = true;
             script.crossOrigin = "anonymous";
-            if (attributes && typeof attributes === "object") {
-                Object.keys(attributes).forEach(function(attr) {
-                    script.setAttribute(attr, String(attributes[attr]));
-                });
-            }
             script.addEventListener("load", function() {
                 script.setAttribute("data-loaded", "true");
                 resolve();
             }, { once: true });
             script.addEventListener("error", function() {
-                reject(new Error("Could not load external SDK from " + src));
+                reject(new Error("Could not load Supabase SDK from " + src));
             }, { once: true });
             document.head.appendChild(script);
         });
@@ -195,23 +167,24 @@
 
     function formatAuthError(err) {
         if (!err) return "Authentication failed. Please try again.";
-        if (err.errors && Array.isArray(err.errors) && err.errors.length) {
-            const first = err.errors[0];
-            return String(first.longMessage || first.message || "Authentication failed. Please try again.");
+        const raw = String(err.message || err.error_description || err.error || "").trim();
+        if (!raw) return "Authentication failed. Please try again.";
+        if (/invalid login credentials/i.test(raw)) {
+            return "Incorrect email or password. Please check your credentials and try again.";
         }
-        if (err.message) return String(err.message);
-        return "Authentication failed. Please try again.";
-    }
-
-    function splitFullName(fullName) {
-        const cleaned = String(fullName || "").trim().replace(/\s+/g, " ");
-        if (!cleaned) return { firstName: "", lastName: "" };
-        const idx = cleaned.indexOf(" ");
-        if (idx === -1) return { firstName: cleaned, lastName: "" };
-        return {
-            firstName: cleaned.slice(0, idx),
-            lastName: cleaned.slice(idx + 1).trim(),
-        };
+        if (/email not confirmed/i.test(raw)) {
+            return "Your email address has not been verified yet. Check your inbox or request a new verification email.";
+        }
+        if (/user already registered/i.test(raw)) {
+            return "An account with this email address already exists. Try signing in instead.";
+        }
+        if (/password should be at least/i.test(raw)) {
+            return raw;
+        }
+        if (/otp.*expired|token has expired|invalid.*token/i.test(raw)) {
+            return "That verification code is invalid or expired. Request a new one and try again.";
+        }
+        return raw;
     }
 
     function absoluteUrl(relativeOrAbsolute) {
@@ -224,38 +197,84 @@
         return parsed.href;
     }
 
-    function getAllowedRedirectOrigins(urls) {
-        const seen = {};
-        const list = [];
-
-        function add(raw) {
-            try {
-                const origin = new URL(raw, window.location.href).origin;
-                if (origin && origin !== "null" && !seen[origin]) {
-                    seen[origin] = true;
-                    list.push(origin);
-                }
-            } catch (_err) { /* ignore invalid URL */ }
-        }
-        if (typeof window !== "undefined" && window.location && window.location.origin) {
-            add(window.location.origin);
-        }
-        (urls || []).forEach(add);
-        return list;
-    }
-
     function clearLegacyLocalSessionMarkers() {
         try {
             localStorage.removeItem("kolevo_demo_session_v2");
             sessionStorage.removeItem("kolevo_demo_session_v2");
+            sessionStorage.removeItem(RECOVERY_FLAG_KEY);
         } catch (_err) { /* ignore storage errors */ }
+    }
+
+    function markRecoveryPending(pending) {
+        recoveryDetected = Boolean(pending);
+        try {
+            if (pending) sessionStorage.setItem(RECOVERY_FLAG_KEY, "1");
+            else sessionStorage.removeItem(RECOVERY_FLAG_KEY);
+        } catch (_err) { /* ignore */ }
+    }
+
+    function isPasswordRecoveryPending() {
+        if (recoveryDetected) return true;
+        try {
+            return sessionStorage.getItem(RECOVERY_FLAG_KEY) === "1";
+        } catch (_err) {
+            return false;
+        }
+    }
+
+    function emitAuthChange(event, session) {
+        for (let i = 0; i < authListeners.length; i++) {
+            try {
+                authListeners[i](event, session, getCurrentUser());
+            } catch (_err) { /* ignore listener errors */ }
+        }
+    }
+
+    function onAuthStateChange(listener) {
+        if (typeof listener !== "function") return function() {};
+        authListeners.push(listener);
+        return function() {
+            const idx = authListeners.indexOf(listener);
+            if (idx !== -1) authListeners.splice(idx, 1);
+        };
+    }
+
+    function mapSupabaseUser(u) {
+        if (!u || !u.id) return null;
+        const meta = u.user_metadata && typeof u.user_metadata === "object" ? u.user_metadata : {};
+        const appMeta = u.app_metadata && typeof u.app_metadata === "object" ? u.app_metadata : {};
+        const email = String(u.email || "").trim();
+        const fullName =
+            String(meta.full_name || meta.name || "").trim() ||
+            String(meta.username || "").trim() ||
+            (email ? email.split("@")[0] : "Student");
+        const avatarUrl = sanitizeImageUrl(meta.avatar_url || meta.picture || "");
+        const providers = Array.isArray(appMeta.providers) ?
+            appMeta.providers.slice() :
+            appMeta.provider ?
+            [String(appMeta.provider)] :
+            [];
+
+        return {
+            id: u.id,
+            fullName: fullName,
+            firstName: fullName.split(/\s+/)[0] || "Student",
+            lastName: fullName.split(/\s+/).slice(1).join(" "),
+            email: email,
+            emailConfirmed: Boolean(u.email_confirmed_at),
+            username: String(meta.username || "").trim(),
+            imageUrl: avatarUrl,
+            providers: providers,
+            metadata: meta,
+            createdAt: u.created_at || "",
+        };
     }
 
     /* ------------------------------------------------------------------------
        Same-Origin Public Config Hydration (fetches ONLY publishable keys)
        ------------------------------------------------------------------------ */
     async function hydratePublicConfigFromServer() {
-        if (isClerkConfigured() && isSupabaseConfigured()) return;
+        if (isSupabaseConfigured()) return;
         try {
             const res = await fetch("./api/config", {
                 method: "GET",
@@ -266,122 +285,24 @@
             const data = await res.json();
             if (!data || typeof data !== "object") return;
 
-            if (!isClerkConfigured() && typeof data.clerkPublishableKey === "string") {
-                const pk = data.clerkPublishableKey.trim();
-                if (/^pk_(test|live)_/.test(pk) && !looksLikeSecretKey(pk)) {
-                    runtimeConfig.CLERK_PUBLISHABLE_KEY = pk;
-                }
-            }
             if (isPlaceholder(runtimeConfig.SUPABASE_URL) && typeof data.supabaseUrl === "string") {
                 const url = data.supabaseUrl.trim();
                 if (isValidHttpUrl(url)) runtimeConfig.SUPABASE_URL = url;
             }
-            if (isPlaceholder(runtimeConfig.SUPABASE_PUBLISHABLE_KEY) && typeof data.supabasePublishableKey === "string") {
+            if (
+                isPlaceholder(runtimeConfig.SUPABASE_PUBLISHABLE_KEY) &&
+                typeof data.supabasePublishableKey === "string"
+            ) {
                 const spk = data.supabasePublishableKey.trim();
                 if (spk && !looksLikeSecretKey(spk)) runtimeConfig.SUPABASE_PUBLISHABLE_KEY = spk;
             }
         } catch (_err) {
-            // Static-only hosting has no /api/config; leave placeholders intact cleanly.
+            // Static-only hosting without /api/config leaves placeholders intact cleanly.
         }
     }
 
     /* ------------------------------------------------------------------------
-       Clerk SDK Bootstrap
-       ------------------------------------------------------------------------ */
-    function init() {
-        if (initPromise) return initPromise;
-
-        initPromise = (async function() {
-            lastInitError = null;
-            assertNoSecretsInConfig();
-            await hydratePublicConfigFromServer();
-            assertNoSecretsInConfig();
-
-            if (!isClerkConfigured()) {
-                return getConfigStatus();
-            }
-
-            const publishableKey = String(runtimeConfig.CLERK_PUBLISHABLE_KEY).trim();
-            const frontendApi = deriveClerkFrontendApi(publishableKey);
-            if (!frontendApi) {
-                throw new Error("Could not determine Clerk Frontend API URL from CLERK_PUBLISHABLE_KEY.");
-            }
-
-            const sdkUrl = frontendApi + "/npm/@clerk/clerk-js@" + CLERK_SDK_VERSION + "/dist/clerk.browser.js";
-            await loadScriptOnce(
-                sdkUrl, { "data-clerk-publishable-key": publishableKey },
-                'script[data-clerk-publishable-key]'
-            );
-
-            if (!window.Clerk) {
-                throw new Error("Clerk SDK loaded, but window.Clerk is unavailable.");
-            }
-
-            if (!window.Clerk.loaded) {
-                const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
-                const registerUrl = absoluteUrl(runtimeConfig.REGISTER_URL);
-                const appUrl = absoluteUrl(runtimeConfig.APP_URL);
-                await window.Clerk.load({
-                    signInUrl: loginUrl,
-                    signUpUrl: registerUrl,
-                    signInFallbackRedirectUrl: appUrl,
-                    signUpFallbackRedirectUrl: appUrl,
-                    signInForceRedirectUrl: appUrl,
-                    signUpForceRedirectUrl: appUrl,
-                    allowedRedirectOrigins: getAllowedRedirectOrigins([loginUrl, registerUrl, appUrl]),
-                });
-            }
-
-            clerkInstance = window.Clerk;
-            return getConfigStatus();
-        })().catch(function(err) {
-            lastInitError = formatAuthError(err);
-            return getConfigStatus();
-        });
-
-        return initPromise;
-    }
-
-    function getClerk() {
-        return clerkInstance;
-    }
-
-    function isAuthenticated() {
-        return Boolean(clerkInstance && clerkInstance.user && clerkInstance.session);
-    }
-
-    function getCurrentUser() {
-        if (!isAuthenticated()) return null;
-        const u = clerkInstance.user;
-        const primaryEmail =
-            (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress) ||
-            (Array.isArray(u.emailAddresses) && u.emailAddresses[0] && u.emailAddresses[0].emailAddress) ||
-            "";
-        const fullName =
-            String(u.fullName || "").trim() || [u.firstName, u.lastName].filter(Boolean).join(" ").trim() ||
-            u.username ||
-            (primaryEmail ? primaryEmail.split("@")[0] : "Student");
-
-        return {
-            id: u.id,
-            fullName: fullName,
-            firstName: u.firstName || fullName.split(/\s+/)[0] || "Student",
-            lastName: u.lastName || "",
-            email: primaryEmail,
-            username: u.username || "",
-            imageUrl: sanitizeImageUrl(u.imageUrl),
-            unsafeMetadata: u.unsafeMetadata && typeof u.unsafeMetadata === "object" ? u.unsafeMetadata : {},
-        };
-    }
-
-    async function getSessionToken() {
-        await init();
-        if (!isAuthenticated()) return null;
-        return clerkInstance.session.getToken();
-    }
-
-    /* ------------------------------------------------------------------------
-       Supabase Client (Clerk Third-Party Auth — Supabase Auth Disabled)
+       Supabase SDK Bootstrap & Persistent Auth Session
        ------------------------------------------------------------------------ */
     async function loadSupabaseSdk() {
         if (window.supabase && typeof window.supabase.createClient === "function") {
@@ -389,7 +310,7 @@
         }
         if (!supabaseLoadPromise) {
             supabaseLoadPromise = loadScriptOnce(
-                SUPABASE_SDK_CDN, {},
+                SUPABASE_SDK_CDN,
                 'script[src*="supabase-js"]'
             ).then(function() {
                 if (!window.supabase || typeof window.supabase.createClient !== "function") {
@@ -401,92 +322,236 @@
         return supabaseLoadPromise;
     }
 
+    function detectUrlRecoveryHint() {
+        try {
+            const search = new URLSearchParams(window.location.search);
+            if (search.get("auth") === "recovery" || search.get("type") === "recovery") {
+                return true;
+            }
+            const hashStr = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
+            if (hashStr) {
+                const hashParams = new URLSearchParams(hashStr);
+                if (hashParams.get("type") === "recovery") {
+                    return true;
+                }
+            }
+        } catch (_err) { /* ignore URL parse issues */ }
+        return false;
+    }
+
+    function init() {
+        if (initPromise) return initPromise;
+
+        initPromise = (async function() {
+            lastInitError = null;
+            assertNoSecretsInConfig();
+            await hydratePublicConfigFromServer();
+            assertNoSecretsInConfig();
+
+            if (!isSupabaseConfigured()) {
+                return getConfigStatus();
+            }
+
+            if (detectUrlRecoveryHint()) {
+                markRecoveryPending(true);
+            }
+
+            const sdk = await loadSupabaseSdk();
+            if (!supabaseClient) {
+                supabaseClient = sdk.createClient(
+                    String(runtimeConfig.SUPABASE_URL).trim(),
+                    String(runtimeConfig.SUPABASE_PUBLISHABLE_KEY).trim(), {
+                        auth: {
+                            persistSession: true,
+                            autoRefreshToken: true,
+                            detectSessionInUrl: true,
+                            flowType: "pkce",
+                        },
+                    }
+                );
+
+                const listenerResult = supabaseClient.auth.onAuthStateChange(function(event, session) {
+                    currentSession = session || null;
+                    if (event === "PASSWORD_RECOVERY") {
+                        markRecoveryPending(true);
+                    } else if (event === "SIGNED_OUT") {
+                        markRecoveryPending(false);
+                    }
+                    emitAuthChange(event, currentSession);
+                });
+                authSubscription =
+                    listenerResult && listenerResult.data ? listenerResult.data.subscription : null;
+            }
+
+            const sessionRes = await supabaseClient.auth.getSession();
+            if (sessionRes.error) {
+                lastInitError = formatAuthError(sessionRes.error);
+            } else {
+                currentSession = sessionRes.data ? sessionRes.data.session : null;
+            }
+
+            return getConfigStatus();
+        })().catch(function(err) {
+            lastInitError = formatAuthError(err);
+            return getConfigStatus();
+        });
+
+        return initPromise;
+    }
+
     async function getSupabaseClient() {
         await init();
-        assertNoSecretsInConfig();
-
         if (!isSupabaseConfigured()) {
             throw new Error(
-                "Supabase is not configured yet. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in js/auth.js."
+                "Supabase Auth is not configured yet. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY."
             );
         }
-
-        if (supabaseClient) return supabaseClient;
-
-        const sdk = await loadSupabaseSdk();
-        // Native Clerk -> Supabase third-party auth integration:
-        // Supabase receives the live Clerk JWT on every request for RLS evaluation.
-        // Supabase Auth session storage and refresh remain explicitly disabled.
-        supabaseClient = sdk.createClient(
-            String(runtimeConfig.SUPABASE_URL).trim(),
-            String(runtimeConfig.SUPABASE_PUBLISHABLE_KEY).trim(), {
-                accessToken: async function() {
-                    if (!clerkInstance || !clerkInstance.session) return null;
-                    return clerkInstance.session.getToken();
-                },
-                auth: {
-                    persistSession: false,
-                    autoRefreshToken: false,
-                    detectSessionInUrl: false,
-                },
-            }
-        );
+        if (!supabaseClient) {
+            throw new Error(lastInitError || "Supabase Auth failed to initialize.");
+        }
         return supabaseClient;
     }
 
-    /* ------------------------------------------------------------------------
-       Clerk Authentication Operations
-       ------------------------------------------------------------------------ */
-    function requireClerkReady() {
-        if (!isClerkConfigured()) {
+    function requireSupabaseReady() {
+        if (!isSupabaseConfigured()) {
             throw new Error(
-                "Clerk is not configured yet. Replace CLERK_PUBLISHABLE_KEY in js/auth.js with your Clerk publishable key (pk_test_... or pk_live_...)."
+                "Supabase Auth is not configured yet. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in your environment."
             );
         }
-        if (!clerkInstance) {
-            throw new Error(lastInitError || "Clerk failed to initialize. Check your publishable key and allowed origins.");
+        if (!supabaseClient) {
+            throw new Error(
+                lastInitError || "Supabase Auth failed to initialize. Check your Supabase URL and publishable key."
+            );
         }
+    }
+
+    function isAuthenticated() {
+        return Boolean(currentSession && currentSession.user && currentSession.access_token);
+    }
+
+    function getCurrentUser() {
+        if (!isAuthenticated()) return null;
+        return mapSupabaseUser(currentSession.user);
+    }
+
+    async function getSessionToken() {
+        await init();
+        if (!supabaseClient) return null;
+        const res = await supabaseClient.auth.getSession();
+        if (res.error) return null;
+        currentSession = res.data ? res.data.session : null;
+        return currentSession && currentSession.access_token ? currentSession.access_token : null;
+    }
+
+    /* ------------------------------------------------------------------------
+       Auth Callback & Route Guard Helpers
+       ------------------------------------------------------------------------ */
+    function stripAuthParamsFromUrl() {
+        try {
+            const url = new URL(window.location.href);
+            const keys = ["code", "error", "error_code", "error_description", "auth", "type"];
+            let changed = false;
+            for (let i = 0; i < keys.length; i++) {
+                if (url.searchParams.has(keys[i])) {
+                    url.searchParams.delete(keys[i]);
+                    changed = true;
+                }
+            }
+            if (url.hash && /access_token=|refresh_token=|error_description=|type=recovery/.test(url.hash)) {
+                url.hash = "";
+                changed = true;
+            }
+            if (changed) {
+                window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+            }
+        } catch (_err) { /* ignore history errors */ }
     }
 
     async function handleRedirectCallbackIfPresent() {
         await init();
-        if (!clerkInstance) return { handled: false };
-        const params = new URLSearchParams(window.location.search);
-        if (params.get("sso") !== "callback") return { handled: false };
+        if (!supabaseClient) return { handled: false };
 
-        const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
-        const registerUrl = absoluteUrl(runtimeConfig.REGISTER_URL);
-        const appUrl = absoluteUrl(runtimeConfig.APP_URL);
+        const search = new URLSearchParams(window.location.search);
+        const hashStr = window.location.hash ? window.location.hash.replace(/^#/, "") : "";
+        const hashParams = new URLSearchParams(hashStr);
 
-        // Explicitly supply KOLEVO routes for every v6 callback branch so Clerk never
-        // falls back to the hosted Account Portal (accounts.dev).
-        await clerkInstance.handleRedirectCallback({
-            signInUrl: loginUrl,
-            signUpUrl: registerUrl,
-            signInFallbackRedirectUrl: appUrl,
-            signUpFallbackRedirectUrl: appUrl,
-            signInForceRedirectUrl: appUrl,
-            signUpForceRedirectUrl: appUrl,
-            redirectUrl: appUrl,
-            continueSignUpUrl: registerUrl,
-            verifyEmailAddressUrl: registerUrl,
-            firstFactorUrl: loginUrl,
-            secondFactorUrl: loginUrl,
-            resetPasswordUrl: loginUrl,
-        });
-        return { handled: true, authenticated: isAuthenticated() };
+        const errDesc = search.get("error_description") || hashParams.get("error_description");
+        const errCode = search.get("error") || hashParams.get("error");
+        if (errDesc || errCode) {
+            stripAuthParamsFromUrl();
+            throw new Error(errDesc || errCode || "Authentication could not be completed.");
+        }
+
+        const isRecovery =
+            search.get("auth") === "recovery" ||
+            search.get("type") === "recovery" ||
+            hashParams.get("type") === "recovery" ||
+            isPasswordRecoveryPending();
+
+        const code = search.get("code");
+        let exchanged = false;
+        if (code) {
+            // With detectSessionInUrl: true, supabase-js may already have exchanged the code.
+            const existing = await supabaseClient.auth.getSession();
+            if (existing.data && existing.data.session) {
+                currentSession = existing.data.session;
+                exchanged = true;
+            } else {
+                const res = await supabaseClient.auth.exchangeCodeForSession(code);
+                if (res.error) {
+                    stripAuthParamsFromUrl();
+                    throw res.error;
+                }
+                currentSession = res.data ? res.data.session : null;
+                exchanged = true;
+            }
+        }
+
+        const hasHashTokens = Boolean(hashParams.get("access_token") || hashParams.get("refresh_token"));
+        if (hasHashTokens || isRecovery || exchanged) {
+            const latest = await supabaseClient.auth.getSession();
+            if (latest.data && latest.data.session) {
+                currentSession = latest.data.session;
+            }
+            if (isRecovery) {
+                markRecoveryPending(true);
+            }
+            stripAuthParamsFromUrl();
+            return {
+                handled: true,
+                authenticated: isAuthenticated(),
+                recovery: isRecovery,
+            };
+        }
+
+        return { handled: false, authenticated: isAuthenticated(), recovery: false };
     }
 
     async function requireAuth(options) {
         const opts = options || {};
-        const loginUrl = opts.loginUrl || runtimeConfig.LOGIN_URL;
+        const loginUrl = opts.loginUrl || runtimeConfig.LOGIN_PATH;
         const status = await init();
-        if (!status.clerkConfigured) {
+        if (!status.supabaseConfigured) {
             return { configured: false, authenticated: false, status: status };
         }
-        if (!status.clerkReady) {
+        if (!status.supabaseReady) {
             return { configured: true, authenticated: false, status: status, error: status.error };
         }
+
+        // Handle email confirmation / OAuth redirects landing directly on app.html
+        try {
+            const cb = await handleRedirectCallbackIfPresent();
+            if (cb.recovery && isAuthenticated()) {
+                window.location.replace(withQueryParam(loginUrl, "auth", "recovery"));
+                return { configured: true, authenticated: false, status: status, recovery: true };
+            }
+        } catch (err) {
+            return { configured: true, authenticated: false, status: status, error: formatAuthError(err) };
+        }
+
+        const latest = await supabaseClient.auth.getSession();
+        currentSession = latest.data ? latest.data.session : null;
+
         if (!isAuthenticated()) {
             clearLegacyLocalSessionMarkers();
             if (opts.redirect !== false) {
@@ -497,174 +562,313 @@
         return { configured: true, authenticated: true, user: getCurrentUser(), status: status };
     }
 
+    /* ------------------------------------------------------------------------
+       Supabase Authentication Operations
+       ------------------------------------------------------------------------ */
     async function signIn(params) {
         await init();
-        requireClerkReady();
+        requireSupabaseReady();
 
-        const identifier = String((params && params.identifier) || "").trim();
+        const rawEmail = String(
+            (params && (params.email || params.identifier)) || ""
+        ).trim();
         const password = String((params && params.password) || "");
-        if (!identifier || !password) {
-            throw new Error("Please enter both your email/username and password.");
+
+        if (!rawEmail || !password) {
+            throw new Error("Please enter both your email address and password.");
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+            throw new Error("Please enter a valid email address.");
         }
 
-        const res = await clerkInstance.client.signIn.create({
-            identifier: identifier,
+        const res = await supabaseClient.auth.signInWithPassword({
+            email: rawEmail,
             password: password,
         });
 
-        if (res.status === "complete" && res.createdSessionId) {
-            await clerkInstance.setActive({ session: res.createdSessionId });
-            return { status: "complete", user: getCurrentUser() };
+        if (res.error) {
+            const err = new Error(formatAuthError(res.error));
+            if (/email not confirmed/i.test(String(res.error.message || ""))) {
+                err.code = "email_not_confirmed";
+                err.email = rawEmail;
+            }
+            throw err;
         }
 
-        return { status: res.status || "incomplete", raw: res };
+        currentSession = res.data ? res.data.session : null;
+        if (!currentSession || !currentSession.user) {
+            throw new Error("Sign-in succeeded, but no active session was returned.");
+        }
+        markRecoveryPending(false);
+        return { status: "complete", user: getCurrentUser() };
     }
 
     async function signInWithGoogle() {
         await init();
-        requireClerkReady();
+        requireSupabaseReady();
 
-        const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
-        const completeUrl = absoluteUrl(runtimeConfig.APP_URL);
-        const callbackUrl = withQueryParam(loginUrl, "sso", "callback");
-
-        await clerkInstance.client.signIn.authenticateWithRedirect({
-            strategy: "oauth_google",
-            redirectUrl: callbackUrl,
-            redirectUrlComplete: completeUrl,
+        const redirectTo = absoluteUrl(runtimeConfig.APP_PATH);
+        const res = await supabaseClient.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+                redirectTo: redirectTo,
+                queryParams: {
+                    access_type: "offline",
+                    prompt: "select_account",
+                },
+            },
         });
+
+        if (res.error) {
+            throw res.error;
+        }
+        return res.data;
     }
 
     async function signUp(params) {
         await init();
-        requireClerkReady();
+        requireSupabaseReady();
 
         const data = params || {};
-        const names = splitFullName(data.fullName);
-        const payload = {
-            firstName: names.firstName,
-            lastName: names.lastName,
-            emailAddress: String(data.email || "").trim(),
-            password: String(data.password || ""),
-        };
+        const email = String(data.email || "").trim();
+        const password = String(data.password || "");
+        const fullName = String(data.fullName || "").trim();
         const username = String(data.username || "").trim();
-        if (username) payload.username = username;
-        if (data.unsafeMetadata && typeof data.unsafeMetadata === "object") {
-            payload.unsafeMetadata = data.unsafeMetadata;
+
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            throw new Error("Please enter a valid email address.");
+        }
+        if (password.length < 8) {
+            throw new Error("Password must be at least 8 characters long.");
         }
 
-        const res = await clerkInstance.client.signUp.create(payload);
+        const meta = Object.assign({},
+            data.metadata && typeof data.metadata === "object" ? data.metadata : {}, {
+                full_name: fullName,
+                username: username,
+            }
+        );
 
-        if (res.status === "complete" && res.createdSessionId) {
+        const res = await supabaseClient.auth.signUp({
+            email: email,
+            password: password,
+            options: {
+                emailRedirectTo: absoluteUrl(runtimeConfig.APP_PATH),
+                data: meta,
+            },
+        });
+
+        if (res.error) {
+            throw res.error;
+        }
+
+        // Supabase returns an empty identities array when email already exists and confirmation is enabled.
+        const user = res.data ? res.data.user : null;
+        if (user && Array.isArray(user.identities) && user.identities.length === 0) {
+            throw new Error("An account with this email address already exists. Please sign in instead.");
+        }
+
+        currentSession = res.data ? res.data.session : null;
+        if (currentSession && currentSession.user) {
             return {
                 status: "complete",
-                createdSessionId: res.createdSessionId,
                 requiresVerification: false,
+                email: email,
+                user: getCurrentUser(),
             };
         }
 
-        if (res.status === "missing_requirements") {
-            const unverified = Array.isArray(res.unverifiedFields) ? res.unverifiedFields : [];
-            if (unverified.indexOf("email_address") !== -1) {
-                await clerkInstance.client.signUp.prepareEmailAddressVerification({
-                    strategy: "email_code",
-                });
-                return {
-                    status: "needs_email_verification",
-                    requiresVerification: true,
-                    email: payload.emailAddress,
-                };
-            }
-            return {
-                status: "missing_requirements",
-                requiresVerification: false,
-                missingFields: Array.isArray(res.missingFields) ? res.missingFields : [],
-                unverifiedFields: unverified,
-            };
-        }
-
-        return { status: res.status || "incomplete", requiresVerification: false };
+        return {
+            status: "needs_email_verification",
+            requiresVerification: true,
+            email: email,
+        };
     }
 
-    async function verifyEmailCode(code) {
+    async function verifyEmailCode(paramsOrCode, optionalEmail) {
         await init();
-        requireClerkReady();
+        requireSupabaseReady();
 
-        const trimmed = String(code || "").trim();
-        if (!trimmed) throw new Error("Enter the verification code sent to your email.");
+        const isObj = paramsOrCode && typeof paramsOrCode === "object";
+        const code = String(isObj ? paramsOrCode.code || "" : paramsOrCode || "").trim();
+        const email = String(isObj ? paramsOrCode.email || "" : optionalEmail || "").trim();
 
-        const res = await clerkInstance.client.signUp.attemptEmailAddressVerification({
-            code: trimmed,
+        if (!code) throw new Error("Enter the verification code sent to your email.");
+        if (!email) throw new Error("Missing email address for verification. Try signing up or logging in again.");
+
+        const res = await supabaseClient.auth.verifyOtp({
+            email: email,
+            token: code,
+            type: "signup",
         });
 
-        if (res.status === "complete" && res.createdSessionId) {
-            await clerkInstance.setActive({ session: res.createdSessionId });
+        if (res.error) {
+            throw res.error;
+        }
+
+        currentSession = res.data ? res.data.session : null;
+        if (currentSession && currentSession.user) {
             return { status: "complete", user: getCurrentUser() };
         }
-
-        return { status: res.status || "incomplete", raw: res };
+        return { status: "verified", user: null };
     }
 
-    async function resendEmailCode() {
+    async function resendEmailVerification(email) {
         await init();
-        requireClerkReady();
-        await clerkInstance.client.signUp.prepareEmailAddressVerification({
-            strategy: "email_code",
+        requireSupabaseReady();
+
+        const trimmed = String(email || "").trim();
+        if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+            throw new Error("Enter a valid email address to resend verification.");
+        }
+
+        const res = await supabaseClient.auth.resend({
+            type: "signup",
+            email: trimmed,
+            options: {
+                emailRedirectTo: absoluteUrl(runtimeConfig.APP_PATH),
+            },
         });
+        if (res.error) {
+            throw res.error;
+        }
         return { sent: true };
     }
 
     async function requestPasswordReset(email) {
         await init();
-        requireClerkReady();
-        const trimmed = String(email || "").trim();
-        if (!trimmed) throw new Error("Enter your account email address.");
+        requireSupabaseReady();
 
-        await clerkInstance.client.signIn.create({
-            strategy: "reset_password_email_code",
-            identifier: trimmed,
+        const trimmed = String(email || "").trim();
+        if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+            throw new Error("Enter a valid account email address.");
+        }
+
+        const redirectTo = withQueryParam(absoluteUrl(runtimeConfig.LOGIN_PATH), "auth", "recovery");
+        const res = await supabaseClient.auth.resetPasswordForEmail(trimmed, {
+            redirectTo: redirectTo,
         });
-        return { sent: true };
+        if (res.error) {
+            throw res.error;
+        }
+        return { sent: true, email: trimmed };
     }
 
     async function completePasswordReset(params) {
         await init();
-        requireClerkReady();
+        requireSupabaseReady();
+
+        const email = String((params && params.email) || "").trim();
         const code = String((params && params.code) || "").trim();
         const password = String((params && params.password) || "");
-        if (!code) throw new Error("Enter the reset code from your email.");
-        if (password.length < 8) throw new Error("New password must be at least 8 characters.");
 
-        const res = await clerkInstance.client.signIn.attemptFirstFactor({
-            strategy: "reset_password_email_code",
-            code: code,
+        if (password.length < 8) {
+            throw new Error("New password must be at least 8 characters.");
+        }
+
+        if (code) {
+            if (!email) throw new Error("Enter your email address along with the recovery code.");
+            const verifyRes = await supabaseClient.auth.verifyOtp({
+                email: email,
+                token: code,
+                type: "recovery",
+            });
+            if (verifyRes.error) {
+                throw verifyRes.error;
+            }
+            currentSession = verifyRes.data ? verifyRes.data.session : currentSession;
+        }
+
+        const updateRes = await supabaseClient.auth.updateUser({
             password: password,
         });
-
-        if (res.status === "complete" && res.createdSessionId) {
-            await clerkInstance.setActive({ session: res.createdSessionId });
-            return { status: "complete", user: getCurrentUser() };
+        if (updateRes.error) {
+            throw updateRes.error;
         }
-        return { status: res.status || "incomplete", raw: res };
+
+        markRecoveryPending(false);
+        const latest = await supabaseClient.auth.getSession();
+        currentSession = latest.data ? latest.data.session : currentSession;
+        return { status: "complete", user: getCurrentUser() };
+    }
+
+    async function updatePassword(params) {
+        await init();
+        requireSupabaseReady();
+
+        const currentPassword = String((params && params.currentPassword) || "");
+        const newPassword = String((params && params.newPassword) || "");
+        const skipCurrentCheck = Boolean(params && params.skipCurrentCheck);
+
+        if (newPassword.length < 8) {
+            throw new Error("New password must be at least 8 characters.");
+        }
+
+        const user = getCurrentUser();
+        if (!user) {
+            throw new Error("You must be signed in to update your password.");
+        }
+
+        const usesEmailProvider = user.providers.indexOf("email") !== -1;
+        if (!skipCurrentCheck && usesEmailProvider && currentPassword) {
+            const checkRes = await supabaseClient.auth.signInWithPassword({
+                email: user.email,
+                password: currentPassword,
+            });
+            if (checkRes.error) {
+                throw new Error("Current password is incorrect.");
+            }
+            currentSession = checkRes.data ? checkRes.data.session : currentSession;
+        }
+
+        const res = await supabaseClient.auth.updateUser({ password: newPassword });
+        if (res.error) {
+            throw res.error;
+        }
+        markRecoveryPending(false);
+        return { updated: true, user: getCurrentUser() };
     }
 
     async function signOut(options) {
-        const redirectUrl = (options && options.redirectUrl) || runtimeConfig.LOGIN_URL;
+        const redirectUrl = (options && options.redirectUrl) || runtimeConfig.LOGIN_PATH;
         clearLegacyLocalSessionMarkers();
+        markRecoveryPending(false);
 
-        if (clerkInstance && clerkInstance.session) {
-            await clerkInstance.signOut({
-                redirectUrl: absoluteUrl(redirectUrl),
-            });
-            return;
+        if (supabaseClient) {
+            try {
+                await supabaseClient.auth.signOut();
+            } catch (_err) {
+                // Proceed with redirect even if session was already invalidated remotely.
+            }
         }
+        currentSession = null;
 
-        window.location.replace(redirectUrl);
+        if (!options || options.redirect !== false) {
+            window.location.replace(redirectUrl);
+        }
     }
 
     /* ------------------------------------------------------------------------
-       Authenticated Server API Helpers (Bearer Clerk JWT)
+       Authenticated Server API Helpers (Bearer Supabase Auth JWT)
        ------------------------------------------------------------------------ */
+    async function fetchProfile() {
+        const token = await getSessionToken();
+        if (!token) throw new Error("Sign in required before loading profile.");
+        const res = await fetch("./api/me", {
+            method: "GET",
+            headers: {
+                Accept: "application/json",
+                Authorization: "Bearer " + token,
+            },
+            cache: "no-store",
+        });
+        const data = await res.json().catch(function() { return {}; });
+        if (!res.ok) {
+            throw new Error((data && data.error) || "Could not load profile from server.");
+        }
+        return data.profile || null;
+    }
+
     async function syncProfile(profilePayload) {
         const token = await getSessionToken();
         if (!token) throw new Error("Sign in required before syncing profile.");
@@ -680,7 +884,7 @@
         if (!res.ok) {
             throw new Error((data && data.error) || "Could not sync profile with server.");
         }
-        return data;
+        return data.profile || null;
     }
 
     async function deleteAccount() {
@@ -697,33 +901,43 @@
             throw new Error((data && data.error) || "Could not delete account.");
         }
         clearLegacyLocalSessionMarkers();
+        if (supabaseClient) {
+            try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_err) { /* ignore */ }
+        }
+        currentSession = null;
         return data;
     }
 
+    // Expose clean Supabase Auth interface on window.KOLEVO_AUTH
     window.KOLEVO_AUTH = {
         config: runtimeConfig,
         init: init,
-        getClerk: getClerk,
         getConfigStatus: getConfigStatus,
-        isClerkConfigured: isClerkConfigured,
         isSupabaseConfigured: isSupabaseConfigured,
         isAuthenticated: isAuthenticated,
+        isPasswordRecoveryPending: isPasswordRecoveryPending,
         getCurrentUser: getCurrentUser,
         getSessionToken: getSessionToken,
         getSupabaseClient: getSupabaseClient,
+        onAuthStateChange: onAuthStateChange,
         handleRedirectCallbackIfPresent: handleRedirectCallbackIfPresent,
         requireAuth: requireAuth,
         signIn: signIn,
         signInWithGoogle: signInWithGoogle,
         signUp: signUp,
         verifyEmailCode: verifyEmailCode,
-        resendEmailCode: resendEmailCode,
+        resendEmailVerification: resendEmailVerification,
         requestPasswordReset: requestPasswordReset,
         completePasswordReset: completePasswordReset,
+        updatePassword: updatePassword,
         signOut: signOut,
+        fetchProfile: fetchProfile,
         syncProfile: syncProfile,
         deleteAccount: deleteAccount,
         formatAuthError: formatAuthError,
         sanitizeImageUrl: sanitizeImageUrl,
     };
+
+    // Prevent unused lint warning for authSubscription lifecycle hook
+    void authSubscription;
 })();

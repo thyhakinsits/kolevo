@@ -1,43 +1,44 @@
 <!doctype html>
 <html lang="en">
-  <head>
+
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Create Account | KOLEVO</title>
-    <meta
-      name="description"
-      content="Create your KOLEVO student account, select your active workflows, and configure your schedule."
-    />
+    <meta name="description" content="Create your KOLEVO student account, select your active workflows, and configure your schedule." />
+    <meta name="theme-color" content="#181b3a" />
+    <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png" />
+    <link rel="shortcut icon" href="./assets/brand/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/brand/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/style.css" />
     <link rel="stylesheet" href="./css/app.css" />
     <script src="./js/main.js" defer></script>
     <script src="./js/auth.js" defer></script>
     <script src="./js/app.js" defer></script>
-  </head>
-  <body class="auth-body" data-page="register">
+</head>
+
+<body class="auth-body" data-page="register">
     <a class="skip-link" href="#register-content">Skip to registration form</a>
 
     <div class="auth-shell">
-      <!-- Deep Navy Split-Screen Panel with Custom Academic SVG Illustration -->
-      <aside class="auth-aside" aria-hidden="true">
-        <a class="brand auth-aside-brand" href="./index.html" tabindex="-1">
-          <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none">
+        <!-- Deep Navy Split-Screen Panel with Custom Academic SVG Illustration -->
+        <aside class="auth-aside" aria-hidden="true">
+            <a class="brand auth-aside-brand" href="./index.html" tabindex="-1">
+                <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none">
             <rect width="32" height="32" rx="9" fill="#FFFFFF" fill-opacity="0.14" />
             <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#5A86FF" />
             <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#2AD198" />
             <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#F2725E" />
-          </svg>
-          KOLEVO
-        </a>
+          </svg> KOLEVO
+            </a>
 
-        <div class="auth-svg-stage">
-          <svg class="auth-illustration" viewBox="0 0 420 340" fill="none" role="presentation">
+            <div class="auth-svg-stage">
+                <svg class="auth-illustration" viewBox="0 0 420 340" fill="none" role="presentation">
             <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
               <line x1="0" y1="68" x2="420" y2="68" />
               <line x1="0" y1="136" x2="420" y2="136" />
@@ -83,68 +84,67 @@
             <rect x="98" y="274" width="136" height="8" rx="3" fill="#FFFFFF" fill-opacity="0.72" />
             <rect x="98" y="287" width="90" height="6" rx="2" fill="#C8CBE0" fill-opacity="0.45" />
           </svg>
-        </div>
+            </div>
 
-        <div class="auth-aside-copy">
-          <h2 class="auth-aside-title">Tailored to your exact schedule.</h2>
-          <p class="auth-aside-text">
-            Pick your active workflows, set your real working days and hours, and review every detail before creating your account.
-          </p>
-        </div>
-      </aside>
+            <div class="auth-aside-copy">
+                <h2 class="auth-aside-title">Tailored to your exact schedule.</h2>
+                <p class="auth-aside-text">
+                    Pick your active workflows, set your real working days and hours, and review every detail before creating your account.
+                </p>
+            </div>
+        </aside>
 
-      <!-- Clean White Multi-Step Form Area -->
-      <main class="auth-main" id="register-content">
-        <div class="auth-topbar">
-          <a class="brand" href="./index.html" aria-label="KOLEVO home">
-            <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <!-- Clean White Multi-Step Form Area -->
+        <main class="auth-main" id="register-content">
+            <div class="auth-topbar">
+                <a class="brand" href="./index.html" aria-label="KOLEVO home">
+                    <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <rect width="32" height="32" rx="9" fill="#181B3A" />
               <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
               <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
               <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
-            </svg>
-            KOLEVO
-          </a>
-        </div>
+            </svg> KOLEVO
+                </a>
+            </div>
 
-        <div class="auth-wrap auth-wrap--wide">
-          <div class="auth-header">
-            <span class="auth-kicker" id="wizard-step-label">Step 1 of 4 · Account information</span>
-            <h1 class="auth-title" id="wizard-heading">Create your account</h1>
-            <p class="auth-subtitle" id="wizard-subheading">
-              Fill in your details below to get started.
-            </p>
-          </div>
+            <div class="auth-wrap auth-wrap--wide">
+                <div class="auth-header">
+                    <span class="auth-kicker" id="wizard-step-label">Step 1 of 4 · Account information</span>
+                    <h1 class="auth-title" id="wizard-heading">Create your account</h1>
+                    <p class="auth-subtitle" id="wizard-subheading">
+                        Fill in your details below to get started.
+                    </p>
+                </div>
 
-          <!-- Progress Stepper -->
-          <div class="stepper" id="wizard-stepper" role="tablist" aria-label="Registration steps">
-            <button class="step-btn is-active" type="button" data-step-nav="1" aria-current="step">
+                <!-- Progress Stepper -->
+                <div class="stepper" id="wizard-stepper" role="tablist" aria-label="Registration steps">
+                    <button class="step-btn is-active" type="button" data-step-nav="1" aria-current="step">
               <span class="step-track"><span class="step-track-fill"></span></span>
               <span class="step-meta">1. Account</span>
             </button>
-            <button class="step-btn" type="button" data-step-nav="2" disabled>
+                    <button class="step-btn" type="button" data-step-nav="2" disabled>
               <span class="step-track"><span class="step-track-fill"></span></span>
               <span class="step-meta">2. Academic</span>
             </button>
-            <button class="step-btn" type="button" data-step-nav="3" disabled>
+                    <button class="step-btn" type="button" data-step-nav="3" disabled>
               <span class="step-track"><span class="step-track-fill"></span></span>
               <span class="step-meta">3. Services</span>
             </button>
-            <button class="step-btn" type="button" data-step-nav="4" disabled>
+                    <button class="step-btn" type="button" data-step-nav="4" disabled>
               <span class="step-track"><span class="step-track-fill"></span></span>
               <span class="step-meta">4. Setup</span>
             </button>
-          </div>
+                </div>
 
-          <div class="auth-card">
-            <div class="notice notice--info" id="register-config-notice" role="status" style="margin-bottom: 1rem;" hidden></div>
-            <div class="notice notice--error" id="register-alert" role="alert" style="margin-bottom: 1.25rem;" hidden></div>
+                <div class="auth-card">
+                    <div class="notice notice--info" id="register-config-notice" role="status" style="margin-bottom: 1rem;" hidden></div>
+                    <div class="notice notice--error" id="register-alert" role="alert" style="margin-bottom: 1.25rem;" hidden></div>
 
-            <form id="register-form" novalidate>
-              <div class="wizard-viewport">
-                <!-- STEP 1: Account Information -->
-                <section class="wizard-step" data-wizard-step="1" aria-label="Account information">
-                  <button class="btn btn-secondary btn-google" id="google-signup-btn" type="button" style="margin-bottom: 0.25rem;">
+                    <form id="register-form" novalidate>
+                        <div class="wizard-viewport">
+                            <!-- STEP 1: Account Information -->
+                            <section class="wizard-step" data-wizard-step="1" aria-label="Account information">
+                                <button class="btn btn-secondary btn-google" id="google-signup-btn" type="button" style="margin-bottom: 0.25rem;">
                     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
                       <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -154,35 +154,35 @@
                     <span>Continue with Google</span>
                   </button>
 
-                  <div class="auth-divider" aria-hidden="true" style="margin-bottom: 1rem;"><span>or create an account with email</span></div>
+                                <div class="auth-divider" aria-hidden="true" style="margin-bottom: 1rem;"><span>or create an account with email</span></div>
 
-                  <div class="auth-form">
-                    <div class="field">
-                      <label class="field-label" for="reg-fullname">Full name</label>
-                      <input class="input" id="reg-fullname" name="fullName" type="text" autocomplete="name" placeholder="e.g. Amina Bello" required />
-                      <span class="field-error" data-error-for="reg-fullname" hidden></span>
-                    </div>
+                                <div class="auth-form">
+                                    <div class="field">
+                                        <label class="field-label" for="reg-fullname">Full name</label>
+                                        <input class="input" id="reg-fullname" name="fullName" type="text" autocomplete="name" placeholder="e.g. Amina Bello" required />
+                                        <span class="field-error" data-error-for="reg-fullname" hidden></span>
+                                    </div>
 
-                    <div class="form-grid-2">
-                      <div class="field">
-                        <label class="field-label" for="reg-email">Email address</label>
-                        <input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="amina@university.edu" required />
-                        <span class="field-error" data-error-for="reg-email" hidden></span>
-                      </div>
+                                    <div class="form-grid-2">
+                                        <div class="field">
+                                            <label class="field-label" for="reg-email">Email address</label>
+                                            <input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="amina@university.edu" required />
+                                            <span class="field-error" data-error-for="reg-email" hidden></span>
+                                        </div>
 
-                      <div class="field">
-                        <label class="field-label" for="reg-username">Username</label>
-                        <input class="input" id="reg-username" name="username" type="text" autocomplete="username" placeholder="aminabello" required />
-                        <span class="field-error" data-error-for="reg-username" hidden></span>
-                      </div>
-                    </div>
+                                        <div class="field">
+                                            <label class="field-label" for="reg-username">Username</label>
+                                            <input class="input" id="reg-username" name="username" type="text" autocomplete="username" placeholder="aminabello" required />
+                                            <span class="field-error" data-error-for="reg-username" hidden></span>
+                                        </div>
+                                    </div>
 
-                    <div class="form-grid-2">
-                      <div class="field">
-                        <label class="field-label" for="reg-password">Password</label>
-                        <div class="password-wrap">
-                          <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
-                          <button class="password-toggle" type="button" data-toggle-password="reg-password" aria-label="Show password" aria-pressed="false">
+                                    <div class="form-grid-2">
+                                        <div class="field">
+                                            <label class="field-label" for="reg-password">Password</label>
+                                            <div class="password-wrap">
+                                                <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+                                                <button class="password-toggle" type="button" data-toggle-password="reg-password" aria-label="Show password" aria-pressed="false">
                             <svg data-eye="open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                               <circle cx="12" cy="12" r="3"></circle>
@@ -193,18 +193,18 @@
                               <line x1="1" y1="1" x2="23" y2="23"></line>
                             </svg>
                           </button>
-                        </div>
-                        <div class="strength-meter" id="password-strength" data-score="0" aria-hidden="true">
-                          <span></span><span></span><span></span><span></span>
-                        </div>
-                        <span class="field-error" data-error-for="reg-password" hidden></span>
-                      </div>
+                                            </div>
+                                            <div class="strength-meter" id="password-strength" data-score="0" aria-hidden="true">
+                                                <span></span><span></span><span></span><span></span>
+                                            </div>
+                                            <span class="field-error" data-error-for="reg-password" hidden></span>
+                                        </div>
 
-                      <div class="field">
-                        <label class="field-label" for="reg-confirm">Confirm password</label>
-                        <div class="password-wrap">
-                          <input class="input" id="reg-confirm" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password" required />
-                          <button class="password-toggle" type="button" data-toggle-password="reg-confirm" aria-label="Show confirm password" aria-pressed="false">
+                                        <div class="field">
+                                            <label class="field-label" for="reg-confirm">Confirm password</label>
+                                            <div class="password-wrap">
+                                                <input class="input" id="reg-confirm" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password" required />
+                                                <button class="password-toggle" type="button" data-toggle-password="reg-confirm" aria-label="Show confirm password" aria-pressed="false">
                             <svg data-eye="open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                               <circle cx="12" cy="12" r="3"></circle>
@@ -215,62 +215,39 @@
                               <line x1="1" y1="1" x2="23" y2="23"></line>
                             </svg>
                           </button>
-                        </div>
-                        <span class="field-error" data-error-for="reg-confirm" hidden></span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
+                                            </div>
+                                            <span class="field-error" data-error-for="reg-confirm" hidden></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
 
-                <!-- STEP 2: Academic Information -->
-                <section class="wizard-step" data-wizard-step="2" aria-label="Academic information" hidden>
-                  <div class="auth-form">
-                    <div class="field">
-                      <label class="field-label" for="reg-institution">Institution name</label>
-                      <div class="inst-combobox" data-inst-combobox>
-                        <div class="inst-input-wrap">
-                          <input
-                            class="input inst-search-input"
-                            id="reg-institution"
-                            name="institution"
-                            type="text"
-                            autocomplete="off"
-                            role="combobox"
-                            aria-autocomplete="list"
-                            aria-expanded="false"
-                            aria-controls="reg-inst-listbox"
-                            placeholder="Search Nigerian institutions or type manually"
-                            required
-                          />
-                          <button
-                            class="inst-clear-btn"
-                            type="button"
-                            data-inst-clear
-                            aria-label="Clear institution selection"
-                            hidden
-                          >
+                            <!-- STEP 2: Academic Information -->
+                            <section class="wizard-step" data-wizard-step="2" aria-label="Academic information" hidden>
+                                <div class="auth-form">
+                                    <div class="field">
+                                        <label class="field-label" for="reg-institution">Institution name</label>
+                                        <div class="inst-combobox" data-inst-combobox>
+                                            <div class="inst-input-wrap">
+                                                <input class="input inst-search-input" id="reg-institution" name="institution" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reg-inst-listbox" placeholder="Search Nigerian institutions or type manually"
+                                                    required />
+                                                <button class="inst-clear-btn" type="button" data-inst-clear aria-label="Clear institution selection" hidden>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                               <line x1="18" y1="6" x2="6" y2="18"></line>
                               <line x1="6" y1="6" x2="18" y2="18"></line>
                             </svg>
                           </button>
-                        </div>
-                        <div
-                          class="inst-dropdown"
-                          id="reg-inst-listbox"
-                          role="listbox"
-                          aria-label="Institution suggestions"
-                          hidden
-                        ></div>
-                      </div>
-                      <span class="field-hint">Curated offline directory referencing NUC, NBTE, and NCCE institutions (not exhaustive). Type any school manually if it is not listed.</span>
-                      <span class="field-error" data-error-for="reg-institution" hidden></span>
-                    </div>
+                                            </div>
+                                            <div class="inst-dropdown" id="reg-inst-listbox" role="listbox" aria-label="Institution suggestions" hidden></div>
+                                        </div>
+                                        <span class="field-hint">Curated offline directory referencing NUC, NBTE, and NCCE institutions (not exhaustive). Type any school manually if it is not listed.</span>
+                                        <span class="field-error" data-error-for="reg-institution" hidden></span>
+                                    </div>
 
-                    <div class="form-grid-2">
-                      <div class="field">
-                        <label class="field-label" for="reg-inst-type">Institution type</label>
-                        <select class="select" id="reg-inst-type" name="institutionType" required>
+                                    <div class="form-grid-2">
+                                        <div class="field">
+                                            <label class="field-label" for="reg-inst-type">Institution type</label>
+                                            <select class="select" id="reg-inst-type" name="institutionType" required>
                           <option value="">Select type</option>
                           <option value="University">University</option>
                           <option value="Polytechnic">Polytechnic</option>
@@ -278,12 +255,12 @@
                           <option value="Monotechnic / Technical Institute">Monotechnic / Technical Institute</option>
                           <option value="Other">Other</option>
                         </select>
-                        <span class="field-error" data-error-for="reg-inst-type" hidden></span>
-                      </div>
+                                            <span class="field-error" data-error-for="reg-inst-type" hidden></span>
+                                        </div>
 
-                      <div class="field">
-                        <label class="field-label" for="reg-level">Academic level</label>
-                        <select class="select" id="reg-level" name="level" required>
+                                        <div class="field">
+                                            <label class="field-label" for="reg-level">Academic level</label>
+                                            <select class="select" id="reg-level" name="level" required>
                           <option value="">Select level</option>
                           <option value="100 Level">100 Level</option>
                           <option value="200 Level">200 Level</option>
@@ -297,34 +274,34 @@
                           <option value="HND II">HND II</option>
                           <option value="Postgraduate">Postgraduate</option>
                         </select>
-                        <span class="field-error" data-error-for="reg-level" hidden></span>
-                      </div>
-                    </div>
+                                            <span class="field-error" data-error-for="reg-level" hidden></span>
+                                        </div>
+                                    </div>
 
-                    <div class="form-grid-2">
-                      <div class="field">
-                        <label class="field-label" for="reg-department">Department</label>
-                        <input class="input" id="reg-department" name="department" type="text" placeholder="e.g. Electrical Engineering" required />
-                        <span class="field-error" data-error-for="reg-department" hidden></span>
-                      </div>
+                                    <div class="form-grid-2">
+                                        <div class="field">
+                                            <label class="field-label" for="reg-department">Department</label>
+                                            <input class="input" id="reg-department" name="department" type="text" placeholder="e.g. Electrical Engineering" required />
+                                            <span class="field-error" data-error-for="reg-department" hidden></span>
+                                        </div>
 
-                      <div class="field">
-                        <label class="field-label" for="reg-matric">Matriculation / Student ID</label>
-                        <input class="input mono" id="reg-matric" name="matricId" type="text" placeholder="e.g. ENG/2022/0148" required />
-                        <span class="field-error" data-error-for="reg-matric" hidden></span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
+                                        <div class="field">
+                                            <label class="field-label" for="reg-matric">Matriculation / Student ID</label>
+                                            <input class="input mono" id="reg-matric" name="matricId" type="text" placeholder="e.g. ENG/2022/0148" required />
+                                            <span class="field-error" data-error-for="reg-matric" hidden></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
 
-                <!-- STEP 3: Service Selection (Multi-Select) -->
-                <section class="wizard-step" data-wizard-step="3" aria-label="Service selection" hidden>
-                  <p class="field-hint" style="margin-bottom: 1rem;">
-                    Select one or more services. Only selected modules appear in your sidebar.
-                  </p>
+                            <!-- STEP 3: Service Selection (Multi-Select) -->
+                            <section class="wizard-step" data-wizard-step="3" aria-label="Service selection" hidden>
+                                <p class="field-hint" style="margin-bottom: 1rem;">
+                                    Select one or more services. Only selected modules appear in your sidebar.
+                                </p>
 
-                  <div class="service-picker" role="group" aria-label="Select academic services">
-                    <button class="service-option" type="button" data-service="siwes" aria-pressed="false">
+                                <div class="service-picker" role="group" aria-label="Select academic services">
+                                    <button class="service-option" type="button" data-service="siwes" aria-pressed="false">
                       <span class="service-option-icon" aria-hidden="true">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <rect x="4" y="4" width="16" height="16" rx="2"></rect>
@@ -342,7 +319,7 @@
                       </span>
                     </button>
 
-                    <button class="service-option" type="button" data-service="swep" aria-pressed="false">
+                                    <button class="service-option" type="button" data-service="swep" aria-pressed="false">
                       <span class="service-option-icon" aria-hidden="true">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
@@ -357,7 +334,7 @@
                       </span>
                     </button>
 
-                    <button class="service-option" type="button" data-service="projects" aria-pressed="false">
+                                    <button class="service-option" type="button" data-service="projects" aria-pressed="false">
                       <span class="service-option-icon" aria-hidden="true">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -374,82 +351,76 @@
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                       </span>
                     </button>
-                  </div>
+                                </div>
 
-                  <span class="field-error" id="services-error" style="display: block; margin-top: 0.75rem;" hidden></span>
-                </section>
+                                <span class="field-error" id="services-error" style="display: block; margin-top: 0.75rem;" hidden></span>
+                            </section>
 
-                <!-- STEP 4: Service-Specific Setup (Includes Full 7-Day Working Schedule) -->
-                <section class="wizard-step" data-wizard-step="4" aria-label="Service-specific setup" hidden>
-                  <div id="service-setup-container"></div>
-                </section>
+                            <!-- STEP 4: Service-Specific Setup (Includes Full 7-Day Working Schedule) -->
+                            <section class="wizard-step" data-wizard-step="4" aria-label="Service-specific setup" hidden>
+                                <div id="service-setup-container"></div>
+                            </section>
 
-                <!-- STEP 5: Final Review Screen -->
-                <section class="wizard-step" data-wizard-step="5" aria-label="Review registration details" hidden>
-                  <div class="summary-grid" id="registration-summary"></div>
-                </section>
+                            <!-- STEP 5: Final Review Screen -->
+                            <section class="wizard-step" data-wizard-step="5" aria-label="Review registration details" hidden>
+                                <div class="summary-grid" id="registration-summary"></div>
+                            </section>
 
-                <!-- STEP 6: Email Verification / Account Created Confirmation -->
-                <section class="wizard-step" data-wizard-step="6" aria-label="Account created confirmation" hidden>
-                  <div class="account-created-panel">
-                    <div class="account-created-icon" aria-hidden="true">
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- STEP 6: Email Verification / Account Created Confirmation -->
+                            <section class="wizard-step" data-wizard-step="6" aria-label="Account created confirmation" hidden>
+                                <div class="account-created-panel">
+                                    <div class="account-created-icon" aria-hidden="true">
+                                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="20 6 9 17 4 12"></polyline>
                       </svg>
-                    </div>
-                    <h2 style="font-size: 1.5rem; margin-bottom: 0.4rem;" id="account-created-heading">Account created</h2>
-                    <p style="font-size: 0.95rem; color: var(--ink-body); max-width: 42ch; margin-bottom: 1.25rem;" id="account-created-msg">
-                      Your profile, academic details, and working schedule are saved. Sign in to access your workspace.
-                    </p>
+                                    </div>
+                                    <h2 style="font-size: 1.5rem; margin-bottom: 0.4rem;" id="account-created-heading">Account created</h2>
+                                    <p style="font-size: 0.95rem; color: var(--ink-body); max-width: 42ch; margin-bottom: 1.25rem;" id="account-created-msg">
+                                        Your profile, academic details, and working schedule are saved. Sign in to access your workspace.
+                                    </p>
 
-                    <div class="auth-verify-box" id="verify-email-wrap" hidden>
-                      <div class="field" style="text-align: left;">
-                        <label class="field-label" for="verify-email-code">Email verification code</label>
-                        <input
-                          class="input mono"
-                          id="verify-email-code"
-                          type="text"
-                          inputmode="numeric"
-                          autocomplete="one-time-code"
-                          placeholder="Enter 6-digit code"
-                        />
-                        <span class="field-error" id="verify-email-error" hidden></span>
-                      </div>
-                      <button class="btn btn-primary btn-lg" type="button" id="verify-email-btn" style="width: 100%;">
+                                    <div class="auth-verify-box" id="verify-email-wrap" hidden>
+                                        <div class="field" style="text-align: left;">
+                                            <label class="field-label" for="verify-email-code">Email verification code (if included in email)</label>
+                                            <input class="input mono" id="verify-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit code" />
+                                            <span class="field-error" id="verify-email-error" hidden></span>
+                                        </div>
+                                        <button class="btn btn-primary btn-lg" type="button" id="verify-email-btn" style="width: 100%;">
                         Verify email &amp; continue
                       </button>
-                      <button class="auth-link-btn" type="button" id="resend-email-btn">
-                        Resend verification code
+                                        <button class="auth-link-btn" type="button" id="resend-email-btn">
+                        Resend verification email
                       </button>
-                    </div>
+                                    </div>
 
-                    <a class="btn btn-primary btn-lg" id="continue-to-login-btn" href="./login.html">Continue to Sign in</a>
-                  </div>
-                </section>
-              </div>
+                                    <a class="btn btn-primary btn-lg" id="continue-to-login-btn" href="./login.html">Continue to Sign in</a>
+                                </div>
+                            </section>
+                        </div>
 
-              <!-- Wizard Action Buttons -->
-              <div class="wizard-actions" id="wizard-actions">
-                <button class="btn btn-secondary" type="button" id="wizard-back-btn" hidden>
+                        <!-- Wizard Action Buttons -->
+                        <div class="wizard-actions" id="wizard-actions">
+                            <button class="btn btn-secondary" type="button" id="wizard-back-btn" hidden>
                   Previous
                 </button>
-                <div style="margin-left: auto; display: flex; gap: 0.75rem;">
-                  <button class="btn btn-primary btn-lg" type="button" id="wizard-next-btn">
+                            <div style="margin-left: auto; display: flex; gap: 0.75rem;">
+                                <button class="btn btn-primary btn-lg" type="button" id="wizard-next-btn">
                     Continue
                   </button>
-                  <button class="btn btn-accent btn-lg" type="button" id="wizard-finish-btn" hidden>
+                                <button class="btn btn-accent btn-lg" type="button" id="wizard-finish-btn" hidden>
                     Submit
                   </button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
-              </div>
-            </form>
-          </div>
 
-          <p class="auth-footer-note" id="register-footer-note">
-            Already have an account? <a href="./login.html">Sign in</a>
-          </p>
-        </div>
-      </main>
+                <p class="auth-footer-note" id="register-footer-note">
+                    Already have an account? <a href="./login.html">Sign in</a>
+                </p>
+            </div>
+        </main>
     </div>
-  </body>
+</body>
+
 </html>

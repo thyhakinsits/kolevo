@@ -1,13 +1,15 @@
 -- KOLEVO Supabase Schema & Row Level Security (RLS)
--- Authentication Provider: Clerk (via Supabase Third-Party Auth)
+-- Authentication Provider: Supabase Auth (Email/Password + Google OAuth)
 --
--- Manual Setup Required in Supabase Dashboard:
---   1. Authentication -> Sign In / Providers -> Third-Party Auth -> Add Clerk
---   2. Enter your Clerk domain (e.g. https://<your-instance>.clerk.accounts.dev)
---   3. Run this script in Supabase SQL Editor.
+-- Fresh Database Setup:
+--   Run this script in the Supabase SQL Editor for a new KOLEVO project.
+--
+-- Existing Database Migration (from legacy Clerk schema):
+--   DO NOT drop public.profiles! Instead, run the non-destructive migration script at:
+--   supabase/migrations/20261226_migrate_clerk_to_supabase_auth.sql
 
 create table if not exists public.profiles (
-  clerk_user_id text primary key,
+  user_id uuid primary key references auth.users (id) on delete cascade,
   email text,
   full_name text not null default 'Student',
   username text,
@@ -34,13 +36,13 @@ revoke all on public.profiles from anon;
 revoke all on public.profiles from public;
 grant select, insert, update on public.profiles to authenticated;
 
--- Users can read only their own profile (matched via Clerk JWT "sub" claim)
+-- Users can read only their own profile (matched via Supabase Auth user ID)
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own"
   on public.profiles
   for select
   to authenticated
-  using (clerk_user_id = (select auth.jwt() ->> 'sub'));
+  using (user_id = (select auth.uid()));
 
 -- Users can create only their own least-privilege student profile
 drop policy if exists "profiles_insert_own" on public.profiles;
@@ -49,7 +51,7 @@ create policy "profiles_insert_own"
   for insert
   to authenticated
   with check (
-    clerk_user_id = (select auth.jwt() ->> 'sub')
+    user_id = (select auth.uid())
     and role = 'student'
   );
 
@@ -59,11 +61,89 @@ create policy "profiles_update_own"
   on public.profiles
   for update
   to authenticated
-  using (clerk_user_id = (select auth.jwt() ->> 'sub'))
+  using (user_id = (select auth.uid()))
   with check (
-    clerk_user_id = (select auth.jwt() ->> 'sub')
+    user_id = (select auth.uid())
     and role = 'student'
   );
 
--- Direct client DELETE is intentionally not granted; deletions happen only via
--- verified Clerk webhook (user.deleted) or authenticated DELETE /api/account on server.
+-- Auto-create a student profile when a new Supabase Auth user signs up.
+-- Preserves any existing profile fields if already present.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  derived_name text := coalesce(
+    nullif(trim(meta ->> 'full_name'), ''),
+    nullif(trim(meta ->> 'name'), ''),
+    nullif(trim(meta ->> 'username'), ''),
+    split_part(coalesce(new.email, ''), '@', 1),
+    'Student'
+  );
+  derived_avatar text := nullif(trim(coalesce(meta ->> 'avatar_url', meta ->> 'picture', '')), '');
+  derived_academic jsonb := case when jsonb_typeof(meta -> 'academic') = 'object' then meta -> 'academic' else '{}'::jsonb end;
+  derived_services text[] := array['siwes']::text[];
+begin
+  if jsonb_typeof(meta -> 'services') = 'array' then
+    select coalesce(array_agg(distinct s), array['siwes']::text[])
+      into derived_services
+    from (
+      select lower(trim(value)) as s
+      from jsonb_array_elements_text(meta -> 'services')
+    ) filtered
+    where s in ('siwes', 'swep', 'projects');
+
+    if coalesce(array_length(derived_services, 1), 0) = 0 then
+      derived_services := array['siwes']::text[];
+    end if;
+  end if;
+
+  insert into public.profiles (
+    user_id,
+    email,
+    full_name,
+    username,
+    avatar_url,
+    role,
+    institution,
+    institution_type,
+    department,
+    level,
+    matric_id,
+    services,
+    service_setup,
+    updated_at
+  )
+  values (
+    new.id,
+    new.email,
+    derived_name,
+    nullif(trim(coalesce(meta ->> 'username', '')), ''),
+    derived_avatar,
+    'student',
+    nullif(trim(coalesce(derived_academic ->> 'institution', '')), ''),
+    nullif(trim(coalesce(derived_academic ->> 'institutionType', '')), ''),
+    nullif(trim(coalesce(derived_academic ->> 'department', '')), ''),
+    nullif(trim(coalesce(derived_academic ->> 'level', '')), ''),
+    nullif(trim(coalesce(derived_academic ->> 'matricId', '')), ''),
+    derived_services,
+    case when jsonb_typeof(meta -> 'serviceSetup') = 'object' then meta -> 'serviceSetup' else '{}'::jsonb end,
+    now()
+  )
+  on conflict (user_id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_auth_user();
+
+-- Direct client DELETE is intentionally not granted; account deletions run
+-- exclusively via the authenticated server endpoint DELETE /api/account.

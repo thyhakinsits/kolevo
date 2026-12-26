@@ -1,8 +1,7 @@
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {createApiApp} from '../server/api-app.js';
 
-// Disable Vercel's automatic body parser so express.raw() receives the exact
-// unmodified request stream for Clerk/Svix webhook signature verification.
+// Disable Vercel's automatic body parser so Express handles JSON parsing and size limits cleanly.
 export const config = {
   api: {
     bodyParser: false,
