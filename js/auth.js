@@ -26,18 +26,17 @@
         SUPABASE_URL: "REPLACE_WITH_SUPABASE_PROJECT_URL",
         // Public Supabase Publishable (or anon) key — NEVER a service_role or secret key
         SUPABASE_PUBLISHABLE_KEY: "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY",
-        // Local app routes
-        LOGIN_URL: "./login.html",
-        REGISTER_URL: "./register.html",
-        APP_URL: "./app.html",
+        // Local/production app routes (canonical production domain prevents Account Portal fallbacks)
+        LOGIN_URL: "https://kolevo.vercel.app/login.html",
+        REGISTER_URL: "https://kolevo.vercel.app/register.html",
+        APP_URL: "https://kolevo.vercel.app/app.html",
     };
 
     // Optional override via global object set before loading this script
     const runtimeConfig = Object.assign({},
         DEFAULT_CONFIG,
         typeof window.KOLEVO_AUTH_CONFIG === "object" && window.KOLEVO_AUTH_CONFIG ?
-        window.KOLEVO_AUTH_CONFIG :
-        {}
+        window.KOLEVO_AUTH_CONFIG : {}
     );
 
     const CLERK_SDK_VERSION = "6.50.6";
@@ -219,6 +218,32 @@
         return new URL(relativeOrAbsolute, window.location.href).href;
     }
 
+    function withQueryParam(rawUrl, key, value) {
+        const parsed = new URL(rawUrl, window.location.href);
+        parsed.searchParams.set(key, value);
+        return parsed.href;
+    }
+
+    function getAllowedRedirectOrigins(urls) {
+        const seen = {};
+        const list = [];
+
+        function add(raw) {
+            try {
+                const origin = new URL(raw, window.location.href).origin;
+                if (origin && origin !== "null" && !seen[origin]) {
+                    seen[origin] = true;
+                    list.push(origin);
+                }
+            } catch (_err) { /* ignore invalid URL */ }
+        }
+        if (typeof window !== "undefined" && window.location && window.location.origin) {
+            add(window.location.origin);
+        }
+        (urls || []).forEach(add);
+        return list;
+    }
+
     function clearLegacyLocalSessionMarkers() {
         try {
             localStorage.removeItem("kolevo_demo_session_v2");
@@ -293,11 +318,17 @@
             }
 
             if (!window.Clerk.loaded) {
+                const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
+                const registerUrl = absoluteUrl(runtimeConfig.REGISTER_URL);
+                const appUrl = absoluteUrl(runtimeConfig.APP_URL);
                 await window.Clerk.load({
-                    signInUrl: absoluteUrl(runtimeConfig.LOGIN_URL),
-                    signUpUrl: absoluteUrl(runtimeConfig.REGISTER_URL),
-                    signInFallbackRedirectUrl: absoluteUrl(runtimeConfig.APP_URL),
-                    signUpFallbackRedirectUrl: absoluteUrl(runtimeConfig.APP_URL),
+                    signInUrl: loginUrl,
+                    signUpUrl: registerUrl,
+                    signInFallbackRedirectUrl: appUrl,
+                    signUpFallbackRedirectUrl: appUrl,
+                    signInForceRedirectUrl: appUrl,
+                    signUpForceRedirectUrl: appUrl,
+                    allowedRedirectOrigins: getAllowedRedirectOrigins([loginUrl, registerUrl, appUrl]),
                 });
             }
 
@@ -423,12 +454,25 @@
         const params = new URLSearchParams(window.location.search);
         if (params.get("sso") !== "callback") return { handled: false };
 
+        const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
+        const registerUrl = absoluteUrl(runtimeConfig.REGISTER_URL);
+        const appUrl = absoluteUrl(runtimeConfig.APP_URL);
+
+        // Explicitly supply KOLEVO routes for every v6 callback branch so Clerk never
+        // falls back to the hosted Account Portal (accounts.dev).
         await clerkInstance.handleRedirectCallback({
-            signInUrl: absoluteUrl(runtimeConfig.LOGIN_URL),
-            signUpUrl: absoluteUrl(runtimeConfig.REGISTER_URL),
-            signInFallbackRedirectUrl: absoluteUrl(runtimeConfig.APP_URL),
-            signUpFallbackRedirectUrl: absoluteUrl(runtimeConfig.APP_URL),
-            redirectUrl: absoluteUrl(runtimeConfig.APP_URL),
+            signInUrl: loginUrl,
+            signUpUrl: registerUrl,
+            signInFallbackRedirectUrl: appUrl,
+            signUpFallbackRedirectUrl: appUrl,
+            signInForceRedirectUrl: appUrl,
+            signUpForceRedirectUrl: appUrl,
+            redirectUrl: appUrl,
+            continueSignUpUrl: registerUrl,
+            verifyEmailAddressUrl: registerUrl,
+            firstFactorUrl: loginUrl,
+            secondFactorUrl: loginUrl,
+            resetPasswordUrl: loginUrl,
         });
         return { handled: true, authenticated: isAuthenticated() };
     }
@@ -480,8 +524,9 @@
         await init();
         requireClerkReady();
 
-        const callbackUrl = absoluteUrl(runtimeConfig.LOGIN_URL + "?sso=callback");
+        const loginUrl = absoluteUrl(runtimeConfig.LOGIN_URL);
         const completeUrl = absoluteUrl(runtimeConfig.APP_URL);
+        const callbackUrl = withQueryParam(loginUrl, "sso", "callback");
 
         await clerkInstance.client.signIn.authenticateWithRedirect({
             strategy: "oauth_google",
