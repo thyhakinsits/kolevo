@@ -923,6 +923,7 @@
         const form = document.getElementById("login-form");
         const alertBox = document.getElementById("login-alert");
         const configNotice = document.getElementById("login-config-notice");
+        const googleSlot = document.getElementById("google-signin-slot");
         const googleBtn = document.getElementById("google-signin-btn");
         const idInput = document.getElementById("login-identifier");
         const pwInput = document.getElementById("login-password");
@@ -1059,24 +1060,50 @@
                 if (auth.isAuthenticated()) {
                     setSessionActive(false, true);
                     window.location.replace("./app.html");
+                    return;
+                }
+                if (googleSlot && typeof auth.renderGoogleSignInButton === "function") {
+                    const gisResult = await auth.renderGoogleSignInButton({
+                        container: googleSlot,
+                        context: "signin",
+                        text: "continue_with",
+                        onPending: function(busy) {
+                            googleSlot.classList.toggle("is-busy", Boolean(busy));
+                        },
+                        onSuccess: function() {
+                            setSessionActive(false, true);
+                            window.location.replace("./app.html");
+                        },
+                        onError: function(err) {
+                            showLoginError(auth.formatAuthError(err));
+                        },
+                        onCancel: function() {
+                            showLoginError("Google sign-in was cancelled. Click the button again to continue.");
+                        },
+                    });
+                    if (gisResult && gisResult.rendered) {
+                        googleSlot.hidden = false;
+                        if (googleBtn) googleBtn.hidden = true;
+                    } else {
+                        googleSlot.hidden = true;
+                        if (googleBtn) googleBtn.hidden = false;
+                    }
                 }
             });
         }
 
         if (googleBtn) {
-            googleBtn.addEventListener("click", async function() {
+            googleBtn.addEventListener("click", function() {
                 clearErrors();
                 if (!auth || !auth.isSupabaseConfigured()) {
-                    showLoginError("Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY with Google OAuth enabled in Supabase.");
+                    showLoginError("Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to be configured.");
                     return;
                 }
-                window.KOLEVO_UI.setButtonLoading(googleBtn, true);
-                try {
-                    await auth.signInWithGoogle();
-                } catch (err) {
-                    window.KOLEVO_UI.setButtonLoading(googleBtn, false);
-                    showLoginError(auth.formatAuthError(err));
+                if (!auth.isGoogleConfigured || !auth.isGoogleConfigured()) {
+                    showLoginError("Google sign-in setup pending: configure GOOGLE_CLIENT_ID (OAuth 2.0 Web Client ID) in your environment.");
+                    return;
                 }
+                showLoginError("Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.");
             });
         }
 
@@ -1222,6 +1249,7 @@
         const auth = window.KOLEVO_AUTH;
         const regConfigNotice = document.getElementById("register-config-notice");
         const regAlertBox = document.getElementById("register-alert");
+        const googleSignupSlot = document.getElementById("google-signup-slot");
         const googleSignupBtn = document.getElementById("google-signup-btn");
         const verifyWrap = document.getElementById("verify-email-wrap");
         const verifyInput = document.getElementById("verify-email-code");
@@ -1266,29 +1294,77 @@
                 if (auth.isAuthenticated()) {
                     setSessionActive(false, true);
                     window.location.replace("./app.html");
+                    return;
+                }
+                if (googleSignupSlot && typeof auth.renderGoogleSignInButton === "function") {
+                    const gisResult = await auth.renderGoogleSignInButton({
+                        container: googleSignupSlot,
+                        context: "signup",
+                        text: "continue_with",
+                        getProfileDraft: function() {
+                            return {
+                                full_name: (draft && draft.account && draft.account.fullName) || "",
+                                username: (draft && draft.account && draft.account.username) || "",
+                                institution: (draft && draft.academic && draft.academic.institution) || "",
+                                institution_type: (draft && draft.academic && draft.academic.institutionType) || "",
+                                department: (draft && draft.academic && draft.academic.department) || "",
+                                level: (draft && draft.academic && draft.academic.level) || "",
+                                matric_id: (draft && draft.academic && draft.academic.matricId) || "",
+                                services: draft && Array.isArray(draft.services) ? draft.services.slice() : [],
+                                service_setup: draft && draft.serviceSetup ? draft.serviceSetup : null,
+                            };
+                        },
+                        onPending: function(busy) {
+                            googleSignupSlot.classList.toggle("is-busy", Boolean(busy));
+                        },
+                        onSuccess: function() {
+                            setSessionActive(false, true);
+                            window.location.replace("./app.html");
+                        },
+                        onError: function(err) {
+                            if (regAlertBox) {
+                                regAlertBox.textContent = auth.formatAuthError(err);
+                                regAlertBox.hidden = false;
+                            }
+                        },
+                        onCancel: function() {
+                            if (regAlertBox) {
+                                regAlertBox.textContent = "Google sign-in was cancelled. Click the button again to continue.";
+                                regAlertBox.hidden = false;
+                            }
+                        },
+                    });
+                    if (gisResult && gisResult.rendered) {
+                        googleSignupSlot.hidden = false;
+                        if (googleSignupBtn) googleSignupBtn.hidden = true;
+                    } else {
+                        googleSignupSlot.hidden = true;
+                        if (googleSignupBtn) googleSignupBtn.hidden = false;
+                    }
                 }
             });
         }
 
         if (googleSignupBtn) {
-            googleSignupBtn.addEventListener("click", async function() {
+            googleSignupBtn.addEventListener("click", function() {
                 if (regAlertBox) regAlertBox.hidden = true;
                 if (!auth || !auth.isSupabaseConfigured()) {
                     if (regAlertBox) {
-                        regAlertBox.textContent = "Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY with Google OAuth enabled in Supabase.";
+                        regAlertBox.textContent = "Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to be configured.";
                         regAlertBox.hidden = false;
                     }
                     return;
                 }
-                window.KOLEVO_UI.setButtonLoading(googleSignupBtn, true);
-                try {
-                    await auth.signInWithGoogle();
-                } catch (err) {
-                    window.KOLEVO_UI.setButtonLoading(googleSignupBtn, false);
+                if (!auth.isGoogleConfigured || !auth.isGoogleConfigured()) {
                     if (regAlertBox) {
-                        regAlertBox.textContent = auth.formatAuthError(err);
+                        regAlertBox.textContent = "Google sign-in setup pending: configure GOOGLE_CLIENT_ID (OAuth 2.0 Web Client ID) in your environment.";
                         regAlertBox.hidden = false;
                     }
+                    return;
+                }
+                if (regAlertBox) {
+                    regAlertBox.textContent = "Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.";
+                    regAlertBox.hidden = false;
                 }
             });
         }

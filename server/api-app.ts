@@ -34,14 +34,25 @@ function getSupabaseSecretKey(): string {
   return readEnv('SUPABASE_SECRET_KEY');
 }
 
+function getGoogleClientId(): string {
+  return readEnv('GOOGLE_CLIENT_ID');
+}
+
 function looksLikePrivateSecret(value: string): boolean {
   const str = String(value || '').trim();
   return (
     /^sb_secret_/i.test(str) ||
     /service_role/i.test(str) ||
     /^sk_(test|live)_/i.test(str) ||
-    /^whsec_/i.test(str)
+    /^whsec_/i.test(str) ||
+    /^GOCSPX-/i.test(str)
   );
+}
+
+function isValidGoogleClientId(value: string): boolean {
+  const str = String(value || '').trim();
+  if (!str || looksLikePrivateSecret(str)) return false;
+  return /^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/i.test(str);
 }
 
 function looksLikePublicKey(value: string): boolean {
@@ -62,17 +73,23 @@ function isValidHttpUrl(raw: string): boolean {
 export function getPublicConfig() {
   const supabaseUrl = getSupabaseUrl();
   const supabasePublishableKey = getSupabasePublishableKey();
+  const googleClientId = getGoogleClientId();
 
   const safeSupabaseUrl = isValidHttpUrl(supabaseUrl) ? supabaseUrl : '';
   const safeSupabasePk =
     supabasePublishableKey && !looksLikePrivateSecret(supabasePublishableKey)
       ? supabasePublishableKey
       : '';
+  const safeGoogleClientId = isValidGoogleClientId(googleClientId)
+    ? googleClientId
+    : '';
 
   return {
     supabaseConfigured: Boolean(safeSupabaseUrl && safeSupabasePk),
     supabaseUrl: safeSupabaseUrl,
     supabasePublishableKey: safeSupabasePk,
+    googleConfigured: Boolean(safeGoogleClientId),
+    googleClientId: safeGoogleClientId,
   };
 }
 
