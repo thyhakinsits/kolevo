@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import express from 'express';
 import type {Request, Response, NextFunction} from 'express';
 import {createClient} from '@supabase/supabase-js';
@@ -52,8 +53,48 @@ function getGoogleClientId(): string {
   return readEnv('GOOGLE_CLIENT_ID');
 }
 
+type GeminiKeyStatus = 'configured' | 'missing' | 'placeholder';
+
+function getGeminiKeyStatus(): GeminiKeyStatus {
+  const raw = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!raw) return 'missing';
+  if (
+    raw.startsWith('REPLACE_WITH_') ||
+    raw.startsWith('SERVER_ONLY_REPLACE_WITH_') ||
+    /^your[_-]?gemini[_-]?api[_-]?key$/i.test(raw) ||
+    /^your[_-]?api[_-]?key$/i.test(raw)
+  ) {
+    return 'placeholder';
+  }
+  return 'configured';
+}
+
 function getGeminiApiKey(): string {
-  return readEnv('GEMINI_API_KEY');
+  return getGeminiKeyStatus() === 'configured'
+    ? String(process.env.GEMINI_API_KEY || '').trim()
+    : '';
+}
+
+export function getGeminiConfigStatus() {
+  const status = getGeminiKeyStatus();
+  return {
+    ok: true,
+    configured: status === 'configured',
+    status,
+    model: AI_MODEL,
+    sdk: '@google/genai',
+  };
+}
+
+function redactSecrets(value: string): string {
+  let text = String(value || '');
+  const geminiKey = getGeminiApiKey();
+  if (geminiKey) {
+    text = text.split(geminiKey).join('[REDACTED]');
+  }
+  return text
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
 }
 
 let geminiClient: GoogleGenAI | null = null;
@@ -62,7 +103,7 @@ let geminiCacheKey = '';
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
-  const cacheKey = `${apiKey.slice(0, 8)}:${apiKey.length}`;
+  const cacheKey = createHash('sha256').update(apiKey).digest('hex');
   if (!geminiClient || geminiCacheKey !== cacheKey) {
     geminiClient = new GoogleGenAI({
       apiKey,
@@ -207,34 +248,79 @@ function collectSourcesFromObject(node: unknown, target: Map<string, GroundingSo
   }
 }
 
-function extractGeminiError(err: unknown): {status: number; message: string} {
-  const fallback = {status: 500, message: 'KOLEVO AI request failed. Please try again.'};
+function extractGeminiError(err: unknown): {status: number; code: string; message: string} {
+  const fallback = {
+    status: 502,
+    code: 'GEMINI_PROVIDER_ERROR',
+    message: 'KOLEVO AI could not complete this request due to a provider error. Please try again.',
+  };
   if (!err || typeof err !== 'object') return fallback;
-  const e = err as {status?: number; statusCode?: number; code?: number; message?: string};
-  const status = Number(e.status || e.statusCode || e.code) || 500;
-  const rawMsg = typeof e.message === 'string' ? e.message : '';
-  if (status === 401 || status === 403 || /api key/i.test(rawMsg)) {
+  const e = err as {
+    status?: number;
+    statusCode?: number;
+    code?: number | string;
+    name?: string;
+    message?: string;
+  };
+  const numericStatus = Number(e.status || e.statusCode || (typeof e.code === 'number' ? e.code : 0)) || 0;
+  const errCode = typeof e.code === 'string' ? e.code : '';
+  const errName = typeof e.name === 'string' ? e.name : '';
+  const rawMsg = redactSecrets(typeof e.message === 'string' ? e.message : '');
+  const haystack = `${errCode} ${errName} ${rawMsg}`;
+
+  if (
+    numericStatus === 401 ||
+    numericStatus === 403 ||
+    /api[_ ]?key[_ ]?(not valid|invalid|expired|missing|revoked)|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(
+      haystack,
+    )
+  ) {
     return {
       status: 503,
-      message: 'GEMINI_API_KEY is missing or invalid on the server. Verify your server environment configuration.',
+      code: 'GEMINI_INVALID_KEY',
+      message:
+        'KOLEVO AI authentication failed. Check that GEMINI_API_KEY is valid and permitted for the Gemini API on the server.',
     };
   }
-  if (status === 429 || /quota|rate limit/i.test(rawMsg)) {
+  if (
+    numericStatus === 429 ||
+    /RESOURCE_EXHAUSTED|quota|rate[_ ]?limit|too many requests|RateLimitError/i.test(haystack)
+  ) {
     return {
       status: 429,
-      message: 'AI rate limit reached. Please wait a moment and try again.',
+      code: 'GEMINI_QUOTA_EXCEEDED',
+      message: 'AI quota or rate limit reached. Please wait a moment and try again.',
     };
   }
-  if (status === 400) {
-    return {
-      status: 400,
-      message: 'Your request could not be processed. Try shortening the message and retrying.',
-    };
-  }
-  if (status === 404) {
+  if (numericStatus === 404 || /NOT_FOUND|model.*not found|unsupported model/i.test(haystack)) {
     return {
       status: 502,
-      message: 'The configured Gemini model is temporarily unavailable. Please try again later.',
+      code: 'GEMINI_MODEL_UNAVAILABLE',
+      message: 'The configured Gemini model is unavailable or not supported by this API key.',
+    };
+  }
+  if (
+    numericStatus === 504 ||
+    /ETIMEDOUT|ECONNRESET|timeout|timed out|AbortError|fetch failed|network/i.test(haystack)
+  ) {
+    return {
+      status: 504,
+      code: 'GEMINI_TIMEOUT',
+      message: 'KOLEVO AI timed out while contacting the provider. Please try again.',
+    };
+  }
+  if (numericStatus === 503 || /overloaded|UNAVAILABLE|ServiceUnavailable/i.test(haystack)) {
+    return {
+      status: 503,
+      code: 'GEMINI_PROVIDER_UNAVAILABLE',
+      message: 'The AI service is temporarily unavailable. Please try again shortly.',
+    };
+  }
+  if (numericStatus === 400 || /INVALID_ARGUMENT/i.test(haystack)) {
+    return {
+      status: 400,
+      code: 'GEMINI_BAD_REQUEST',
+      message: 'Your request could not be processed. Try shortening the message and retrying.',
     };
   }
   return fallback;
@@ -845,11 +931,19 @@ export function createApiApp(): express.Express {
   // ------------------------------------------------------------------------
   // 4. KOLEVO AI Endpoints (Server-side Gemini API + SSE Streaming)
   // ------------------------------------------------------------------------
+  // Safe server-side health/config check (never reveals any key material or metadata)
+  app.get('/api/ai/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json(getGeminiConfigStatus());
+  });
+
   app.get('/api/ai/status', requireSupabaseSession, (_req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
+    const cfg = getGeminiConfigStatus();
     res.status(200).json({
-      configured: Boolean(getGeminiApiKey()),
-      model: AI_MODEL,
+      configured: cfg.configured,
+      status: cfg.status,
+      model: cfg.model,
     });
   });
 
@@ -993,8 +1087,13 @@ export function createApiApp(): express.Express {
 
     const ai = getGeminiClient();
     if (!ai) {
+      const keyState = getGeminiKeyStatus();
       res.status(503).json({
-        error: 'KOLEVO AI is not configured yet. Add GEMINI_API_KEY in your server environment variables.',
+        code: 'GEMINI_NOT_CONFIGURED',
+        error:
+          keyState === 'placeholder'
+            ? 'KOLEVO AI is not configured yet. Replace the placeholder GEMINI_API_KEY value in your server environment variables.'
+            : 'KOLEVO AI is not configured yet. Add GEMINI_API_KEY in your server environment variables.',
       });
       return;
     }
@@ -1027,9 +1126,10 @@ export function createApiApp(): express.Express {
     const useGoogleSearch = mode === 'research' || mode === 'diagram';
     const systemInstruction = buildAiSystemInstruction(mode, workspaceJson);
 
-    // Prepare SSE stream
+    // Prepare SSE stream (no-transform prevents proxy compression/buffering)
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     if (typeof res.flushHeaders === 'function') {
@@ -1037,8 +1137,17 @@ export function createApiApp(): express.Express {
     }
 
     let clientAborted = false;
-    req.on('close', () => {
-      clientAborted = true;
+    const upstreamAbort = new AbortController();
+    // Use res 'close' guarded by writableEnded so POST body consumption in Node 18+ never triggers a false abort.
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clientAborted = true;
+        try {
+          upstreamAbort.abort();
+        } catch {
+          // ignore
+        }
+      }
     });
 
     const supabaseAdmin = getSupabaseAdmin();
@@ -1116,7 +1225,10 @@ export function createApiApp(): express.Express {
         requestConfig.tools = [{type: 'google_search'}];
       }
 
-      const stream = await ai.interactions.create(requestConfig as never);
+      const stream = await ai.interactions.create(
+        requestConfig as never,
+        {signal: upstreamAbort.signal} as never,
+      );
 
       for await (const event of stream as unknown as AsyncIterable<Record<string, unknown>>) {
         if (clientAborted) break;
@@ -1132,12 +1244,31 @@ export function createApiApp(): express.Express {
             writeSseEvent(res, 'delta', {text: delta.text});
           }
         } else if (eventType === 'error') {
-          throw new Error(String((event.error as {message?: string} | undefined)?.message || 'Stream error'));
+          const errObj = (event.error || {}) as {
+            code?: number | string;
+            status?: number;
+            message?: string;
+          };
+          const streamErr = new Error(
+            redactSecrets(String(errObj.message || 'Provider stream error')),
+          ) as Error & {code?: number | string; status?: number};
+          if (errObj.code !== undefined) streamErr.code = errObj.code;
+          if (errObj.status !== undefined) streamErr.status = errObj.status;
+          throw streamErr;
         }
       }
 
       if (clientAborted) {
         if (!res.writableEnded) res.end();
+        return;
+      }
+
+      if (!fullText.trim()) {
+        writeSseEvent(res, 'error', {
+          status: 502,
+          code: 'GEMINI_EMPTY_RESPONSE',
+          error: 'KOLEVO AI returned an empty response. Please rephrase your request and try again.',
+        });
         return;
       }
 
@@ -1175,6 +1306,7 @@ export function createApiApp(): express.Express {
         const mapped = extractGeminiError(err);
         writeSseEvent(res, 'error', {
           status: mapped.status,
+          code: mapped.code,
           error: mapped.message,
         });
       }
