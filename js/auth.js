@@ -175,31 +175,72 @@
         };
     }
 
-    function loadScriptOnce(src, existingSelector) {
+    function loadScriptOnce(src, existingSelector, options) {
+        const opts = options || {};
+        const crossOriginMode = typeof opts.crossOrigin === "string" && opts.crossOrigin ? opts.crossOrigin : "";
+        const timeoutMs = typeof opts.timeoutMs === "number" && opts.timeoutMs > 0 ? opts.timeoutMs : 15000;
+
         return new Promise(function(resolve, reject) {
+            let settled = false;
+            let timerId = null;
+
+            function finishOk(el) {
+                if (settled) return;
+                settled = true;
+                if (timerId !== null) clearTimeout(timerId);
+                if (el) el.setAttribute("data-loaded", "true");
+                resolve();
+            }
+
+            function finishErr(el, message) {
+                if (settled) return;
+                settled = true;
+                if (timerId !== null) clearTimeout(timerId);
+                if (el && el.getAttribute("data-loaded") !== "true" && el.parentNode) {
+                    el.parentNode.removeChild(el);
+                }
+                reject(new Error(message));
+            }
+
             const existing = existingSelector ? document.querySelector(existingSelector) : null;
             if (existing) {
                 if (existing.getAttribute("data-loaded") === "true") {
                     resolve();
                     return;
                 }
-                existing.addEventListener("load", function() { resolve(); }, { once: true });
-                existing.addEventListener("error", function() {
-                    reject(new Error("Failed to load script: " + src));
-                }, { once: true });
-                return;
+                if (existing.getAttribute("data-failed") === "true") {
+                    if (existing.parentNode) existing.parentNode.removeChild(existing);
+                } else {
+                    timerId = setTimeout(function() {
+                        existing.setAttribute("data-failed", "true");
+                        finishErr(existing, "Timed out loading script from " + src);
+                    }, timeoutMs);
+                    existing.addEventListener("load", function() { finishOk(existing); }, { once: true });
+                    existing.addEventListener("error", function() {
+                        existing.setAttribute("data-failed", "true");
+                        finishErr(existing, "Could not load script from " + src);
+                    }, { once: true });
+                    return;
+                }
             }
 
             const script = document.createElement("script");
             script.src = src;
             script.async = true;
-            script.crossOrigin = "anonymous";
+            script.defer = true;
+            if (crossOriginMode) {
+                script.crossOrigin = crossOriginMode;
+            }
+            timerId = setTimeout(function() {
+                script.setAttribute("data-failed", "true");
+                finishErr(script, "Timed out loading script from " + src);
+            }, timeoutMs);
             script.addEventListener("load", function() {
-                script.setAttribute("data-loaded", "true");
-                resolve();
+                finishOk(script);
             }, { once: true });
             script.addEventListener("error", function() {
-                reject(new Error("Could not load script from " + src));
+                script.setAttribute("data-failed", "true");
+                finishErr(script, "Could not load script from " + src);
             }, { once: true });
             document.head.appendChild(script);
         });
@@ -367,7 +408,7 @@
         if (!supabaseLoadPromise) {
             supabaseLoadPromise = loadScriptOnce(
                 SUPABASE_SDK_CDN,
-                'script[src*="supabase-js"]'
+                'script[src*="supabase-js"]', { crossOrigin: "anonymous" }
             ).then(function() {
                 if (!window.supabase || typeof window.supabase.createClient !== "function") {
                     throw new Error("Supabase JS SDK loaded, but createClient is unavailable.");
@@ -716,7 +757,8 @@
                     if (!window.google ||
                         !window.google.accounts ||
                         !window.google.accounts.id ||
-                        typeof window.google.accounts.id.initialize !== "function"
+                        typeof window.google.accounts.id.initialize !== "function" ||
+                        typeof window.google.accounts.id.renderButton !== "function"
                     ) {
                         throw new Error("Google Identity Services loaded, but google.accounts.id is unavailable.");
                     }

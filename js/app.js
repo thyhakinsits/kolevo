@@ -1121,6 +1121,8 @@
                         showLoginError(result.error || "Could not initialize Supabase Auth.");
                     } else if (result && result.reason === "missing_google_client_id") {
                         showLoginError("Google sign-in is unavailable because /api/config did not return a valid googleClientId.");
+                    } else if (result && result.error && !/Could not load script|Timed out loading script/i.test(result.error)) {
+                        showLoginError(result.error);
                     } else {
                         showLoginError("Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.");
                     }
@@ -1401,6 +1403,8 @@
                             regAlertBox.textContent = result.error || "Could not initialize Supabase Auth.";
                         } else if (result && result.reason === "missing_google_client_id") {
                             regAlertBox.textContent = "Google sign-in is unavailable because /api/config did not return a valid googleClientId.";
+                        } else if (result && result.error && !/Could not load script|Timed out loading script/i.test(result.error)) {
+                            regAlertBox.textContent = result.error;
                         } else {
                             regAlertBox.textContent = "Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.";
                         }
