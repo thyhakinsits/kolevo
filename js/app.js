@@ -1860,7 +1860,7 @@
 
         if (draft.account.fullName.length < 2) { setError("reg-fullname", "Please enter your full name."); ok = false; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account.email)) { setError("reg-email", "Enter a valid email address."); ok = false; }
-        if (!/^[a-zA-Z0-9._-]{3,24}$/.test(draft.account.username)) { setError("reg-username", "Use 3–24 letters, numbers, dots, or underscores."); ok = false; }
+        if (!/^[a-zA-Z0-9._-]{1,32}$/.test(draft.account.username)) { setError("reg-username", "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters)."); ok = false; }
         if (draft.account.password.length < 8) { setError("reg-password", "Password must be at least 8 characters."); ok = false; }
         if (draft.account.confirmPassword !== draft.account.password) { setError("reg-confirm", "Passwords do not match."); ok = false; }
       }
@@ -2279,13 +2279,138 @@
       };
     }
 
+    function getSafeExternalAvatarUrl(raw) {
+      if (!raw || typeof raw !== "string") return "";
+      if (auth && typeof auth.sanitizeImageUrl === "function") {
+        return auth.sanitizeImageUrl(raw) || "";
+      }
+      const trimmed = raw.trim();
+      return /^https:\/\//i.test(trimmed) ? trimmed : "";
+    }
+
+    function getEffectiveAvatarUrl() {
+      const acct = (state && state.account) || {};
+      if (acct.avatarDataUrl && /^data:image\//i.test(acct.avatarDataUrl)) {
+        return acct.avatarDataUrl;
+      }
+      const savedUrl = getSafeExternalAvatarUrl(acct.avatarUrl);
+      if (savedUrl) return savedUrl;
+      if (authUser && authUser.imageUrl) {
+        const authUrl = getSafeExternalAvatarUrl(authUser.imageUrl);
+        if (authUrl) return authUrl;
+      }
+      return "";
+    }
+
+    function setSaveStatus(el, mode, message) {
+      if (!el) return;
+      if (el._saveTimer) {
+        window.clearTimeout(el._saveTimer);
+        el._saveTimer = null;
+      }
+      if (!mode) {
+        el.hidden = true;
+        el.textContent = "";
+        el.className = "save-status";
+        return;
+      }
+      el.hidden = false;
+      el.className = "save-status save-status--" + mode;
+      if (mode === "saving") {
+        el.innerHTML = '<span class="save-status-dot" aria-hidden="true"></span><span>' + esc(message || "Saving changes...") + '</span>';
+      } else if (mode === "saved") {
+        el.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>' + esc(message || "Saved successfully") + '</span>';
+        el._saveTimer = window.setTimeout(function () {
+          el.hidden = true;
+        }, 4200);
+      } else {
+        el.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><span>' + esc(message || "Couldn't save. Try again.") + '</span>';
+      }
+    }
+
+    function parseStrictIsoDate(iso) {
+      if (!iso || typeof iso !== "string") return null;
+      const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const d = Number(m[3]);
+      if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      const utc = Date.UTC(y, mo - 1, d);
+      const check = new Date(utc);
+      if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+      return { y: y, m: mo, d: d, utc: utc, iso: m[1] + "-" + m[2] + "-" + m[3] };
+    }
+
+    function formatAcademicDate(iso) {
+      const p = parseStrictIsoDate(iso);
+      if (!p) return "";
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return String(p.d).padStart(2, "0") + " " + months[p.m - 1] + " " + p.y;
+    }
+
+    function computeTrainingDuration(startIso, endIso) {
+      const s = parseStrictIsoDate(startIso);
+      const e = parseStrictIsoDate(endIso);
+      if (!s || !e || e.utc < s.utc) {
+        return {
+          valid: false,
+          days: 0,
+          weeks: 0,
+          months: 0,
+          label: "",
+          rangeLabel: s ? ("From " + formatAcademicDate(s.iso)) : (e ? ("Until " + formatAcademicDate(e.iso)) : ""),
+        };
+      }
+      const days = Math.round((e.utc - s.utc) / 86400000) + 1;
+      const weeks = Math.max(1, Math.round(days / 7));
+      const fullMonths = Math.floor(days / 30.4375);
+      const remWeeks = Math.max(0, Math.round((days - fullMonths * 30.4375) / 7));
+      let label = "";
+      if (fullMonths >= 1 && remWeeks >= 1) {
+        label = fullMonths + (fullMonths === 1 ? " month" : " months") + " and " + remWeeks + (remWeeks === 1 ? " week" : " weeks") + " (" + weeks + " weeks total)";
+      } else if (fullMonths >= 1) {
+        label = fullMonths + (fullMonths === 1 ? " month" : " months") + " (" + weeks + " weeks)";
+      } else {
+        label = weeks + (weeks === 1 ? " week" : " weeks");
+      }
+      return {
+        valid: true,
+        days: days,
+        weeks: weeks,
+        months: fullMonths,
+        label: label,
+        rangeLabel: formatAcademicDate(s.iso) + " to " + formatAcademicDate(e.iso),
+      };
+    }
+
+    function renderDashboardSkeletonHtml() {
+      return (
+        '<div class="cmd-skeleton-wrap" aria-busy="true" aria-label="Loading dashboard">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border-hairline);">' +
+        '<div style="display:grid;gap:0.55rem;flex:1;"><span class="skel skel-line" style="width:140px;"></span><span class="skel skel-title"></span><span class="skel skel-line" style="width:220px;"></span></div>' +
+        '<div style="display:flex;gap:0.5rem;"><span class="skel" style="width:118px;height:34px;"></span><span class="skel" style="width:108px;height:34px;"></span></div></div>' +
+        '<div class="cmd-stat-strip">' +
+        '<div class="cmd-stat"><span class="skel skel-line" style="width:65%;"></span><span class="skel" style="height:28px;width:45%;"></span><span class="skel skel-line" style="width:55%;"></span></div>' +
+        '<div class="cmd-stat"><span class="skel skel-line" style="width:60%;"></span><span class="skel" style="height:28px;width:35%;"></span><span class="skel skel-line" style="width:50%;"></span></div>' +
+        '<div class="cmd-stat"><span class="skel skel-line" style="width:65%;"></span><span class="skel" style="height:28px;width:38%;"></span><span class="skel skel-line" style="width:62%;"></span></div>' +
+        '<div class="cmd-stat"><span class="skel skel-line" style="width:52%;"></span><span class="skel" style="height:28px;width:30%;"></span><span class="skel skel-line" style="width:58%;"></span></div></div>' +
+        '<div class="cmd-grid"><div class="cmd-col"><span class="skel skel-card" style="height:240px;"></span><span class="skel skel-card"></span></div>' +
+        '<div class="cmd-col"><span class="skel skel-card" style="height:200px;"></span><span class="skel skel-card"></span></div></div></div>'
+      );
+    }
+
     async function syncProfileToServer(silent) {
-      if (!auth || !authUser || !state || state.isSample) return null;
+      if (!auth || !authUser || !state || state.isSample) {
+        return { ok: true, localOnly: true, profile: null };
+      }
       try {
-        return await auth.syncProfile(buildProfileSyncPayload(state));
+        const profile = await auth.syncProfile(buildProfileSyncPayload(state));
+        return { ok: true, localOnly: false, profile: profile || null };
       } catch (err) {
-        if (!silent) toast(auth.formatAuthError(err), "error");
-        return null;
+        const message = auth.formatAuthError(err) || "Couldn't save changes to your account. Try again.";
+        if (!silent) toast(message, "error");
+        return { ok: false, localOnly: false, error: message };
       }
     }
 
@@ -2314,6 +2439,7 @@
                 state.account.email.toLowerCase() === authUser.email.toLowerCase())
             )
         );
+        const initialAvatarUrl = getSafeExternalAvatarUrl(authUser.imageUrl);
         if (!localMatchesUser) {
           const meta = authUser.metadata || {};
           state = {
@@ -2323,6 +2449,7 @@
               email: authUser.email,
               username: authUser.username,
               avatarDataUrl: "",
+              avatarUrl: initialAvatarUrl,
               createdAt: authUser.createdAt ? String(authUser.createdAt).slice(0, 10) : todayIso(),
             },
             academic: meta.academic && typeof meta.academic === "object"
@@ -2345,8 +2472,15 @@
             fullName: state.account.fullName || authUser.fullName,
             email: authUser.email || state.account.email || "",
             username: state.account.username || authUser.username || "",
+            avatarUrl: getSafeExternalAvatarUrl(state.account.avatarUrl) || initialAvatarUrl,
           });
         }
+
+        // Reveal workspace shell with shimmer skeleton while loading authoritative Supabase profile
+        if (authCheckingState) authCheckingState.hidden = true;
+        gate.hidden = true;
+        shell.hidden = false;
+        if (main) main.innerHTML = renderDashboardSkeletonHtml();
 
         // Load authoritative profile from Supabase (preserves existing records & enforces mandatory onboarding)
         let serverProfile = null;
@@ -2363,11 +2497,13 @@
         }
 
         if (serverProfile && typeof serverProfile === "object") {
+          const serverAvatarUrl = getSafeExternalAvatarUrl(serverProfile.avatar_url);
           state.account = Object.assign({}, state.account, {
             userId: serverProfile.user_id || authUser.id,
             fullName: serverProfile.full_name || state.account.fullName || authUser.fullName,
             email: serverProfile.email || authUser.email || state.account.email || "",
             username: serverProfile.username || state.account.username || authUser.username || "",
+            avatarUrl: serverAvatarUrl || getSafeExternalAvatarUrl(state.account.avatarUrl) || initialAvatarUrl,
             createdAt: serverProfile.created_at
               ? String(serverProfile.created_at).slice(0, 10)
               : state.account.createdAt || todayIso(),
@@ -2482,13 +2618,16 @@
     function syncIdentity() {
       const name = state.account.fullName || "Student";
       const avatarEl = document.getElementById("account-avatar");
-      const safeAuthPhoto = authUser && authUser.imageUrl && auth ? auth.sanitizeImageUrl(authUser.imageUrl) : "";
-      const photoUrl = state.account.avatarDataUrl || safeAuthPhoto;
+      const photoUrl = getEffectiveAvatarUrl();
       if (photoUrl) {
         avatarEl.textContent = "";
         const img = document.createElement("img");
         img.src = photoUrl;
         img.alt = name + " avatar";
+        img.referrerPolicy = "no-referrer";
+        img.addEventListener("error", function () {
+          avatarEl.textContent = getInitials(name);
+        }, { once: true });
         avatarEl.appendChild(img);
       } else {
         avatarEl.textContent = getInitials(name);
@@ -3846,9 +3985,7 @@
         '<div class="cmd-header">' +
         '<div><span class="cmd-eyebrow">SIWES Command Centre</span>' +
         '<h1 class="cmd-title">Welcome back, ' + esc(firstName) + '.</h1>' +
-        '<p class="cmd-meta">' + esc(setup.orgName || "Host organisation not set") +
-        (setup.unit ? " · " + esc(setup.unit) : "") +
-        (acad.institution ? " · " + esc(acad.institution) : "") + "</p></div>" +
+        '<p class="cmd-meta">Your SIWES workspace at a glance.</p></div>' +
         '<div class="cmd-quick-bar">' +
         '<button class="btn btn-primary btn-sm" type="button" data-dash-nav="daily">Log Daily Entry</button>' +
         '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="weekly">Weekly Logbook</button>' +
@@ -3896,7 +4033,7 @@
             recordedWithoutEvidence.slice(0, 6).map(function (w) { return "Week " + w.week; }).join(", ") +
             (recordedWithoutEvidence.length > 6 ? "…" : "") + ".</p>"
           : (logbook.length
-              ? '<p style="font-size: 0.86rem; color: var(--forest-700); margin: 0 0 0.65rem;">Every recorded logbook week has supporting evidence or a technical diagram attached.</p>'
+              ? '<p style="font-size: 0.86rem; color: var(--blue-700); margin: 0 0 0.65rem;">Every recorded logbook week has supporting evidence or a technical diagram attached.</p>'
               : '<p class="field-hint" style="margin: 0 0 0.65rem;">Upload signed sheets, site photos, or technical documents and link them to your logbook weeks.</p>')) +
         '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
         '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="evidence">Manage Evidence Library</button>' +
@@ -7186,7 +7323,7 @@
             : '<p class="siwes-ai-note">No evidence files attached yet. You can still generate a chapter outline from your saved academic, placement, and logbook records.</p>';
 
           builderBody =
-            '<p class="siwes-ai-note">Uses only your saved academic profile, placement details, logbook entries, and evidence items you tick below—it never invents achievements, metrics, or unverified facts. Frontend draft preview awaiting live backend AI drafting.</p>' +
+            '<p class="siwes-ai-note">Drafts this chapter live with KOLEVO AI using only your saved academic profile, placement details, logbook entries, and the evidence items ticked below. It never invents achievements, metrics, or unverified facts.</p>' +
             '<div style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; font-size: 0.8rem; color: var(--ink-700);">' +
             '<span class="badge">' + esc(acad.institution || "Institution not set") + '</span>' +
             '<span class="badge">' + esc(setup.orgName || "Host org not set") + '</span>' +
@@ -7199,9 +7336,11 @@
             evChecksHtml +
             '</div>' +
             '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;">' +
-            '<button class="btn btn-primary btn-sm" type="button" id="rep-ai-draft-btn">Prepare editable chapter draft</button>' +
-            '<span class="muted" style="font-size: 0.78rem;">Review and edit the draft before adding it to your chapter.</span>' +
+            '<button class="btn btn-ai btn-sm" type="button" id="rep-ai-draft-btn">' + ICONS.sparkles + ' Generate chapter draft</button>' +
+            '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-stop-btn" hidden>Stop</button>' +
+            '<span class="ai-stream-status" id="rep-ai-status" hidden><span class="save-status-dot" aria-hidden="true"></span><span>Generating draft with KOLEVO AI...</span></span>' +
             '</div>' +
+            '<div id="rep-ai-error" class="ai-error-banner" style="margin-top: 0.65rem;" hidden></div>' +
             '<div id="rep-ai-output-wrap"></div>';
         }
 
@@ -7209,19 +7348,19 @@
           '<details class="siwes-ai-details" id="rep-ai-details" style="margin-bottom: 1rem;">' +
           '<summary class="siwes-ai-summary">' +
           '<span>AI-Assisted Chapter Drafting</span>' +
-          '<span class="siwes-ai-pill">Included</span>' +
+          '<span class="siwes-ai-pill">KOLEVO AI</span>' +
           '</summary>' +
           '<div class="siwes-ai-panel-body">' + builderBody + '</div>' +
           '</details>';
       }
 
       main.innerHTML =
-        '<div class="view-stage"><div class="module-header ' + (isSiwesReport ? "module-header--blue" : "module-header--mint") + '"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">' + esc(SERVICE_META[key].short) + ' Report Builder</h1><p class="view-subtitle">Draft each chapter locally and export a formatted academic PDF containing your saved records (voice audio excluded).</p></div><div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="report-download-pdf">Download PDF</button></div></div>' +
+        '<div class="view-stage"><div class="module-header ' + (isSiwesReport ? "module-header--blue" : "module-header--mint") + '"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">' + esc(SERVICE_META[key].short) + ' Report Builder</h1><p class="view-subtitle">Draft each chapter with KOLEVO AI or manually, then export a formatted academic PDF containing your saved records.</p></div><div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="report-download-pdf">Export PDF</button></div></div>' +
         (isSiwesReport ? renderSiwesAiAccessBanner("rep-ai") : "") +
         '<div class="report-layout"><div class="chapter-nav">' + chapters.map(function (c) {
           const wc = c.content.trim() ? c.content.trim().split(/\s+/).length : 0;
           return '<button class="chapter-btn' + (c.id === sel.id ? " is-active" : "") + '" type="button" data-ch="' + c.id + '"><span>' + esc(c.title) + '</span><span class="mono" style="font-size: 0.72rem;">' + wc + "w</span></button>";
-        }).join("") + '</div><div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(sel.title) + '</h2><span class="meta-line"><span id="report-wc">' + words + ' words</span>' + (sel.updatedAt ? '<span class="meta-sep">·</span><span>Saved ' + esc(formatDate(sel.updatedAt)) + "</span>" : "") + '</span></div><div class="panel-body">' + siwesBuilderHtml + '<textarea class="textarea" id="report-editor" style="min-height: 280px;" placeholder="Start writing...">' + esc(sel.content) + '</textarea><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;"><button class="btn btn-secondary" type="button" id="report-save-btn">Save draft</button><button class="btn btn-pdf" type="button" id="report-export-footer">Download PDF</button></div></div></div></div></div>';
+        }).join("") + '</div><div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(sel.title) + '</h2><span class="meta-line"><span id="report-wc">' + words + ' words</span>' + (sel.updatedAt ? '<span class="meta-sep">·</span><span>Saved ' + esc(formatDate(sel.updatedAt)) + "</span>" : "") + '</span></div><div class="panel-body">' + siwesBuilderHtml + '<textarea class="textarea" id="report-editor" style="min-height: 280px;" placeholder="Start writing...">' + esc(sel.content) + '</textarea><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;"><button class="btn btn-secondary" type="button" id="report-save-btn">Save draft</button><button class="btn btn-pdf" type="button" id="report-export-footer">Export PDF</button></div></div></div></div></div>';
 
       main.querySelectorAll("[data-ch]").forEach(function (b) { b.addEventListener("click", function () { activeChapter[key] = b.getAttribute("data-ch"); renderReports(key); }); });
       const ed = document.getElementById("report-editor");
@@ -7235,44 +7374,149 @@
         bindSiwesTrialRestoreButtons(main, function () { renderReports(key); });
 
         const draftBtn = document.getElementById("rep-ai-draft-btn");
+        const stopBtn = document.getElementById("rep-ai-stop-btn");
+        const statusEl = document.getElementById("rep-ai-status");
+        const errEl = document.getElementById("rep-ai-error");
         const outWrap = document.getElementById("rep-ai-output-wrap");
-        if (draftBtn && outWrap) {
-          draftBtn.addEventListener("click", function () {
-            const chosenEvIds = Array.from(main.querySelectorAll("[data-rep-ev-id]:checked")).map(function (el) {
-              return el.getAttribute("data-rep-ev-id");
-            });
-            const generated = buildSiwesChapterDraft(sel.id, chosenEvIds);
-            outWrap.innerHTML =
-              '<div class="siwes-ai-output">' +
-              '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">' +
-              '<span class="siwes-ai-pill">Draft · Requires student review</span>' +
-              '<span class="muted" style="font-size: 0.76rem;">Frontend template preview (no external AI call made)</span>' +
-              '</div>' +
-              '<textarea class="textarea" id="rep-ai-preview-text" rows="10" style="min-height: 200px;">' + esc(generated) + '</textarea>' +
-              '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.65rem;">' +
-              '<button class="btn btn-primary btn-sm" type="button" id="rep-ai-append-btn">Append to chapter draft</button>' +
-              '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-replace-btn">Replace chapter editor</button>' +
-              '<span class="muted" style="font-size: 0.76rem;">Click “Save draft” below after reviewing to persist changes.</span>' +
-              '</div></div>';
+        let repAbort = null;
 
-            const prevArea = document.getElementById("rep-ai-preview-text");
-            const appendBtn = document.getElementById("rep-ai-append-btn");
-            const replaceBtn = document.getElementById("rep-ai-replace-btn");
-            if (appendBtn && prevArea) {
-              appendBtn.addEventListener("click", function () {
-                const existing = ed.value.trim();
-                ed.value = existing ? (existing + "\n\n" + prevArea.value.trim()) : prevArea.value.trim();
-                syncReportWc();
-                toast("Draft appended to editor. Review carefully and click Save draft.", "success");
-              });
-            }
-            if (replaceBtn && prevArea) {
-              replaceBtn.addEventListener("click", function () {
+        async function runReportDraftStream() {
+          if (!draftBtn || !outWrap) return;
+          if (repAbort) { try { repAbort.abort(); } catch (_e) { /* ignore */ } }
+          repAbort = new AbortController();
+
+          const chosenEvIds = Array.from(main.querySelectorAll("[data-rep-ev-id]:checked")).map(function (el) {
+            return el.getAttribute("data-rep-ev-id");
+          });
+          const siwesMeta = ensureSiwesMeta();
+          const selEv = (siwesMeta.evidence || []).filter(function (ev) { return chosenEvIds.indexOf(ev.id) !== -1; });
+          const dur = computeTrainingDuration(state.serviceSetup.siwes && state.serviceSetup.siwes.startDate, state.serviceSetup.siwes && state.serviceSetup.siwes.endDate);
+
+          const wsCtx = buildAiWorkspaceContext();
+          wsCtx.selectedEvidence = selEv.map(function (ev) {
+            return { title: ev.title || ev.fileName || "Evidence", date: ev.date || "", note: ev.note || "" };
+          });
+          wsCtx.chapterTitle = sel.title;
+          wsCtx.trainingDuration = dur.valid ? dur.label : "Not configured";
+
+          const prompt = [
+            "Write a polished, formal Nigerian university SIWES technical report draft for the section: \"" + sel.title + "\".",
+            "Use ONLY facts present in the student's saved academic profile, placement details, weekly/daily logbook records, and selected supporting evidence.",
+            "Training period: " + (dur.rangeLabel || "Not configured") + (dur.valid ? " (" + dur.label + ")" : "") + ".",
+            "Do NOT fabricate activities, metrics, equipment, company history, dates, or supervisor comments.",
+            "Where a required academic detail is missing from saved records, insert a clear bracketed placeholder like [Insert verified detail].",
+            "Return clean plain-text academic prose with clear numbered subheadings (no markdown fences).",
+          ].join("\n");
+
+          errEl.hidden = true;
+          errEl.textContent = "";
+          if (stopBtn) stopBtn.hidden = false;
+          if (statusEl) statusEl.hidden = false;
+          window.KOLEVO_UI.setButtonLoading(draftBtn, true);
+
+          outWrap.innerHTML =
+            '<div class="siwes-ai-output">' +
+            '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">' +
+            '<span class="siwes-ai-pill">AI Draft · Requires student review</span>' +
+            '<span class="muted" id="rep-ai-meta" style="font-size: 0.76rem;">Streaming live from KOLEVO AI</span>' +
+            '</div>' +
+            '<textarea class="textarea" id="rep-ai-preview-text" rows="10" style="min-height: 210px;" placeholder="Draft text will stream here..."></textarea>' +
+            '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.65rem;">' +
+            '<button class="btn btn-primary btn-sm" type="button" id="rep-ai-append-btn" disabled>Append to chapter draft</button>' +
+            '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-replace-btn" disabled>Replace chapter editor</button>' +
+            '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-retry-btn" hidden>Retry</button>' +
+            '<span class="muted" style="font-size: 0.76rem;">Review and edit carefully before clicking Save draft.</span>' +
+            '</div></div>';
+
+          const prevArea = document.getElementById("rep-ai-preview-text");
+          const appendBtn = document.getElementById("rep-ai-append-btn");
+          const replaceBtn = document.getElementById("rep-ai-replace-btn");
+          const retryBtn = document.getElementById("rep-ai-retry-btn");
+          const metaEl = document.getElementById("rep-ai-meta");
+
+          function enableActions() {
+            const hasText = Boolean(prevArea && prevArea.value.trim());
+            if (appendBtn) appendBtn.disabled = !hasText;
+            if (replaceBtn) replaceBtn.disabled = !hasText;
+          }
+
+          if (appendBtn && prevArea) {
+            appendBtn.addEventListener("click", function () {
+              const existing = ed.value.trim();
+              ed.value = existing ? (existing + "\n\n" + prevArea.value.trim()) : prevArea.value.trim();
+              syncReportWc();
+              toast("Draft appended to editor. Review carefully and click Save draft.", "success");
+            });
+          }
+          if (replaceBtn && prevArea) {
+            replaceBtn.addEventListener("click", function () {
+              if (ed.value.trim()) {
+                confirmAction("Replace existing chapter text?", "This will replace the current text in the editor with the AI draft.", "Replace", function () {
+                  ed.value = prevArea.value;
+                  syncReportWc();
+                  toast("Chapter editor updated. Click Save draft once reviewed.");
+                });
+              } else {
                 ed.value = prevArea.value;
                 syncReportWc();
-                toast("Chapter editor updated with draft. Click Save draft once reviewed.");
-              });
-            }
+                toast("Chapter editor updated. Click Save draft once reviewed.");
+              }
+            });
+          }
+          if (retryBtn) {
+            retryBtn.addEventListener("click", function () { runReportDraftStream(); });
+          }
+
+          let accumulated = "";
+          let hadError = false;
+          try {
+            await streamKolevoAi({
+              mode: "report",
+              prompt: prompt,
+              workspaceContext: wsCtx,
+              signal: repAbort.signal,
+              onDelta: function (chunk) {
+                accumulated += chunk;
+                if (prevArea) {
+                  prevArea.value = accumulated;
+                  prevArea.scrollTop = prevArea.scrollHeight;
+                }
+                enableActions();
+              },
+              onDone: function () {
+                if (!hadError && metaEl) metaEl.textContent = "Ready for review · Edit freely before inserting";
+                enableActions();
+              },
+              onAbort: function () {
+                if (metaEl) metaEl.textContent = "Stopped";
+                if (retryBtn) retryBtn.hidden = false;
+                enableActions();
+              },
+              onError: function (msg) {
+                hadError = true;
+                if (errEl) {
+                  errEl.textContent = msg || "Could not generate chapter draft. Try again.";
+                  errEl.hidden = false;
+                }
+                if (metaEl) metaEl.textContent = "Generation failed";
+                if (retryBtn) retryBtn.hidden = false;
+                enableActions();
+              },
+            });
+          } finally {
+            repAbort = null;
+            if (stopBtn) stopBtn.hidden = true;
+            if (statusEl) statusEl.hidden = true;
+            window.KOLEVO_UI.setButtonLoading(draftBtn, false);
+          }
+        }
+
+        if (draftBtn && outWrap) {
+          draftBtn.addEventListener("click", runReportDraftStream);
+        }
+        if (stopBtn) {
+          stopBtn.addEventListener("click", function () {
+            if (repAbort) { try { repAbort.abort(); } catch (_e) { /* ignore */ } }
           });
         }
       }
@@ -7596,8 +7840,9 @@
           : visibleMessages.length
             ? visibleMessages.map(function (m) {
                 const mine = (m.author || "").trim().toLowerCase() === currentUser.toLowerCase();
-                const avatarHtml = mine && state.account.avatarDataUrl
-                  ? '<img src="' + esc(state.account.avatarDataUrl) + '" alt="' + esc(m.author) + '" />'
+                const effectiveMePhoto = getEffectiveAvatarUrl();
+                const avatarHtml = mine && effectiveMePhoto
+                  ? '<img src="' + esc(effectiveMePhoto) + '" alt="' + esc(m.author) + '" referrerpolicy="no-referrer" />'
                   : esc(getInitials(m.author || "?"));
                 const reactionsObj = m.reactions || {};
                 const atts = Array.isArray(m.attachments) ? m.attachments : [];
@@ -7656,8 +7901,9 @@
         memberList.map(function (m) {
           const name = typeof m === "object" && m ? (m.name || "Member") : String(m);
           const isMe = name.trim().toLowerCase() === currentUser.toLowerCase();
-          const avatarHtml = isMe && state.account.avatarDataUrl
-            ? '<img src="' + esc(state.account.avatarDataUrl) + '" alt="' + esc(name) + '" />'
+          const effectiveMePhoto = getEffectiveAvatarUrl();
+          const avatarHtml = isMe && effectiveMePhoto
+            ? '<img src="' + esc(effectiveMePhoto) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer" />'
             : esc(getInitials(name));
           return (
             '<div class="br-member-row">' +
@@ -7925,16 +8171,46 @@
       setQuickAction(null, null);
       main.innerHTML =
         '<div class="view-stage"><div class="view-header"><div><h1 class="view-title">Profile</h1><p class="view-subtitle">Update your student display information.</p></div></div>' +
-        '<div class="panel" style="max-width: 640px;"><div class="panel-body"><form class="auth-form" id="pf-form">' +
+        '<div class="panel" style="max-width: 640px;"><div class="panel-body"><form class="auth-form" id="pf-form" novalidate>' +
         '<div class="field"><label class="field-label" for="pf-name">Full name</label><input class="input" id="pf-name" type="text" value="' + esc(state.account.fullName) + '" required /></div>' +
-        '<div class="form-grid-2"><div class="field"><label class="field-label" for="pf-email">Email</label><input class="input" id="pf-email" type="email" value="' + esc(state.account.email) + '" required /></div><div class="field"><label class="field-label" for="pf-user">Username</label><input class="input" id="pf-user" type="text" value="' + esc(state.account.username) + '" required /></div></div>' +
-        '<div><button class="btn btn-primary" type="submit">Save profile</button></div></form></div></div></div>';
-      document.getElementById("pf-form").addEventListener("submit", function (e) {
+        '<div class="form-grid-2"><div class="field"><label class="field-label" for="pf-email">Email</label><input class="input" id="pf-email" type="email" value="' + esc(state.account.email) + '"' + (authUser ? " readonly" : " required") + ' /></div><div class="field"><label class="field-label" for="pf-user">Username</label><input class="input" id="pf-user" type="text" maxlength="32" spellcheck="false" value="' + esc(state.account.username) + '" required /></div></div>' +
+        '<div id="pf-err" class="field-error" hidden></div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><button class="btn btn-primary" type="submit" id="pf-save-btn">Save profile</button><span class="save-status" id="pf-save-status" hidden></span></div></form></div></div></div>';
+      document.getElementById("pf-form").addEventListener("submit", async function (e) {
         e.preventDefault();
-        state.account.fullName = document.getElementById("pf-name").value.trim();
-        state.account.email = document.getElementById("pf-email").value.trim();
-        state.account.username = document.getElementById("pf-user").value.trim();
-        writeState(state); syncIdentity(); toast("Profile saved.", "success");
+        const err = document.getElementById("pf-err");
+        const status = document.getElementById("pf-save-status");
+        const btn = document.getElementById("pf-save-btn");
+        err.hidden = true;
+        const name = document.getElementById("pf-name").value.trim();
+        const email = document.getElementById("pf-email").value.trim();
+        const user = document.getElementById("pf-user").value.trim();
+        if (name.length < 2) { err.textContent = "Enter your full name (at least 2 characters)."; err.hidden = false; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = "Enter a valid email address."; err.hidden = false; return; }
+        if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) { err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters)."; err.hidden = false; return; }
+        const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
+        window.KOLEVO_UI.setButtonLoading(btn, true);
+        setSaveStatus(status, "saving", "Saving changes...");
+        try {
+          state.account.fullName = name;
+          if (!authUser) state.account.email = email;
+          state.account.username = user;
+          if (authUser) {
+            const res = await syncProfileToServer(true);
+            if (!res.ok) {
+              Object.assign(state.account, prev);
+              setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
+              toast(res.error || "Couldn't save profile. Try again.", "error");
+              return;
+            }
+          }
+          writeState(state);
+          syncIdentity();
+          setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
+          toast(authUser ? "Profile saved." : "Profile saved locally.", "success");
+        } finally {
+          window.KOLEVO_UI.setButtonLoading(btn, false);
+        }
       });
     }
 
@@ -7954,732 +8230,1317 @@
         .trim();
     }
 
-    function exportServicePdf(serviceKey, triggerBtn) {
+    function svgStringToPngWithSize(svgStr, scale) {
+      return new Promise(function (resolve) {
+        if (!svgStr) { resolve(null); return; }
+        try {
+          const factor = scale || 2;
+          const vbMatch = String(svgStr).match(/viewBox=["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+          const wAttr = String(svgStr).match(/\bwidth=["']([\d.]+)/i);
+          const hAttr = String(svgStr).match(/\bheight=["']([\d.]+)/i);
+          const baseW = Math.max(120, Number((vbMatch && vbMatch[1]) || (wAttr && wAttr[1]) || 660));
+          const baseH = Math.max(80, Number((vbMatch && vbMatch[2]) || (hAttr && hAttr[1]) || 240));
+          const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = function () {
+            try {
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.round(baseW * factor);
+              canvas.height = Math.round(baseH * factor);
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              const png = canvas.toDataURL("image/png");
+              URL.revokeObjectURL(url);
+              resolve({ dataUrl: png, width: baseW, height: baseH });
+            } catch (_e) {
+              URL.revokeObjectURL(url);
+              resolve(null);
+            }
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(url);
+            resolve(null);
+          };
+          img.src = url;
+        } catch (_e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function getImageDimensionsFromDataUrl(dataUrl) {
+      return new Promise(function (resolve) {
+        if (!dataUrl || !/^data:image\/(png|jpeg|jpg);base64,/i.test(dataUrl)) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.onload = function () {
+          resolve({
+            width: img.naturalWidth || 4,
+            height: img.naturalHeight || 3,
+          });
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = dataUrl;
+      });
+    }
+
+    function getSavedDiagramSvg(diagram) {
+      if (!diagram || !diagram.enabled) return "";
+      if (diagram.customSpec && Array.isArray(diagram.customSpec.nodes) && diagram.customSpec.nodes.length) {
+        return buildCustomDiagramSvg(diagram.customSpec);
+      }
+      return buildBwDiagramSvg(diagram);
+    }
+
+    function buildSiwesPdfFileName(acct, acad) {
+      const slug = pdfSafe((acad && acad.matricId) || (acct && acct.fullName) || "student")
+        .replace(/[^a-zA-Z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      return "SIWES-Logbook-Report" + (slug ? "-" + slug : "") + ".pdf";
+    }
+
+    async function generateServicePdfResult(serviceKey, options) {
+      const opts = options || {};
       const jspdfNS = window.jspdf;
       if (!jspdfNS || !jspdfNS.jsPDF) {
-        toast("PDF library could not load. Check your internet connection and try again.", "error");
+        throw new Error("PDF library could not load. Check your internet connection and refresh the page.");
+      }
+
+      const isSiwes = serviceKey === "siwes";
+      const acct = state.account || {};
+      const acad = state.academic || {};
+      const setup = (isSiwes || serviceKey === "swep") ? (state.serviceSetup[serviceKey] || {}) : {};
+      const prj = serviceKey === "projects" ? getActiveProject() : null;
+      const exportDate = formatAcademicDate(todayIso()) || formatDate(todayIso());
+      const duration = isSiwes || serviceKey === "swep"
+        ? computeTrainingDuration(setup.startDate, setup.endDate)
+        : { valid: false, label: "", rangeLabel: "" };
+
+      const selectedDiagramWeekIds = Array.isArray(opts.diagramWeekIds) ? new Set(opts.diagramWeekIds) : null;
+      const selectedEvidenceIds = Array.isArray(opts.evidenceIds) ? new Set(opts.evidenceIds) : null;
+      const selectedVoiceIds = Array.isArray(opts.voiceIds) ? new Set(opts.voiceIds) : null;
+      const selectedTranscriptIds = Array.isArray(opts.transcriptIds) ? new Set(opts.transcriptIds) : null;
+      const selectedChapterIds = Array.isArray(opts.chapterIds) ? new Set(opts.chapterIds) : null;
+      const includeSignatures = opts.includeSignatures !== false;
+      const includeInstStamp = opts.includeInstitutionalStamp !== false;
+      const polishedByWeek = opts.polishedSummaries && typeof opts.polishedSummaries === "object" ? opts.polishedSummaries : {};
+
+      // Pre-rasterise actual saved technical diagrams (BOTH custom AI specs & template diagrams)
+      const siwesDiagramAssets = {};
+      if (isSiwes) {
+        const dWeeks = (state.data.siwes.logbook || []).slice().sort(function (a, b) {
+          return (Number(a.week) || 0) - (Number(b.week) || 0);
+        });
+        for (let di = 0; di < dWeeks.length; di += 1) {
+          const dw = dWeeks[di];
+          const wkKey = dw.id || ("w" + dw.week);
+          const allowed = selectedDiagramWeekIds
+            ? selectedDiagramWeekIds.has(wkKey)
+            : (dw.diagram && dw.diagram.enabled && dw.diagram.includeInPdf !== false);
+          if (dw && dw.diagram && dw.diagram.enabled && allowed) {
+            const svgStr = getSavedDiagramSvg(dw.diagram);
+            if (svgStr) {
+              const raster = await svgStringToPngWithSize(svgStr, 2);
+              if (raster && raster.dataUrl && /^data:image\/png;base64,/i.test(raster.dataUrl)) {
+                siwesDiagramAssets[wkKey] = raster;
+              }
+            }
+          }
+        }
+      }
+
+      // Pre-measure selected evidence images for proportional scaling
+      const evAll = (state.data[serviceKey] && state.data[serviceKey].evidence) || [];
+      const evList = selectedEvidenceIds
+        ? evAll.filter(function (ev) { return selectedEvidenceIds.has(ev.id); })
+        : evAll;
+      const evImgDims = {};
+      for (let ei = 0; ei < evList.length; ei += 1) {
+        const ev = evList[ei];
+        if (ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl) && ev.previewUrl.length < 1800000) {
+          const dims = await getImageDimensionsFromDataUrl(ev.previewUrl);
+          if (dims) evImgDims[ev.id] = dims;
+        }
+      }
+
+      const jsPDF = jspdfNS.jsPDF;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const hasAutoTable = typeof doc.autoTable === "function";
+
+      const W = doc.internal.pageSize.getWidth();
+      const H = doc.internal.pageSize.getHeight();
+      const ML = 17;
+      const MR = 17;
+      const CW = W - ML - MR;
+
+      // KOLEVO Blue & Academic Navy Palette (NO orange headers)
+      const NAVY = [24, 27, 58];
+      const BLUE = [36, 87, 245];
+      const ACCENT = serviceKey === "swep" ? [14, 159, 110] : BLUE;
+      const BLUE_TINT = [237, 242, 255];
+      const BODY = [46, 52, 74];
+      const MUTED = [96, 104, 128];
+      const BORDER = [214, 220, 234];
+      const ROW_TINT = [247, 249, 253];
+      const WARN_TEXT = [146, 64, 14];
+
+      const docLabel = isSiwes
+        ? "SIWES Industrial Training Logbook & Report"
+        : serviceKey === "swep"
+        ? "SWEP Practical Training Report & Log"
+        : (prj ? pdfSafe(prj.title) + " - Collaboration Record" : "Project Collaboration Report");
+
+      const tocEntries = [];
+      let y = 26;
+
+      function newContentPage() {
+        doc.addPage();
+        y = 25;
+      }
+
+      function ensureSpace(mm) {
+        if (y + mm > H - 22) newContentPage();
+      }
+
+      function addSection(num, title) {
+        ensureSpace(26);
+        const fullTitle = num ? num + ". " + title : title;
+        tocEntries.push({ title: fullTitle, page: doc.internal.getNumberOfPages() });
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12.2);
+        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+        doc.text(pdfSafe(fullTitle), ML, y);
+        y += 2.3;
+        doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+        doc.setLineWidth(0.75);
+        doc.line(ML, y, ML + 28, y);
+        doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+        doc.setLineWidth(0.25);
+        doc.line(ML + 28, y, W - MR, y);
+        y += 6.5;
+      }
+
+      function addSubheading(text) {
+        ensureSpace(14);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.8);
+        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+        doc.text(pdfSafe(text), ML, y);
+        y += 4.8;
+      }
+
+      function addParagraph(text, pOpts) {
+        const safe = pdfSafe(text || "");
+        if (!safe) return;
+        const size = (pOpts && pOpts.size) || 9.2;
+        const color = (pOpts && pOpts.color) || BODY;
+        const italic = Boolean(pOpts && pOpts.italic);
+        const bold = Boolean(pOpts && pOpts.bold);
+        doc.setFont("helvetica", bold ? "bold" : (italic ? "italic" : "normal"));
+        doc.setFontSize(size);
+        doc.setTextColor(color[0], color[1], color[2]);
+        const lines = doc.splitTextToSize(safe, CW);
+        const lineH = size * 0.47;
+        lines.forEach(function (ln) {
+          ensureSpace(lineH + 2);
+          doc.text(ln, ML, y);
+          y += lineH;
+        });
+        y += (pOpts && pOpts.after != null) ? pOpts.after : 3;
+      }
+
+      function addTable(head, bodyRows, colWidths, tOpts) {
+        if (!hasAutoTable) {
+          bodyRows.forEach(function (row) { addParagraph(row.join(" | "), { size: 8.4, after: 1.5 }); });
+          return;
+        }
+        const safeHead = head ? [head.map(pdfSafe)] : undefined;
+        const safeBody = bodyRows.map(function (r) { return r.map(pdfSafe); });
+        const colStyles = {};
+        if (colWidths) {
+          colWidths.forEach(function (cw, idx) { colStyles[idx] = { cellWidth: cw }; });
+        }
+        doc.autoTable({
+          startY: y,
+          head: safeHead,
+          body: safeBody,
+          theme: "grid",
+          showHead: "everyPage",
+          rowPageBreak: "avoid",
+          margin: { top: 23, right: MR, bottom: 20, left: ML },
+          styles: {
+            font: "helvetica",
+            fontSize: (tOpts && tOpts.fontSize) || 8.4,
+            cellPadding: (tOpts && tOpts.cellPadding) || 2.8,
+            textColor: BODY,
+            lineColor: BORDER,
+            lineWidth: 0.2,
+            overflow: "linebreak",
+            valign: "top",
+          },
+          headStyles: {
+            fillColor: (tOpts && tOpts.headFill) || NAVY,
+            textColor: [255, 255, 255],
+            fontStyle: "bold",
+            fontSize: 8.1,
+            cellPadding: 2.8,
+          },
+          alternateRowStyles: {
+            fillColor: ROW_TINT,
+          },
+          columnStyles: Object.assign(colStyles, (tOpts && tOpts.columnStyles) || {}),
+          didParseCell: tOpts && tOpts.didParseCell ? tOpts.didParseCell : undefined,
+        });
+        y = doc.lastAutoTable.finalY + ((tOpts && tOpts.after != null) ? tOpts.after : 6);
+      }
+
+      // ---------- PAGE 1: FORMAL ACADEMIC COVER PAGE ----------
+      doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
+      doc.setLineWidth(0.7);
+      doc.rect(12, 12, W - 24, H - 24);
+      doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+      doc.setLineWidth(0.25);
+      doc.rect(14.5, 14.5, W - 29, H - 29);
+
+      // Navy & KOLEVO Blue academic top bar
+      doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+      doc.rect(14.5, 14.5, W - 29, 4, "F");
+      doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+      doc.rect(14.5, 18.5, W - 29, 1.5, "F");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.6);
+      doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+      doc.text("KOLEVO ACADEMIC WORKSPACE", W - 21, 27.5, { align: "right" });
+
+      let cy = 46;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14.5);
+      doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      if (acad.institution) {
+        doc.splitTextToSize(pdfSafe(acad.institution).toUpperCase(), W - 52).forEach(function (ln) {
+          doc.text(ln, W / 2, cy, { align: "center" });
+          cy += 6.4;
+        });
+      } else {
+        doc.text("INSTITUTION: ______________________________", W / 2, cy, { align: "center" });
+        cy += 6.8;
+      }
+      if (acad.faculty) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10.2);
+        doc.setTextColor(BODY[0], BODY[1], BODY[2]);
+        doc.text(pdfSafe(acad.faculty), W / 2, cy + 1.5, { align: "center" });
+        cy += 6.5;
+      }
+      if (acad.department) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10.2);
+        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+        doc.text(pdfSafe("Department of " + acad.department.replace(/^Department\s+of\s+/i, "")), W / 2, cy + 1.5, { align: "center" });
+        cy += 6.2;
+      }
+      if (acad.programme) {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(9.4);
+        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+        doc.text(pdfSafe(acad.programme), W / 2, cy + 1, { align: "center" });
+        cy += 5.8;
+      }
+
+      cy += 9;
+      doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+      doc.setLineWidth(0.9);
+      doc.line(W / 2 - 24, cy, W / 2 + 24, cy);
+      cy += 13;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.2);
+      doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+      doc.text(
+        isSiwes
+          ? "STUDENTS' INDUSTRIAL WORK EXPERIENCE SCHEME"
+          : serviceKey === "swep"
+          ? "STUDENTS' WORK EXPERIENCE PROGRAMME"
+          : "ACADEMIC PROJECT COLLABORATION RECORD",
+        W / 2,
+        cy,
+        { align: "center" }
+      );
+      cy += 9;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(19.5);
+      doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      const coverTitle = isSiwes
+        ? "SIWES TECHNICAL REPORT & LOGBOOK"
+        : serviceKey === "swep"
+        ? "SWEP PRACTICAL TRAINING REPORT"
+        : pdfSafe((prj && prj.title) || "PROJECT COLLABORATION REPORT").toUpperCase();
+      doc.splitTextToSize(coverTitle, W - 54).forEach(function (ln) {
+        doc.text(ln, W / 2, cy, { align: "center" });
+        cy += 8.6;
+      });
+
+      const coverRows = [];
+      coverRows.push(["Student Full Name", acct.fullName || "____________________________"]);
+      coverRows.push(["Matriculation / Student ID", acad.matricId || "____________________________"]);
+      if (acad.level) coverRows.push(["Academic Level", acad.level]);
+      if (acad.department) coverRows.push(["Academic Department", acad.department]);
+      if (isSiwes || serviceKey === "swep") {
+        coverRows.push(["Host Organisation", setup.orgName || "____________________________"]);
+        if (setup.unit) coverRows.push(["Assigned Dept. / Unit", setup.unit]);
+        if (setup.supervisor) coverRows.push(["Workplace Supervisor", setup.supervisor]);
+        coverRows.push(["Training Period", duration.rangeLabel || "____________________________"]);
+        if (duration.valid) {
+          coverRows.push(["Training Duration", duration.label]);
+        }
+        if (setup.siwesId) {
+          coverRows.push(["SIWES / ITF ID", setup.siwesId]);
+        }
+      } else if (prj) {
+        if (prj.course) coverRows.push(["Course / Category", prj.course]);
+        if (prj.deadline) coverRows.push(["Target Deadline", formatAcademicDate(prj.deadline) || formatDate(prj.deadline)]);
+        if ((prj.members || []).length) {
+          coverRows.push([
+            "Team Members",
+            prj.members.map(function (m) { return typeof m === "object" && m ? m.name : String(m); }).join(", "),
+          ]);
+        }
+      }
+      coverRows.push(["Date Prepared", exportDate]);
+
+      y = Math.max(cy + 12, 148);
+      if (hasAutoTable) {
+        doc.autoTable({
+          startY: y,
+          body: coverRows.map(function (r) { return [pdfSafe(r[0]), pdfSafe(r[1])]; }),
+          theme: "plain",
+          margin: { left: 26, right: 26 },
+          styles: {
+            font: "helvetica",
+            fontSize: 9.1,
+            cellPadding: { top: 3.3, bottom: 3.3, left: 4, right: 4 },
+            textColor: NAVY,
+            lineColor: BORDER,
+            lineWidth: { bottom: 0.2 },
+            overflow: "linebreak",
+          },
+          columnStyles: {
+            0: { fontStyle: "bold", textColor: MUTED, cellWidth: 58 },
+            1: { fontStyle: "normal", textColor: NAVY },
+          },
+        });
+      }
+
+      // Clean blue footer strip on cover page
+      doc.setFillColor(BLUE_TINT[0], BLUE_TINT[1], BLUE_TINT[2]);
+      doc.rect(14.5, H - 25.5, W - 29, 11, "F");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.6);
+      doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+      doc.text("Prepared from saved student records in KOLEVO. Audio recordings are excluded from PDF export.", W / 2, H - 19, { align: "center" });
+
+      // ---------- PAGE 2: TABLE OF CONTENTS ----------
+      doc.addPage();
+      const tocPageNum = 2;
+
+      // ---------- PAGE 3+: CONTENT ----------
+      newContentPage();
+
+      if (isSiwes || serviceKey === "swep") {
+        const cfgDays = normalizeDays(setup.workingDays);
+        let figureCount = 0;
+
+        addSection("1", isSiwes ? "Student & Host Organisation Information" : "Student & Programme Information");
+
+        addSubheading("1.1 Student Academic Profile");
+        const studentInfoRows = [
+          ["Full Name", acct.fullName || "Not provided"],
+          ["Email Address", acct.email || "Not provided"],
+          ["Institution", acad.institution || "Not provided"],
+          ["Institution Type", acad.institutionType || "Not provided"],
+          ["Academic Department", acad.department || "Not provided"],
+          ["Matriculation / Student ID", acad.matricId || "Not provided"],
+          ["Academic Level", acad.level || "Not provided"],
+        ];
+        if (acad.faculty) studentInfoRows.splice(4, 0, ["Faculty / School", acad.faculty]);
+        if (acad.programme) studentInfoRows.splice(acad.faculty ? 6 : 5, 0, ["Programme of Study", acad.programme]);
+        addTable(["Field", "Details"], studentInfoRows, [58, CW - 58], { headFill: ACCENT });
+
+        addSubheading("1.2 Placement & Training Period");
+        const orgInfoRows = [
+          ["Host Organisation", setup.orgName || "Not configured"],
+          ["Organisation Address", setup.orgAddress || "Not configured"],
+          ["Assigned Department / Unit", setup.unit || "Not specified"],
+          ["Workplace Supervisor", [setup.supervisor, setup.supervisorContact].filter(Boolean).join(" | ") || "Not assigned"],
+          ["Start Date", formatAcademicDate(setup.startDate) || "Not set"],
+          ["Expected Completion Date", formatAcademicDate(setup.endDate) || "Not set"],
+          ["Computed Duration", duration.valid ? duration.label : "Not available (set valid start & completion dates)"],
+          ["Working Days", cfgDays.length ? cfgDays.join(", ") : "Not configured"],
+          ["Daily Hours", (setup.startTime || setup.endTime) ? ((setup.startTime || "--:--") + " - " + (setup.endTime || "--:--")) : "Not configured"],
+        ];
+        if (setup.siwesId) orgInfoRows.unshift(["SIWES / ITF ID", setup.siwesId]);
+        addTable(["Field", "Details"], orgInfoRows, [58, CW - 58], { headFill: NAVY });
+
+        if (isSiwes) {
+          // 2. Weekly Logbook Records
+          addSection("2", "Weekly Logbook Records");
+          const weeks = (state.data.siwes.logbook || []).slice().sort(function (a, b) {
+            return (Number(a.week) || 0) - (Number(b.week) || 0);
+          });
+          if (!weeks.length) {
+            addParagraph("No weekly logbook entries have been recorded yet.", { italic: true, color: MUTED });
+          } else {
+            weeks.forEach(function (wk, wIdx) {
+              if (wIdx > 0) y += 2;
+              const wkKey = wk.id || ("w" + wk.week);
+              const wStart = wk.weekStart || (setup.startDate && parseStrictIsoDate(setup.startDate)
+                ? getMondayIso(addDaysIso(setup.startDate, ((Number(wk.week) || 1) - 1) * 7))
+                : "");
+              const wEnd = wStart && parseStrictIsoDate(wStart) ? addDaysIso(wStart, 6) : "";
+              const formattedRange = (wStart && parseStrictIsoDate(wStart))
+                ? (formatAcademicDate(wStart) + " - " + (formatAcademicDate(wEnd) || ""))
+                : (wk.dateRange || "Date range not specified");
+
+              // Keep week header band together with overview paragraph
+              ensureSpace(34);
+              doc.setFillColor(BLUE_TINT[0], BLUE_TINT[1], BLUE_TINT[2]);
+              doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+              doc.setLineWidth(0.35);
+              doc.rect(ML, y - 3.8, CW, 8.2, "FD");
+              doc.setFont("helvetica", "bold");
+              doc.setFontSize(9.8);
+              doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+              doc.text(pdfSafe("Week " + wk.week + "   |   " + formattedRange), ML + 3, y + 1.6);
+              doc.setFontSize(7.8);
+              doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+              doc.text(pdfSafe((wk.status || "Draft").toUpperCase()), W - MR - 3, y + 1.6, { align: "right" });
+              y += 8.6;
+
+              // Approved AI-polished summary takes precedence ONLY when explicitly approved in export modal
+              const approvedPolished = polishedByWeek[wkKey];
+              const summaryText = (approvedPolished && approvedPolished.approved && approvedPolished.text)
+                ? approvedPolished.text
+                : (wk.summary || "No weekly overview saved.");
+              addParagraph(summaryText, { size: 9.1, after: 2.2 });
+              if (approvedPolished && approvedPolished.approved && approvedPolished.text) {
+                addParagraph("Wording refined with student review and approval for this PDF export.", { size: 7.4, italic: true, color: MUTED, after: 2 });
+              }
+
+              const metaPairs = [];
+              if (wk.tools) metaPairs.push("Tools & Equipment: " + wk.tools);
+              if (wk.challenges) metaPairs.push("Challenges & Lessons: " + wk.challenges);
+              if ((wk.attachments || []).length) {
+                metaPairs.push("Attached Files: " + wk.attachments.map(function (a) { return a.name; }).join(", "));
+              }
+              if (metaPairs.length) {
+                addParagraph(metaPairs.join("\n"), { size: 8.3, color: MUTED, after: 2.8 });
+              }
+
+              // Daily activities table distinguishing working days, weekends, holidays & exceptions
+              if (wStart && parseStrictIsoDate(wStart)) {
+                const weekRows = [];
+                for (let dOff = 0; dOff < 7; dOff++) {
+                  const dt = addDaysIso(wStart, dOff);
+                  const dName = getWeekdayName(dt);
+                  const isWorkingCfg = cfgDays.length ? cfgDays.indexOf(dName) !== -1 : (dName !== "Saturday" && dName !== "Sunday");
+                  const isWeekend = dName === "Saturday" || dName === "Sunday";
+                  const de = wk.dayEntries && wk.dayEntries[dName];
+                  const matchedDr = (!de || !de.text)
+                    ? (state.data.siwes.dailyRecords || []).find(function (d) { return d.date === dt; })
+                    : null;
+                  const hol = getNigerianHoliday(dt);
+                  const exc = getSiwesDayException(dt);
+                  const hasEntry = Boolean((de && de.text && de.text.trim()) || matchedDr);
+
+                  if (!isWorkingCfg && !hasEntry && !hol && !exc) {
+                    weekRows.push([
+                      dName,
+                      formatAcademicDate(dt) || dt,
+                      isWeekend ? "Weekend — non-working day." : "Scheduled non-working day.",
+                      "Non-working",
+                    ]);
+                    continue;
+                  }
+
+                  let desc = (de && de.text && de.text.trim())
+                    ? de.text.trim()
+                    : (matchedDr ? [matchedDr.title, matchedDr.description].filter(Boolean).join(" — ") : "");
+                  if (!desc) {
+                    if (hol) desc = "Public Holiday (" + hol.name + ").";
+                    else if (exc) desc = exc.type + (exc.note ? " — " + exc.note : "");
+                    else desc = "No entry recorded.";
+                  } else {
+                    if (hol) desc += "\n[Public Holiday: " + hol.name + "]";
+                    if (exc) desc += "\n[Exception: " + exc.type + (exc.note ? " — " + exc.note : "") + "]";
+                  }
+                  const statusLabel = exc
+                    ? exc.type
+                    : (hol ? "Holiday" : (hasEntry ? "Recorded" : "Pending"));
+                  weekRows.push([dName, formatAcademicDate(dt) || dt, desc, statusLabel]);
+                }
+
+                addTable(
+                  ["Day", "Date", "Activity & Observations", "Status"],
+                  weekRows,
+                  [25, 27, CW - 76, 24],
+                  {
+                    fontSize: 8.1,
+                    cellPadding: 2.4,
+                    headFill: NAVY,
+                    after: 4.5,
+                    didParseCell: function (data) {
+                      if (data.section === "body" && data.column.index === 3) {
+                        const v = String(data.cell.raw || "");
+                        if (v === "Holiday" || v === "Non-working") {
+                          data.cell.styles.textColor = MUTED;
+                          data.cell.styles.fontStyle = "italic";
+                        } else if (v !== "Recorded") {
+                          data.cell.styles.textColor = WARN_TEXT;
+                        } else {
+                          data.cell.styles.textColor = ACCENT;
+                          data.cell.styles.fontStyle = "bold";
+                        }
+                      }
+                    },
+                  }
+                );
+              }
+
+              // Embed actual saved technical diagram (custom AI or template) scaled proportionally
+              const diagAsset = siwesDiagramAssets[wkKey];
+              if (diagAsset && diagAsset.dataUrl) {
+                const maxW = 148;
+                const maxH = 62;
+                const ratio = diagAsset.width / Math.max(1, diagAsset.height);
+                let drawW = maxW;
+                let drawH = drawW / ratio;
+                if (drawH > maxH) {
+                  drawH = maxH;
+                  drawW = drawH * ratio;
+                }
+                const boxX = ML + (CW - drawW) / 2;
+                figureCount += 1;
+                ensureSpace(drawH + 16);
+                try {
+                  doc.setDrawColor(40, 44, 62);
+                  doc.setLineWidth(0.35);
+                  doc.rect(boxX - 1.5, y - 0.5, drawW + 3, drawH + 3);
+                  doc.addImage(diagAsset.dataUrl, "PNG", boxX, y + 1, drawW, drawH, undefined, "FAST");
+                  doc.setFont("helvetica", "italic");
+                  doc.setFontSize(8);
+                  doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                  const diagTitle = (wk.diagram && (wk.diagram.title || (wk.diagram.customSpec && wk.diagram.customSpec.title))) || ("Week " + wk.week + " Technical Diagram");
+                  const diagCap = (wk.diagram && (wk.diagram.caption || (wk.diagram.customSpec && wk.diagram.customSpec.caption))) || "";
+                  const diagLabel = "Figure " + figureCount + ": " + diagTitle + (diagCap ? " - " + diagCap : "");
+                  const capLines = doc.splitTextToSize(pdfSafe(diagLabel), CW - 4);
+                  capLines.forEach(function (cl, cli) {
+                    doc.text(cl, W / 2, y + drawH + 6.5 + cli * 3.6, { align: "center" });
+                  });
+                  y += drawH + 9 + Math.max(0, capLines.length - 1) * 3.6;
+                } catch (_dImgErr) {
+                  addParagraph("[Technical diagram omitted — could not embed for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
+                }
+              } else {
+                addParagraph("No technical diagram attached for Week " + wk.week + ".", { size: 7.9, italic: true, color: MUTED, after: 4 });
+              }
+            });
+          }
+
+          // 3. Daily Activity Records
+          addSection("3", "Daily Activity Log Summary");
+          const dailies = (state.data.siwes.dailyRecords || []).slice().sort(function (a, b) {
+            return String(a.date).localeCompare(String(b.date));
+          });
+          if (!dailies.length) {
+            addParagraph("No standalone daily activity records have been saved yet.", { italic: true, color: MUTED });
+          } else {
+            const dRows = dailies.map(function (d) {
+              const parts = [];
+              if (d.title) parts.push(d.title);
+              if (d.description) parts.push(d.description);
+              if (d.tools) parts.push("Tools: " + d.tools);
+              if (d.technologies) parts.push("Technologies: " + d.technologies);
+              if (d.challenges) parts.push("Challenges: " + d.challenges);
+              if (d.lessons) parts.push("Lessons: " + d.lessons);
+              const hol = getNigerianHoliday(d.date);
+              const exc = getSiwesDayException(d.date);
+              if (hol) parts.push("[Public Holiday: " + hol.name + "]");
+              if (exc) parts.push("[Exception: " + exc.type + (exc.note ? " - " + exc.note : "") + "]");
+              return [
+                (formatAcademicDate(d.date) || d.date || "-") + "\n" + (d.dayOfWeek || getWeekdayName(d.date) || ""),
+                parts.join("\n") || "-",
+                d.status || "Saved",
+              ];
+            });
+            addTable(["Date", "Activities & Observations", "Status"], dRows, [34, CW - 58, 24], { headFill: ACCENT });
+          }
+        } else {
+          // SWEP
+          addSection("2", "Programme & Workshop Records");
+          const precs = state.data.swep.programmeRecords || [];
+          if (!precs.length) {
+            addParagraph("No workshop station records have been saved yet.", { italic: true, color: MUTED });
+          } else {
+            addTable(
+              ["Station / Unit", "Week", "Supervisor", "Summary", "Status"],
+              precs.map(function (r) { return [r.station || "-", r.week || "-", r.supervisor || "-", r.summary || "-", r.status || "-"]; }),
+              [34, 18, 28, CW - 102, 22]
+            );
+          }
+
+          addSection("3", "Practical Activities");
+          const acts = state.data.swep.activities || [];
+          if (!acts.length) {
+            addParagraph("No practical activities have been recorded yet.", { italic: true, color: MUTED });
+          } else {
+            addTable(
+              ["Date", "Type", "Activity & Notes", "Status"],
+              acts.map(function (a) { return [formatAcademicDate(a.date) || a.date || "-", a.type || "-", [a.title, a.notes].filter(Boolean).join("\n"), a.status || "Saved"]; }),
+              [28, 18, CW - 68, 22]
+            );
+          }
+        }
+
+        // 4. Supporting Evidence & Voice-Note References
+        addSection("4", "Supporting Evidence & References");
+        if (!evList.length) {
+          addParagraph("No supporting evidence items selected for this export.", { italic: true, color: MUTED });
+        } else {
+          addTable(
+            ["Title", "File Name", "Date", "Description"],
+            evList.map(function (ev) {
+              return [ev.title || "-", ev.fileName || "-", formatAcademicDate(ev.date) || ev.date || "-", ev.note || "-"];
+            }),
+            [42, 42, 26, CW - 110],
+            { headFill: NAVY }
+          );
+
+          const imgEvs = evList.filter(function (ev) { return Boolean(evImgDims[ev.id]); });
+          if (imgEvs.length) {
+            addSubheading("4.1 Selected Evidence Images");
+            imgEvs.forEach(function (ev) {
+              const dims = evImgDims[ev.id];
+              const maxW = 110;
+              const maxH = 72;
+              const ratio = dims.width / Math.max(1, dims.height);
+              let dw = maxW;
+              let dh = dw / ratio;
+              if (dh > maxH) {
+                dh = maxH;
+                dw = dh * ratio;
+              }
+              ensureSpace(dh + 16);
+              try {
+                const fmt = /^data:image\/png/i.test(ev.previewUrl) ? "PNG" : "JPEG";
+                doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+                doc.setLineWidth(0.3);
+                doc.rect(ML - 1, y - 0.5, dw + 2, dh + 2);
+                doc.addImage(ev.previewUrl, fmt, ML, y + 0.5, dw, dh, undefined, "FAST");
+                figureCount += 1;
+                doc.setFont("helvetica", "italic");
+                doc.setFontSize(8);
+                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                const cap = "Figure " + figureCount + ": " + (ev.title || "Supporting Evidence") + (ev.note ? " - " + ev.note : "") + (ev.date ? " (" + (formatAcademicDate(ev.date) || ev.date) + ")" : "");
+                doc.text(pdfSafe(cap), ML, y + dh + 6);
+                y += dh + 11.5;
+              } catch (_e) {
+                addParagraph("[Image omitted — could not embed " + (ev.fileName || "attachment") + "]", { size: 8, italic: true, color: MUTED });
+              }
+            });
+          }
+        }
+
+        // Voice-note references ONLY (no raw audio ever embedded)
+        const allVoices = (state.data[serviceKey] && state.data[serviceKey].voiceNotes) || [];
+        const voiceRefs = selectedVoiceIds
+          ? allVoices.filter(function (v) { return selectedVoiceIds.has(v.id); })
+          : [];
+        if (voiceRefs.length) {
+          addSubheading("4.2 Voice-Note References (Audio Excluded)");
+          addParagraph("Raw audio files are never embedded in PDF exports. Only labelled reference entries appear below.", { size: 8, italic: true, color: MUTED, after: 2.5 });
+          const vRows = voiceRefs.map(function (v) {
+            const hasRealTranscript = Boolean(v.transcript && String(v.transcript).trim());
+            const includeTx = hasRealTranscript && selectedTranscriptIds && selectedTranscriptIds.has(v.id);
+            return [
+              v.title || "Voice Note",
+              formatAcademicDate(v.date || v.createdAt) || "-",
+              v.durationSec != null ? formatDuration(v.durationSec) : (v.duration || "-"),
+              includeTx ? String(v.transcript).trim() : "Reference only (audio excluded)",
+            ];
+          });
+          addTable(["Label", "Date", "Duration", "Transcript / Note"], vRows, [40, 26, 20, CW - 86], { fontSize: 8.0 });
+        }
+
+        // 5. Written Technical Report Chapters
+        const allChapters = (state.data[serviceKey] && state.data[serviceKey].reportChapters) || [];
+        const chapters = selectedChapterIds
+          ? allChapters.filter(function (ch) { return selectedChapterIds.has(ch.id); })
+          : allChapters;
+        if (chapters.length) {
+          addSection("5", isSiwes ? "Technical Report Chapters" : "Report Sections");
+          chapters.forEach(function (ch) {
+            ensureSpace(22);
+            addSubheading(ch.title + (ch.updatedAt ? " (Saved " + (formatAcademicDate(ch.updatedAt) || ch.updatedAt) + ")" : ""));
+            if (ch.content && ch.content.trim()) {
+              addParagraph(ch.content.trim(), { after: 5 });
+            } else {
+              addParagraph("Not completed yet.", { italic: true, color: MUTED, after: 4 });
+            }
+          });
+        }
+
+        // 6. Signature & Verification Areas (strictly blank reserved lines — NO fake signatures)
+        if (includeSignatures) {
+          ensureSpace(isSiwes ? 92 : 48);
+          addSection(chapters.length ? "6" : "5", "Signatures & Verification");
+          addTable(
+            ["Role", "Printed Name", "Signature", "Date"],
+            [
+              ["Student", acct.fullName || "______________________", "\n\n", "________________"],
+              [isSiwes ? "Workplace / Industry Supervisor" : "Workshop Supervisor", setup.supervisor || "______________________", "\n\n", "________________"],
+              ["Institutional / Academic Supervisor", "______________________", "\n\n", "________________"],
+            ],
+            [52, 48, 46, CW - 146],
+            { headFill: NAVY }
+          );
+          if (isSiwes && includeInstStamp) {
+            ensureSpace(42);
+            const boxTop = y + 2;
+            const halfW = (CW - 8) / 2;
+            const boxH = 34;
+
+            // Workplace supervisor remarks & stamp
+            doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.setLineWidth(0.35);
+            doc.rect(ML, boxTop, halfW, boxH);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8.1);
+            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.text("Workplace Supervisor Remarks & Stamp", ML + 3, boxTop + 5.5);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.4);
+            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+            doc.text("Comments: ___________________________________", ML + 3, boxTop + 14);
+            doc.text("_____________________________________________", ML + 3, boxTop + 20);
+            doc.text("Signature / Date: _____________________________", ML + 3, boxTop + boxH - 4.2);
+
+            // Institutional verification & stamp
+            const rightX = ML + halfW + 8;
+            doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+            doc.setLineWidth(0.4);
+            if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([2, 1.5], 0);
+            doc.rect(rightX, boxTop, halfW, boxH);
+            if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([], 0);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8.1);
+            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.text("Institutional Verification & Official Stamp", rightX + 3, boxTop + 5.5);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.4);
+            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+            doc.text("Officer Name: ________________________________", rightX + 3, boxTop + 14);
+            doc.text("Affix departmental / SIWES unit stamp here", rightX + halfW / 2, boxTop + 22, { align: "center" });
+            doc.text("Signature / Date: _____________________________", rightX + 3, boxTop + boxH - 4.2);
+            y = boxTop + boxH + 6;
+          }
+        }
+      } else {
+        // PROJECT COLLABORATION PDF
+        addSection("1", "Project Overview");
+        if (!prj) {
+          addParagraph("No active project has been created yet.", { italic: true, color: MUTED });
+        } else {
+          addTable(
+            ["Field", "Details"],
+            [
+              ["Project Title", prj.title || "-"],
+              ["Institution", acad.institution || "Not provided"],
+              ["Department", acad.department || "Not provided"],
+              ["Course / Category", prj.course || "Not specified"],
+              ["Target Deadline", formatAcademicDate(prj.deadline) || formatDate(prj.deadline)],
+              ["Project Summary", prj.summary || "No summary recorded."],
+            ],
+            [52, CW - 52]
+          );
+
+          addSection("2", "Project Members & Responsibilities");
+          const members = prj.members || [];
+          if (!members.length) {
+            addParagraph("No project members listed yet.", { italic: true, color: MUTED });
+          } else {
+            addTable(
+              ["Member Name", "Role / Assigned Responsibilities"],
+              members.map(function (m) {
+                if (typeof m === "object" && m) return [m.name || "-", m.role || "Contributor"];
+                const owned = state.data.projects.tasks.filter(function (t) { return t.projectId === prj.id && t.owner === m; }).length;
+                return [String(m), owned ? ("Assigned " + owned + " documented task(s)") : "Role not specified"];
+              }),
+              [62, CW - 62]
+            );
+          }
+
+          addSection("3", "Tasks & Milestone Status");
+          const tasks = state.data.projects.tasks.filter(function (t) { return t.projectId === prj.id; });
+          if (!tasks.length) {
+            addParagraph("No tasks have been recorded for this project yet.", { italic: true, color: MUTED });
+          } else {
+            addTable(
+              ["Task / Deliverable", "Owner", "Due Date", "Status"],
+              tasks.map(function (t) { return [t.title || "-", t.owner || "-", t.due ? (formatAcademicDate(t.due) || t.due) : "-", t.status || "-"]; }),
+              [CW - 80, 32, 26, 22]
+            );
+          }
+
+          addSection("4", "Project Documentation");
+          const docs = state.data.projects.documents.filter(function (d) { return d.projectId === prj.id; });
+          if (!docs.length) {
+            addParagraph("No project documents logged yet.", { italic: true, color: MUTED });
+          } else {
+            addTable(
+              ["Document Title", "Owner", "Updated", "Notes"],
+              docs.map(function (d) { return [d.title || "-", d.owner || "-", formatAcademicDate(d.updated) || d.updated || "-", d.note || "-"]; }),
+              [48, 30, 26, CW - 104]
+            );
+          }
+
+          addSection("5", "Meeting Notes & Team Updates");
+          const meetings = state.data.projects.meetings.filter(function (m) { return m.projectId === prj.id; });
+          const discs = state.data.projects.discussions.filter(function (d) { return d.projectId === prj.id; });
+          if (!meetings.length && !discs.length) {
+            addParagraph("No meeting notes or discussion updates recorded yet.", { italic: true, color: MUTED });
+          } else {
+            if (meetings.length) {
+              addSubheading("Meeting Notes");
+              addTable(
+                ["Date", "Meeting Title", "Notes"],
+                meetings.map(function (m) { return [formatAcademicDate(m.date) || m.date || "-", m.title || "-", m.notes || "-"]; }),
+                [28, 48, CW - 76]
+              );
+            }
+            if (discs.length) {
+              addSubheading("Team Updates");
+              addTable(
+                ["Contributor", "Recorded", "Update"],
+                discs.map(function (d) { return [d.author || "-", d.date || "-", d.message || "-"]; }),
+                [36, 28, CW - 64]
+              );
+            }
+          }
+        }
+      }
+
+      // ---------- BACK-FILL PAGE 2: TABLE OF CONTENTS ----------
+      doc.setPage(tocPageNum);
+      let ty = 34;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      doc.text("Table of Contents", ML, ty);
+      ty += 3;
+      doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+      doc.setLineWidth(0.75);
+      doc.line(ML, ty, ML + 30, ty);
+      doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+      doc.setLineWidth(0.25);
+      doc.line(ML + 30, ty, W - MR, ty);
+      ty += 11;
+
+      tocEntries.forEach(function (item) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10.1);
+        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+        doc.text(pdfSafe(item.title), ML, ty);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+        doc.text(String(item.page), W - MR, ty, { align: "right" });
+        doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+        if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([0.7, 1.5], 0);
+        const titleW = doc.getTextWidth(pdfSafe(item.title));
+        if (ML + titleW + 4 < W - MR - 8) {
+          doc.line(ML + titleW + 4, ty - 0.8, W - MR - 8, ty - 0.8);
+        }
+        if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([], 0);
+        ty += 9;
+      });
+
+      ty += 10;
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8.3);
+      doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+      doc.text("All entries reflect records saved by the student at the time of export. Raw audio files are excluded.", ML, ty);
+
+      // ---------- RUNNING HEADERS & FOOTERS (PAGES 2..N) ----------
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let p = 2; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.6);
+        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+        doc.text(pdfSafe(docLabel).slice(0, 74), ML, 13);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+        doc.text("KOLEVO", W - MR, 13, { align: "right" });
+        doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+        doc.setLineWidth(0.25);
+        doc.line(ML, 15.8, W - MR, 15.8);
+
+        doc.line(ML, H - 14.5, W - MR, H - 14.5);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.6);
+        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+        doc.text(pdfSafe((acct.fullName || "Student") + (acad.matricId ? " | " + acad.matricId : "")), ML, H - 10);
+        doc.text("Page " + p + " of " + totalPages, W - MR, H - 10, { align: "right" });
+      }
+
+      const fileName = isSiwes
+        ? buildSiwesPdfFileName(acct, acad)
+        : (serviceKey === "swep" ? "SWEP-Report" : "Project-Collaboration-Report") +
+          (acad.matricId ? "-" + pdfSafe(acad.matricId).replace(/[^a-zA-Z0-9]+/g, "-") : "") +
+          ".pdf";
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { doc: doc, blob: blob, blobUrl: blobUrl, fileName: fileName, totalPages: totalPages };
+    }
+
+    function openSiwesPdfExportModal() {
+      const acct = state.account || {};
+      const acad = state.academic || {};
+      const setup = state.serviceSetup.siwes || {};
+      const siwes = ensureSiwesMeta();
+      const weeks = (siwes.logbook || []).slice().sort(function (a, b) {
+        return (Number(a.week) || 0) - (Number(b.week) || 0);
+      });
+      const diagWeeks = weeks.filter(function (w) { return Boolean(w.diagram && w.diagram.enabled && getSavedDiagramSvg(w.diagram)); });
+      const evList = siwes.evidence || [];
+      const voiceList = siwes.voiceNotes || [];
+      const chapters = siwes.reportChapters || [];
+      const dur = computeTrainingDuration(setup.startDate, setup.endDate);
+
+      let step = 1;
+      let previewResult = null;
+      let activePolishAbort = null;
+      const polishState = {}; // wkKey -> { loading, text, error, approved }
+
+      const selDiag = new Set(diagWeeks.filter(function (w) { return w.diagram.includeInPdf !== false; }).map(function (w) { return w.id || ("w" + w.week); }));
+      const selEv = new Set(evList.map(function (ev) { return ev.id; }));
+      const selVoice = new Set();
+      const selTranscript = new Set();
+      const selChapters = new Set(chapters.filter(function (c) { return c.content && c.content.trim(); }).map(function (c) { return c.id; }));
+      let includeSigs = true;
+      let includeInstStamp = true;
+
+      const wrap = document.createElement("div");
+      const modal = openModal({
+        title: "Export SIWES Logbook PDF",
+        content: wrap,
+        wide: true,
+        onClose: function () {
+          if (activePolishAbort) { try { activePolishAbort.abort(); } catch (_e) { /* ignore */ } }
+          if (previewResult && previewResult.blobUrl) {
+            try { URL.revokeObjectURL(previewResult.blobUrl); } catch (_e) { /* ignore */ }
+          }
+        },
+      });
+
+      function renderStepBar() {
+        const labels = ["1. Review info", "2. Select content", "3. AI wording review", "4. Preview & download"];
+        return '<div class="pdf-exp-steps" role="tablist">' + labels.map(function (lbl, idx) {
+          const n = idx + 1;
+          const cls = n === step ? " is-active" : (n < step ? " is-done" : "");
+          return '<button type="button" class="pdf-exp-step' + cls + '" data-pdf-step="' + n + '">' + esc(lbl) + '</button>';
+        }).join("") + '</div>';
+      }
+
+      function kvCell(label, value) {
+        const missing = !value || !String(value).trim();
+        return '<div><strong>' + esc(label) + '</strong><span' + (missing ? ' class="is-missing"' : '') + '>' + esc(missing ? "Not set (blank line in PDF)" : value) + '</span></div>';
+      }
+
+      function renderModal() {
+        let bodyHtml = "";
+
+        if (step === 1) {
+          bodyHtml =
+            '<p class="field-hint" style="margin:0 0 0.85rem;">Confirm your student, academic, and host organisation details before preparing the PDF cover page. Missing optional fields are left clean or blank—nothing is invented.</p>' +
+            '<div class="pdf-exp-kv">' +
+            kvCell("Student Name", acct.fullName) +
+            kvCell("Matriculation / Student ID", acad.matricId) +
+            kvCell("Institution", acad.institution) +
+            kvCell("Academic Department", acad.department) +
+            kvCell("Academic Level", acad.level) +
+            kvCell("Host Organisation", setup.orgName) +
+            kvCell("Assigned Dept. / Unit", setup.unit) +
+            kvCell("Workplace Supervisor", setup.supervisor) +
+            kvCell("Training Period", dur.rangeLabel) +
+            kvCell("Computed Duration", dur.valid ? dur.label : "") +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.85rem;">' +
+            '<button type="button" class="btn btn-secondary btn-sm" id="pdf-fix-academic">Edit academic setup</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" id="pdf-fix-placement">Edit placement details</button>' +
+            '</div>';
+        } else if (step === 2) {
+          const diagHtml = diagWeeks.length
+            ? '<div class="pdf-exp-list">' + diagWeeks.map(function (w) {
+                const wkKey = w.id || ("w" + w.week);
+                const isCustom = Boolean(w.diagram && w.diagram.customSpec && Array.isArray(w.diagram.customSpec.nodes) && w.diagram.customSpec.nodes.length);
+                const title = (w.diagram && (w.diagram.title || (w.diagram.customSpec && w.diagram.customSpec.title))) || ("Week " + w.week + " Technical Diagram");
+                return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-diag="' + esc(wkKey) + '"' + (selDiag.has(wkKey) ? " checked" : "") + ' /><span><strong>Week ' + esc(w.week) + ': ' + esc(title) + '</strong> <span class="field-hint">(' + (isCustom ? "Custom diagram" : "Template diagram") + ')</span></span></label>';
+              }).join("") + '</div>'
+            : '<p class="field-hint">No saved technical diagrams found in your weekly logbook.</p>';
+
+          const evHtml = evList.length
+            ? '<div class="pdf-exp-list">' + evList.map(function (ev) {
+                const isImg = Boolean(ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl));
+                return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-ev="' + esc(ev.id) + '"' + (selEv.has(ev.id) ? " checked" : "") + ' /><span><strong>' + esc(ev.title || ev.fileName || "Evidence") + '</strong> <span class="field-hint">(' + (isImg ? "Image embedded" : "Listed as reference") + (ev.date ? " · " + esc(formatAcademicDate(ev.date) || ev.date) : "") + ')</span></span></label>';
+              }).join("") + '</div>'
+            : '<p class="field-hint">No supporting evidence files uploaded yet.</p>';
+
+          const voiceHtml = voiceList.length
+            ? '<div class="pdf-exp-list">' + voiceList.map(function (v) {
+                const hasTx = Boolean(v.transcript && String(v.transcript).trim());
+                return '<div class="pdf-exp-check" style="flex-direction:column;gap:0.35rem;">' +
+                  '<label style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;"><input type="checkbox" data-pdf-voice="' + esc(v.id) + '"' + (selVoice.has(v.id) ? " checked" : "") + ' /><span><strong>' + esc(v.title || "Voice Note") + '</strong> <span class="field-hint">(Reference only — raw audio excluded)</span></span></label>' +
+                  (hasTx && selVoice.has(v.id) ? '<label style="display:flex;align-items:center;gap:0.5rem;margin-left:1.5rem;font-size:0.79rem;cursor:pointer;"><input type="checkbox" data-pdf-tx="' + esc(v.id) + '"' + (selTranscript.has(v.id) ? " checked" : "") + ' /><span>Include saved transcript text</span></label>' : "") +
+                  '</div>';
+              }).join("") + '</div>'
+            : '<p class="field-hint">No voice notes recorded.</p>';
+
+          const chapHtml = chapters.length
+            ? '<div class="pdf-exp-list">' + chapters.map(function (c) {
+                const wc = c.content && c.content.trim() ? c.content.trim().split(/\s+/).length : 0;
+                return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-ch="' + esc(c.id) + '"' + (selChapters.has(c.id) ? " checked" : "") + ' /><span><strong>' + esc(c.title) + '</strong> <span class="field-hint">(' + wc + ' words)</span></span></label>';
+              }).join("") + '</div>'
+            : "";
+
+          bodyHtml =
+            '<div style="display:grid;gap:1rem;">' +
+            '<div><p class="field-label" style="margin-bottom:0.35rem;">Saved technical diagrams (' + selDiag.size + '/' + diagWeeks.length + ')</p>' + diagHtml + '</div>' +
+            '<div><p class="field-label" style="margin-bottom:0.35rem;">Supporting evidence (' + selEv.size + '/' + evList.length + ')</p>' + evHtml + '</div>' +
+            '<div><p class="field-label" style="margin-bottom:0.35rem;">Voice-note references (' + selVoice.size + '/' + voiceList.length + ')</p>' + voiceHtml + '</div>' +
+            (chapHtml ? '<div><p class="field-label" style="margin-bottom:0.35rem;">Report chapters (' + selChapters.size + '/' + chapters.length + ')</p>' + chapHtml + '</div>' : "") +
+            '<div style="display:grid;gap:0.4rem;padding-top:0.4rem;border-top:1px solid var(--border-hairline);">' +
+            '<label class="pdf-exp-check"><input type="checkbox" id="pdf-inc-sigs"' + (includeSigs ? " checked" : "") + ' /><span>Include blank Student, Workplace Supervisor &amp; Institutional signature table</span></label>' +
+            '<label class="pdf-exp-check"><input type="checkbox" id="pdf-inc-stamp"' + (includeInstStamp ? " checked" : "") + ' /><span>Include Workplace Remarks &amp; Official Institutional Stamp boxes</span></label>' +
+            '</div></div>';
+        } else if (step === 3) {
+          const polishable = weeks.filter(function (w) { return Boolean(w.summary && w.summary.trim()); });
+          bodyHtml =
+            '<p class="field-hint" style="margin:0 0 0.85rem;">Optionally polish grammar, clarity, and technical tone of your weekly overviews for this PDF only. Your saved logbook entries are never overwritten, and improved wording is used only if you explicitly approve it.</p>' +
+            (!polishable.length
+              ? '<div class="notice notice--info">No saved weekly summaries to polish yet. You can continue straight to PDF preview.</div>'
+              : '<div style="display:grid;gap:0.75rem;">' + polishable.map(function (w) {
+                  const wkKey = w.id || ("w" + w.week);
+                  const ps = polishState[wkKey] || {};
+                  return (
+                    '<div class="pdf-polish-card">' +
+                    '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">' +
+                    '<strong style="font-size:0.88rem;color:var(--ink-indigo);">Week ' + esc(w.week) + (w.dateRange ? ' · ' + esc(w.dateRange) : '') + '</strong>' +
+                    '<button type="button" class="btn btn-ai-subtle btn-sm" data-pdf-polish="' + esc(wkKey) + '"' + (ps.loading ? " disabled" : "") + '>' + (ps.loading ? "Polishing..." : (ps.text ? "Re-run polish" : "Improve wording with AI")) + '</button>' +
+                    '</div>' +
+                    '<div class="pdf-polish-grid">' +
+                    '<div><span class="field-label" style="font-size:0.74rem;margin-bottom:0.25rem;display:block;">Original saved summary</span><div class="pdf-polish-box">' + esc(w.summary) + '</div></div>' +
+                    '<div><span class="field-label" style="font-size:0.74rem;margin-bottom:0.25rem;display:block;">AI-suggested wording (PDF only)</span><div class="pdf-polish-box">' + (ps.loading ? '<span class="ai-stream-status"><span class="save-status-dot"></span><span>Refining wording...</span></span>' : (ps.error ? '<span style="color:var(--status-error);">' + esc(ps.error) + '</span>' : (ps.text ? esc(ps.text) : '<span style="color:var(--ink-muted);font-style:italic;">Click “Improve wording with AI” to review a polished version.</span>'))) + '</div></div>' +
+                    '</div>' +
+                    (ps.text && !ps.loading
+                      ? '<label class="pdf-exp-check" style="margin:0;"><input type="checkbox" data-pdf-approve="' + esc(wkKey) + '"' + (ps.approved ? " checked" : "") + ' /><span><strong>Approve improved wording for this PDF export</strong> (keeps original saved logbook untouched)</span></label>'
+                      : "") +
+                    '</div>'
+                  );
+                }).join("") + '</div>');
+        } else {
+          bodyHtml = previewResult
+            ? '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.65rem;">' +
+              '<span style="font-size:0.86rem;font-weight:600;color:var(--ink-indigo);">' + esc(previewResult.fileName) + ' · ' + previewResult.totalPages + ' page(s) · ' + Math.max(1, Math.round(previewResult.blob.size / 1024)) + ' KB</span>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="pdf-regen-btn">Regenerate preview</button>' +
+              '</div>' +
+              '<iframe class="pdf-preview-frame" title="SIWES PDF Preview" src="' + esc(previewResult.blobUrl) + '"></iframe>'
+            : '<div style="display:grid;gap:0.85rem;justify-items:start;">' +
+              '<p class="field-hint" style="margin:0;">Generate a live PDF preview of your formatted SIWES report &amp; logbook before downloading.</p>' +
+              '<div id="pdf-gen-err" class="field-error" hidden></div>' +
+              '<button type="button" class="btn btn-primary" id="pdf-gen-btn">Generate PDF preview</button>' +
+              '</div>';
+        }
+
+        wrap.innerHTML =
+          renderStepBar() +
+          '<div>' + bodyHtml + '</div>' +
+          '<div class="pdf-exp-footer">' +
+          '<div>' + (step > 1 ? '<button type="button" class="btn btn-secondary btn-sm" id="pdf-prev-btn">Back</button>' : '<button type="button" class="btn btn-secondary btn-sm" id="pdf-cancel-btn">Cancel</button>') + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:0.55rem;">' +
+          (step < 4
+            ? '<button type="button" class="btn btn-primary btn-sm" id="pdf-next-btn">' + (step === 3 ? "Continue to preview" : "Next step") + '</button>'
+            : (previewResult ? '<button type="button" class="btn btn-primary btn-sm" id="pdf-download-btn">Download PDF</button>' : "")) +
+          '</div></div>';
+
+        // Bind step pills
+        wrap.querySelectorAll("[data-pdf-step]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            step = Number(btn.getAttribute("data-pdf-step")) || 1;
+            renderModal();
+          });
+        });
+        const cancelBtn = document.getElementById("pdf-cancel-btn");
+        if (cancelBtn) cancelBtn.addEventListener("click", function () { modal.close(); });
+        const prevBtn = document.getElementById("pdf-prev-btn");
+        if (prevBtn) prevBtn.addEventListener("click", function () { step = Math.max(1, step - 1); renderModal(); });
+        const nextBtn = document.getElementById("pdf-next-btn");
+        if (nextBtn) nextBtn.addEventListener("click", function () { step = Math.min(4, step + 1); renderModal(); });
+
+        const fixAc = document.getElementById("pdf-fix-academic");
+        if (fixAc) fixAc.addEventListener("click", function () { modal.close(); navigate("academic"); });
+        const fixPl = document.getElementById("pdf-fix-placement");
+        if (fixPl) fixPl.addEventListener("click", function () { modal.close(); navigate("placement"); });
+
+        wrap.querySelectorAll("[data-pdf-diag]").forEach(function (el) {
+          el.addEventListener("change", function () {
+            const k = el.getAttribute("data-pdf-diag");
+            if (el.checked) selDiag.add(k); else selDiag.delete(k);
+          });
+        });
+        wrap.querySelectorAll("[data-pdf-ev]").forEach(function (el) {
+          el.addEventListener("change", function () {
+            const k = el.getAttribute("data-pdf-ev");
+            if (el.checked) selEv.add(k); else selEv.delete(k);
+          });
+        });
+        wrap.querySelectorAll("[data-pdf-voice]").forEach(function (el) {
+          el.addEventListener("change", function () {
+            const k = el.getAttribute("data-pdf-voice");
+            if (el.checked) selVoice.add(k); else { selVoice.delete(k); selTranscript.delete(k); }
+            renderModal();
+          });
+        });
+        wrap.querySelectorAll("[data-pdf-tx]").forEach(function (el) {
+          el.addEventListener("change", function () {
+            const k = el.getAttribute("data-pdf-tx");
+            if (el.checked) selTranscript.add(k); else selTranscript.delete(k);
+          });
+        });
+        wrap.querySelectorAll("[data-pdf-ch]").forEach(function (el) {
+          el.addEventListener("change", function () {
+            const k = el.getAttribute("data-pdf-ch");
+            if (el.checked) selChapters.add(k); else selChapters.delete(k);
+          });
+        });
+        const sigCb = document.getElementById("pdf-inc-sigs");
+        if (sigCb) sigCb.addEventListener("change", function () { includeSigs = sigCb.checked; });
+        const stampCb = document.getElementById("pdf-inc-stamp");
+        if (stampCb) stampCb.addEventListener("change", function () { includeInstStamp = stampCb.checked; });
+
+        // AI wording polish buttons (strictly non-destructive, student approval required)
+        wrap.querySelectorAll("[data-pdf-polish]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            const wkKey = btn.getAttribute("data-pdf-polish");
+            const wk = weeks.find(function (w) { return (w.id || ("w" + w.week)) === wkKey; });
+            if (!wk || !wk.summary) return;
+            if (activePolishAbort) { try { activePolishAbort.abort(); } catch (_e) { /* ignore */ } }
+            activePolishAbort = new AbortController();
+            polishState[wkKey] = { loading: true, text: "", error: "", approved: false };
+            renderModal();
+            try {
+              let out = "";
+              await streamKolevoAi({
+                mode: "logbook",
+                prompt: "Improve grammar, clarity, and formal technical SIWES logbook wording for the text below.\nRules: Preserve exact original meaning and facts. Do NOT invent tools, tasks, metrics, or events. Return ONLY the polished paragraph with no preamble or quotes.\n\nOriginal:\n" + wk.summary,
+                signal: activePolishAbort.signal,
+                onDelta: function (chunk) { out += chunk; },
+                onDone: function () {
+                  polishState[wkKey] = { loading: false, text: out.trim(), error: out.trim() ? "" : "No improved wording was returned.", approved: false };
+                  renderModal();
+                },
+                onError: function (msg) {
+                  polishState[wkKey] = { loading: false, text: "", error: msg || "Could not polish wording. Try again.", approved: false };
+                  renderModal();
+                },
+              });
+            } finally {
+              activePolishAbort = null;
+            }
+          });
+        });
+        wrap.querySelectorAll("[data-pdf-approve]").forEach(function (cb) {
+          cb.addEventListener("change", function () {
+            const wkKey = cb.getAttribute("data-pdf-approve");
+            if (polishState[wkKey]) polishState[wkKey].approved = cb.checked;
+          });
+        });
+
+        async function runPreviewBuild(trigger) {
+          const errBox = document.getElementById("pdf-gen-err");
+          if (errBox) errBox.hidden = true;
+          if (trigger) window.KOLEVO_UI.setButtonLoading(trigger, true);
+          try {
+            if (previewResult && previewResult.blobUrl) {
+              try { URL.revokeObjectURL(previewResult.blobUrl); } catch (_e) { /* ignore */ }
+              previewResult = null;
+            }
+            previewResult = await generateServicePdfResult("siwes", {
+              diagramWeekIds: Array.from(selDiag),
+              evidenceIds: Array.from(selEv),
+              voiceIds: Array.from(selVoice),
+              transcriptIds: Array.from(selTranscript),
+              chapterIds: Array.from(selChapters),
+              includeSignatures: includeSigs,
+              includeInstitutionalStamp: includeInstStamp,
+              polishedSummaries: polishState,
+            });
+            renderModal();
+          } catch (err) {
+            if (errBox) {
+              errBox.textContent = err && err.message ? err.message : "Could not generate PDF preview.";
+              errBox.hidden = false;
+            } else {
+              toast("Could not generate PDF preview: " + (err && err.message ? err.message : "unexpected error"), "error");
+            }
+          } finally {
+            if (trigger) window.KOLEVO_UI.setButtonLoading(trigger, false);
+          }
+        }
+
+        const genBtn = document.getElementById("pdf-gen-btn");
+        if (genBtn) genBtn.addEventListener("click", function () { runPreviewBuild(genBtn); });
+        const regenBtn = document.getElementById("pdf-regen-btn");
+        if (regenBtn) regenBtn.addEventListener("click", function () { runPreviewBuild(regenBtn); });
+        const dlBtn = document.getElementById("pdf-download-btn");
+        if (dlBtn) {
+          dlBtn.addEventListener("click", function () {
+            if (!previewResult || !previewResult.doc) return;
+            previewResult.doc.save(previewResult.fileName);
+            toast("PDF downloaded (" + previewResult.totalPages + " pages).", "success");
+          });
+        }
+      }
+
+      renderModal();
+    }
+
+    function exportServicePdf(serviceKey, triggerBtn, directOptions) {
+      if (serviceKey === "siwes" && !directOptions) {
+        openSiwesPdfExportModal();
         return;
       }
       if (triggerBtn) window.KOLEVO_UI.setButtonLoading(triggerBtn, true);
-
       window.setTimeout(async function () {
         try {
-          const siwesDiagramPngs = {};
-          if (serviceKey === "siwes") {
-            const dWeeks = (state.data.siwes.logbook || []).slice().sort(function (a, b) {
-              return (Number(a.week) || 0) - (Number(b.week) || 0);
-            });
-            for (let di = 0; di < dWeeks.length; di += 1) {
-              const dw = dWeeks[di];
-              if (dw && dw.diagram && dw.diagram.enabled && dw.diagram.includeInPdf !== false) {
-                try {
-                  const svgStr = buildBwDiagramSvg(dw.diagram);
-                  const pngUrl = await svgStringToPngDataUrl(svgStr, 640, 240);
-                  if (pngUrl && /^data:image\/png;base64,/i.test(pngUrl)) {
-                    siwesDiagramPngs[dw.id || ("w" + dw.week)] = pngUrl;
-                  }
-                } catch (_diagErr) {
-                  // Gracefully skip diagram if browser cannot rasterise SVG
-                }
-              }
-            }
+          const result = await generateServicePdfResult(serviceKey, directOptions || {});
+          result.doc.save(result.fileName);
+          toast("PDF downloaded (" + result.totalPages + " pages).", "success");
+          if (result.blobUrl) {
+            try { URL.revokeObjectURL(result.blobUrl); } catch (_e) { /* ignore */ }
           }
-
-          const jsPDF = jspdfNS.jsPDF;
-          const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-          const hasAutoTable = typeof doc.autoTable === "function";
-
-          const W = doc.internal.pageSize.getWidth();
-          const H = doc.internal.pageSize.getHeight();
-          const ML = 18;
-          const MR = 18;
-          const CW = W - ML - MR;
-          const NAVY = [24, 27, 58];
-          const ACCENT = serviceKey === "swep" ? [14, 159, 110] : serviceKey === "projects" ? [229, 83, 61] : [36, 87, 245];
-          const MUTED = [93, 99, 130];
-          const BODY = [52, 57, 86];
-          const BORDER = [214, 218, 232];
-          const TINT = [246, 247, 251];
-
-          const acct = state.account || {};
-          const acad = state.academic || {};
-          const setup = (serviceKey === "siwes" || serviceKey === "swep") ? (state.serviceSetup[serviceKey] || {}) : {};
-          const exportDate = formatDate(todayIso());
-          const prj = serviceKey === "projects" ? getActiveProject() : null;
-
-          const docLabel = serviceKey === "siwes"
-            ? "SIWES Industrial Training Report & Logbook"
-            : serviceKey === "swep"
-            ? "SWEP Practical Training Report & Log"
-            : (prj ? pdfSafe(prj.title) + " - Collaboration Record" : "Project Collaboration Report");
-
-          const tocEntries = [];
-          let y = 26;
-
-          function newContentPage() {
-            doc.addPage();
-            y = 26;
-          }
-
-          function ensureSpace(mm) {
-            if (y + mm > H - 22) newContentPage();
-          }
-
-          function addSection(num, title) {
-            ensureSpace(22);
-            const fullTitle = num ? num + ". " + title : title;
-            tocEntries.push({ title: fullTitle, page: doc.internal.getNumberOfPages() });
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(12.5);
-            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-            doc.text(pdfSafe(fullTitle), ML, y);
-            y += 2.2;
-            doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-            doc.setLineWidth(0.6);
-            doc.line(ML, y, ML + 26, y);
-            doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-            doc.setLineWidth(0.25);
-            doc.line(ML + 26, y, W - MR, y);
-            y += 6.5;
-          }
-
-          function addSubheading(text) {
-            ensureSpace(12);
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(10);
-            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-            doc.text(pdfSafe(text), ML, y);
-            y += 5;
-          }
-
-          function addParagraph(text, opts) {
-            const safe = pdfSafe(text || "");
-            if (!safe) return;
-            const size = (opts && opts.size) || 9.5;
-            const color = (opts && opts.color) || BODY;
-            const italic = Boolean(opts && opts.italic);
-            doc.setFont("helvetica", italic ? "italic" : "normal");
-            doc.setFontSize(size);
-            doc.setTextColor(color[0], color[1], color[2]);
-            const lines = doc.splitTextToSize(safe, CW);
-            const lineH = size * 0.48;
-            lines.forEach(function (ln) {
-              ensureSpace(lineH + 2);
-              doc.text(ln, ML, y);
-              y += lineH;
-            });
-            y += (opts && opts.after != null) ? opts.after : 3.2;
-          }
-
-          function addTable(head, bodyRows, colWidths) {
-            if (!hasAutoTable) {
-              bodyRows.forEach(function (row) { addParagraph(row.join(" | "), { size: 8.5, after: 1.5 }); });
-              return;
-            }
-            const safeHead = head ? [head.map(pdfSafe)] : undefined;
-            const safeBody = bodyRows.map(function (r) { return r.map(pdfSafe); });
-            const colStyles = {};
-            if (colWidths) {
-              colWidths.forEach(function (cw, idx) { colStyles[idx] = { cellWidth: cw }; });
-            }
-            doc.autoTable({
-              startY: y,
-              head: safeHead,
-              body: safeBody,
-              theme: "grid",
-              rowPageBreak: "avoid",
-              margin: { top: 24, right: MR, bottom: 20, left: ML },
-              styles: {
-                font: "helvetica",
-                fontSize: 8.5,
-                cellPadding: 2.8,
-                textColor: BODY,
-                lineColor: BORDER,
-                lineWidth: 0.2,
-                overflow: "linebreak",
-                valign: "top",
-              },
-              headStyles: {
-                fillColor: NAVY,
-                textColor: [255, 255, 255],
-                fontStyle: "bold",
-                fontSize: 8.3,
-              },
-              alternateRowStyles: {
-                fillColor: TINT,
-              },
-              columnStyles: colStyles,
-            });
-            y = doc.lastAutoTable.finalY + 6;
-          }
-
-          // ---------- PAGE 1: FORMAL ACADEMIC COVER PAGE ----------
-          doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
-          doc.setLineWidth(0.75);
-          doc.rect(12, 12, W - 24, H - 24);
-          doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-          doc.setLineWidth(0.25);
-          doc.rect(14.5, 14.5, W - 29, H - 29);
-
-          // Subtle top accent bar
-          doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
-          doc.rect(14.5, 14.5, W - 29, 3.5, "F");
-          doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-          doc.rect(14.5, 18, W - 29, 1.2, "F");
-
-          // Subtle KOLEVO mark at top right inside cover
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-          doc.text("KOLEVO", W - 22, 27, { align: "right" });
-
-          // Institution & Department header block (Centered Formal Academic Style)
-          let cy = 48;
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(15);
-          doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-          const instTitle = pdfSafe(acad.institution || "Institution Not Specified").toUpperCase();
-          doc.splitTextToSize(instTitle, W - 54).forEach(function (ln) {
-            doc.text(ln, W / 2, cy, { align: "center" });
-            cy += 6.5;
-          });
-          if (acad.faculty) {
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(10.5);
-            doc.setTextColor(BODY[0], BODY[1], BODY[2]);
-            doc.text(pdfSafe(acad.faculty), W / 2, cy + 2, { align: "center" });
-            cy += 7;
-          }
-          if (acad.department) {
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(10.5);
-            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-            doc.text(pdfSafe("Department of " + acad.department.replace(/^Department\s+of\s+/i, "")), W / 2, cy + 2, { align: "center" });
-            cy += 7;
-          }
-          if (acad.programme) {
-            doc.setFont("helvetica", "italic");
-            doc.setFontSize(9.5);
-            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-            doc.text(pdfSafe(acad.programme), W / 2, cy + 1, { align: "center" });
-            cy += 6;
-          }
-
-          // Divider
-          cy += 10;
-          doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-          doc.setLineWidth(0.8);
-          doc.line(W / 2 - 22, cy, W / 2 + 22, cy);
-          cy += 14;
-
-          // Formal Report Title
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(8.5);
-          doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-          const eyebrow = serviceKey === "siwes"
-            ? "STUDENTS' INDUSTRIAL WORK EXPERIENCE SCHEME"
-            : serviceKey === "swep"
-            ? "STUDENTS' WORK EXPERIENCE PROGRAMME"
-            : "ACADEMIC PROJECT COLLABORATION RECORD";
-          doc.text(eyebrow, W / 2, cy, { align: "center" });
-          cy += 9;
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(20);
-          doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-          const coverTitle = serviceKey === "siwes"
-            ? "SIWES TECHNICAL REPORT & LOGBOOK"
-            : serviceKey === "swep"
-            ? "SWEP PRACTICAL TRAINING REPORT"
-            : pdfSafe((prj && prj.title) || "PROJECT COLLABORATION REPORT").toUpperCase();
-          doc.splitTextToSize(coverTitle, W - 56).forEach(function (ln) {
-            doc.text(ln, W / 2, cy, { align: "center" });
-            cy += 9;
-          });
-
-          // Formal Metadata Summary Table on Cover Page
-          const coverRows = [
-            ["Student Name", acct.fullName || "Not provided"],
-            ["Matriculation / Student ID", acad.matricId || "Not provided"],
-            ["Academic Level", acad.level || "Not provided"],
-            ["Email Address", acct.email || "Not provided"],
-          ];
-          if (serviceKey === "siwes" || serviceKey === "swep") {
-            coverRows.push(["Host Organisation", setup.orgName || "Not configured"]);
-            if (setup.orgAddress) coverRows.push(["Organisation Address", setup.orgAddress]);
-            coverRows.push(["Assigned Department / Unit", setup.unit || "Not specified"]);
-            coverRows.push([
-              "Workplace Supervisor",
-              [setup.supervisor, setup.supervisorContact].filter(Boolean).join(" | ") || "Not assigned",
-            ]);
-            coverRows.push([
-              "Programme Period",
-              (setup.startDate || setup.endDate)
-                ? (formatDate(setup.startDate) + " to " + formatDate(setup.endDate))
-                : "Not configured",
-            ]);
-          } else if (prj) {
-            coverRows.push(["Course / Category", prj.course || "Not specified"]);
-            coverRows.push(["Target Deadline", formatDate(prj.deadline)]);
-            coverRows.push(["Team Members", (prj.members || []).length ? prj.members.join(", ") : "None listed"]);
-          }
-          coverRows.push(["Date Prepared", exportDate]);
-
-          y = Math.max(cy + 14, 152);
-          if (hasAutoTable) {
-            doc.autoTable({
-              startY: y,
-              body: coverRows.map(function (r) { return [pdfSafe(r[0]), pdfSafe(r[1])]; }),
-              theme: "plain",
-              margin: { left: 28, right: 28 },
-              styles: {
-                font: "helvetica",
-                fontSize: 9.2,
-                cellPadding: { top: 3.4, bottom: 3.4, left: 4, right: 4 },
-                textColor: NAVY,
-                lineColor: BORDER,
-                lineWidth: { bottom: 0.2 },
-                overflow: "linebreak",
-              },
-              columnStyles: {
-                0: { fontStyle: "bold", textColor: MUTED, cellWidth: 56 },
-                1: { fontStyle: "normal", textColor: NAVY },
-              },
-            });
-          }
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7.8);
-          doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-          doc.text("Prepared with KOLEVO Academic Workspace | Exported from saved student records", W / 2, H - 21, { align: "center" });
-
-          // ---------- PAGE 2: RESERVED FOR TABLE OF CONTENTS ----------
-          doc.addPage();
-          const tocPageNum = 2;
-
-          // ---------- CONTENT PAGES START ON PAGE 3 ----------
-          newContentPage();
-
-          if (serviceKey === "siwes" || serviceKey === "swep") {
-            const isSiwes = serviceKey === "siwes";
-            const cfgDays = normalizeDays(setup.workingDays);
-            let figureCount = 0;
-
-            addSection("1", isSiwes ? "Student & Placement Profile" : "Student & Programme Profile");
-            addTable(
-              ["Field", "Details"],
-              [
-                ["Full Name", acct.fullName || "Not provided"],
-                ["Email Address", acct.email || "Not provided"],
-                ["Institution", acad.institution || "Not provided"],
-                ["Institution Type", acad.institutionType || "Not provided"],
-                ["Faculty / School", acad.faculty || "Not provided"],
-                ["Academic Department", acad.department || "Not provided"],
-                ["Programme of Study", acad.programme || "Not provided"],
-                ["Matriculation / Student ID", acad.matricId || "Not provided"],
-                ["Academic Level", acad.level || "Not provided"],
-                ["Host Organisation", setup.orgName || "Not configured"],
-                ["Organisation Address", setup.orgAddress || "Not configured"],
-                ["Assigned Dept. / Unit", setup.unit || "Not specified"],
-                ["Workplace Supervisor", [setup.supervisor, setup.supervisorContact].filter(Boolean).join(" | ") || "Not assigned"],
-                ["Start Date", setup.startDate ? formatDate(setup.startDate) : "Not set"],
-                ["Expected Completion Date", setup.endDate ? formatDate(setup.endDate) : "Not set"],
-                ["Working Days", cfgDays.length ? cfgDays.join(", ") : "Not configured"],
-                ["Daily Hours", (setup.startTime || setup.endTime) ? ((setup.startTime || "--:--") + " - " + (setup.endTime || "--:--")) : "Not configured"],
-              ],
-              [56, CW - 56]
-            );
-
-            if (isSiwes) {
-              // 2. Weekly Logbook Records
-              addSection("2", "Weekly Logbook Records");
-              const weeks = state.data.siwes.logbook.slice().sort(function (a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
-              if (!weeks.length) {
-                addParagraph("No weekly logbook entries have been recorded yet.", { italic: true, color: MUTED });
-              } else {
-                weeks.forEach(function (wk) {
-                  ensureSpace(28);
-                  addSubheading("Week " + wk.week + " | " + (wk.dateRange || "Date range not specified") + " [" + (wk.status || "Draft") + "]");
-                  addParagraph(wk.summary || "No weekly summary saved.", { after: 2.5 });
-                  const metaPairs = [];
-                  if (wk.tools) metaPairs.push("Tools & Equipment: " + wk.tools);
-                  if (wk.challenges) metaPairs.push("Challenges & Lessons: " + wk.challenges);
-                  if ((wk.voiceNoteIds || []).length) metaPairs.push("Voice Note: " + wk.voiceNoteIds.length + " attached (audio excluded from PDF export)");
-                  if ((wk.attachments || []).length) metaPairs.push("Attached Files: " + wk.attachments.map(function (a) { return a.name; }).join(", "));
-                  if (metaPairs.length) addParagraph(metaPairs.join("\n"), { size: 8.6, color: MUTED, after: 3 });
-
-                  const wStart = wk.weekStart || (setup.startDate ? getMondayIso(addDaysIso(setup.startDate, ((Number(wk.week) || 1) - 1) * 7)) : "");
-                  if (cfgDays.length && wStart) {
-                    const slots = computeWeekWorkingSlots(wStart, cfgDays);
-                    const slotRows = slots.map(function (sl) {
-                      const de = wk.dayEntries && wk.dayEntries[sl.day];
-                      const matchedDr = (!de || !de.text) ? state.data.siwes.dailyRecords.find(function (d) { return d.date === sl.date; }) : null;
-                      let desc = (de && de.text && de.text.trim()) ? de.text.trim() : (matchedDr ? [matchedDr.title, matchedDr.description].filter(Boolean).join(" - ") : "No entry recorded.");
-                      const hol = getNigerianHoliday(sl.date);
-                      const exc = getSiwesDayException(sl.date);
-                      if (hol) desc += "\n[Public Holiday: " + hol.name + "]";
-                      if (exc) desc += "\n[Exception: " + exc.type + (exc.note ? " - " + exc.note : "") + "]";
-                      const vCount = (de && Array.isArray(de.voiceNoteIds) ? de.voiceNoteIds.length : 0) + (matchedDr && Array.isArray(matchedDr.voiceNoteIds) ? matchedDr.voiceNoteIds.length : 0);
-                      if (vCount) desc += "\n[Voice note attached - audio excluded from PDF export]";
-                      return [sl.day + "\n" + formatDate(sl.date), desc];
-                    });
-                    addTable(["Working Day", "Activity Recorded"], slotRows, [38, CW - 38]);
-                  }
-
-                  const diagPng = siwesDiagramPngs[wk.id || ("w" + wk.week)];
-                  if (diagPng) {
-                    figureCount += 1;
-                    ensureSpace(64);
-                    try {
-                      doc.setDrawColor(40, 44, 62);
-                      doc.setLineWidth(0.35);
-                      doc.rect(ML, y, 136, 51);
-                      doc.addImage(diagPng, "PNG", ML + 1, y + 1, 134, 49, undefined, "FAST");
-                      doc.setFont("helvetica", "italic");
-                      doc.setFontSize(8.2);
-                      doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-                      const diagLabel = "Figure " + figureCount + ": " + (wk.diagram.title || ("Week " + wk.week + " Technical Diagram")) + (wk.diagram.caption ? " - " + wk.diagram.caption : "");
-                      doc.text(pdfSafe(diagLabel), ML, y + 55.5);
-                      y += 61;
-                    } catch (_dImgErr) {
-                      addParagraph("[Technical diagram omitted - could not render for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
-                    }
-                  }
-                });
-              }
-
-              // 3. Daily Activity Records
-              addSection("3", "Daily Activity Records");
-              const dailies = state.data.siwes.dailyRecords.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
-              if (!dailies.length) {
-                addParagraph("No daily activity records have been saved yet.", { italic: true, color: MUTED });
-              } else {
-                const dRows = dailies.map(function (d) {
-                  const parts = [];
-                  if (d.title) parts.push(d.title);
-                  if (d.description) parts.push(d.description);
-                  if (d.tools) parts.push("Tools: " + d.tools);
-                  if (d.technologies) parts.push("Technologies: " + d.technologies);
-                  if (d.challenges) parts.push("Challenges: " + d.challenges);
-                  if (d.lessons) parts.push("Lessons: " + d.lessons);
-                  const hol = getNigerianHoliday(d.date);
-                  const exc = getSiwesDayException(d.date);
-                  if (hol) parts.push("[Public Holiday: " + hol.name + "]");
-                  if (exc) parts.push("[Exception: " + exc.type + (exc.note ? " - " + exc.note : "") + "]");
-                  if ((d.voiceNoteIds || []).length) parts.push("[Voice note attached - audio excluded from PDF export]");
-                  return [formatDate(d.date) + "\n" + (d.dayOfWeek || getWeekdayName(d.date)), parts.join("\n") || "-", d.status || "Saved"];
-                });
-                addTable(["Date", "Activities & Observations", "Status"], dRows, [34, CW - 58, 24]);
-              }
-            } else {
-              // SWEP: Programme / Workshop Records
-              addSection("2", "Programme & Workshop Records");
-              const precs = state.data.swep.programmeRecords || [];
-              if (!precs.length) {
-                addParagraph("No workshop station records have been saved yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Station / Unit", "Week", "Supervisor", "Summary", "Status"],
-                  precs.map(function (r) { return [r.station || "-", r.week || "-", r.supervisor || "-", r.summary || "-", r.status || "-"]; }),
-                  [34, 18, 28, CW - 102, 22]
-                );
-              }
-
-              addSection("3", "Practical Activities");
-              const acts = state.data.swep.activities || [];
-              const swepVoices = state.data.swep.voiceNotes || [];
-              if (!acts.length) {
-                addParagraph("No practical activities have been recorded yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Date", "Type", "Activity & Notes", "Status"],
-                  acts.map(function (a) { return [formatDate(a.date), a.type || "-", [a.title, a.notes].filter(Boolean).join("\n"), a.status || "Saved"]; }),
-                  [28, 18, CW - 68, 22]
-                );
-              }
-              if (swepVoices.length) {
-                addParagraph("Note: " + swepVoices.length + " SWEP voice note(s) are stored locally in the browser. Audio files are excluded from PDF exports.", { size: 8.6, italic: true, color: MUTED });
-              }
-            }
-
-            // 4. Supporting Evidence References (+ optional image appendix)
-            addSection("4", "Supporting Evidence References");
-            const evList = state.data[serviceKey].evidence || [];
-            if (!evList.length) {
-              addParagraph("No supporting evidence items have been attached yet.", { italic: true, color: MUTED });
-            } else {
-              addTable(
-                ["Title", "File Name", "Date", "Description"],
-                evList.map(function (ev) { return [ev.title || "-", ev.fileName || "-", formatDate(ev.date), ev.note || "-"]; }),
-                [42, 42, 26, CW - 110]
-              );
-              // Embed safe image evidence only (never corrupt/huge/audio)
-              const imgEvs = evList.filter(function (ev) {
-                return ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl) && ev.previewUrl.length < 600000;
-              });
-              if (imgEvs.length) {
-                addSubheading("Evidence Image Appendix");
-                imgEvs.forEach(function (ev) {
-                  ensureSpace(68);
-                  try {
-                    const fmt = /^data:image\/png/i.test(ev.previewUrl) ? "PNG" : "JPEG";
-                    doc.addImage(ev.previewUrl, fmt, ML, y, 76, 52, undefined, "FAST");
-                    doc.setFont("helvetica", isSiwes ? "italic" : "normal");
-                    doc.setFontSize(8.2);
-                    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-                    if (isSiwes) {
-                      figureCount += 1;
-                      const cap = "Figure " + figureCount + ": " + (ev.title || "Supporting Evidence") + (ev.note ? " - " + ev.note : "") + " (" + (ev.fileName || "image") + ")";
-                      doc.text(pdfSafe(cap), ML, y + 56.5);
-                    } else {
-                      doc.text(pdfSafe(ev.title + " (" + ev.fileName + ")"), ML, y + 56.5);
-                    }
-                    y += 63;
-                  } catch (_e) {
-                    addParagraph("[Image omitted - could not format " + ev.fileName + "]", { size: 8, italic: true, color: MUTED });
-                  }
-                });
-              }
-            }
-
-            // 5. Written Report Chapters / Sections
-            addSection("5", isSiwes ? "Technical Report Chapters" : "Report Sections");
-            const chapters = state.data[serviceKey].reportChapters || [];
-            chapters.forEach(function (ch) {
-              ensureSpace(18);
-              addSubheading(ch.title + (ch.updatedAt ? " (Saved " + formatDate(ch.updatedAt) + ")" : ""));
-              if (ch.content && ch.content.trim()) {
-                addParagraph(ch.content.trim(), { after: 5 });
-              } else {
-                addParagraph("Not completed yet.", { italic: true, color: MUTED, after: 4 });
-              }
-            });
-
-            // 6. Supervisor Sign-Off Block
-            ensureSpace(isSiwes ? 82 : 44);
-            addSection("6", "Supervisor Review & Sign-off");
-            addTable(
-              ["Role", "Name", "Signature", "Date"],
-              [
-                [isSiwes ? "Workplace Supervisor" : "Workshop Supervisor", setup.supervisor || "", "\n\n", ""],
-                ["Academic / Departmental Supervisor", "", "\n\n", ""],
-                ["Student", acct.fullName || "", "\n\n", exportDate],
-              ],
-              [52, 48, 46, CW - 146]
-            );
-            if (isSiwes) {
-              if (setup.supervisorContact) {
-                addParagraph("Workplace Supervisor Contact: " + setup.supervisorContact, { size: 8.6, color: MUTED, after: 3 });
-              }
-              ensureSpace(40);
-              const boxTop = y + 2;
-              const stampW = 66;
-              const stampH = 32;
-              const stampX = W - MR - stampW;
-              const commentW = CW - stampW - 8;
-
-              doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
-              doc.setLineWidth(0.35);
-              doc.rect(ML, boxTop, commentW, stampH);
-              doc.setFont("helvetica", "bold");
-              doc.setFontSize(8.2);
-              doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-              doc.text("Workplace Supervisor Remarks & Endorsement", ML + 3, boxTop + 5.5);
-              doc.setFont("helvetica", "normal");
-              doc.setFontSize(7.6);
-              doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-              doc.text("Name: " + pdfSafe(setup.supervisor || "____________________________"), ML + 3, boxTop + stampH - 8);
-              doc.text("Signature / Date: _____________________________", ML + 3, boxTop + stampH - 3.2);
-
-              doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
-              doc.setLineWidth(0.4);
-              if (typeof doc.setLineDashPattern === "function") {
-                doc.setLineDashPattern([2, 1.5], 0);
-              }
-              doc.rect(stampX, boxTop, stampW, stampH);
-              if (typeof doc.setLineDashPattern === "function") {
-                doc.setLineDashPattern([], 0);
-              }
-              doc.setFont("helvetica", "bold");
-              doc.setFontSize(7.8);
-              doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-              doc.text("OFFICIAL WORKPLACE STAMP", stampX + stampW / 2, boxTop + 6, { align: "center" });
-              doc.setFont("helvetica", "normal");
-              doc.setFontSize(7.1);
-              doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-              doc.text("Affix company / organisation stamp", stampX + stampW / 2, boxTop + stampH - 3.5, { align: "center" });
-              y = boxTop + stampH + 6;
-            }
-          } else {
-            // PROJECT COLLABORATION PDF
-            addSection("1", "Project Overview");
-            if (!prj) {
-              addParagraph("No active project has been created yet.", { italic: true, color: MUTED });
-            } else {
-              addTable(
-                ["Field", "Details"],
-                [
-                  ["Project Title", prj.title || "-"],
-                  ["Institution", acad.institution || "Not provided"],
-                  ["Department", acad.department || "Not provided"],
-                  ["Course / Category", prj.course || "Not specified"],
-                  ["Target Deadline", formatDate(prj.deadline)],
-                  ["Project Summary", prj.summary || "No summary recorded."],
-                ],
-                [52, CW - 52]
-              );
-
-              addSection("2", "Project Members & Responsibilities");
-              const members = prj.members || [];
-              if (!members.length) {
-                addParagraph("No project members listed yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Member Name", "Role / Assigned Responsibilities"],
-                  members.map(function (m) {
-                    if (typeof m === "object" && m) return [m.name || "-", m.role || "Contributor"];
-                    const owned = state.data.projects.tasks.filter(function (t) { return t.projectId === prj.id && t.owner === m; }).length;
-                    return [String(m), owned ? ("Assigned " + owned + " documented task(s)") : "Role not specified"];
-                  }),
-                  [62, CW - 62]
-                );
-              }
-
-              addSection("3", "Tasks & Milestone Status");
-              addParagraph("Note: Task listings and status values record project coordination and are not a measure of academic quality.", { size: 8.3, italic: true, color: MUTED, after: 3 });
-              const tasks = state.data.projects.tasks.filter(function (t) { return t.projectId === prj.id; });
-              if (!tasks.length) {
-                addParagraph("No tasks have been recorded for this project yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Task / Deliverable", "Owner", "Due Date", "Status"],
-                  tasks.map(function (t) { return [t.title || "-", t.owner || "-", t.due ? formatDate(t.due) : "-", t.status || "-"]; }),
-                  [CW - 80, 32, 26, 22]
-                );
-              }
-
-              addSection("4", "Project Documentation");
-              const docs = state.data.projects.documents.filter(function (d) { return d.projectId === prj.id; });
-              if (!docs.length) {
-                addParagraph("No project documents logged yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Document Title", "Owner", "Updated", "Notes"],
-                  docs.map(function (d) { return [d.title || "-", d.owner || "-", formatDate(d.updated), d.note || "-"]; }),
-                  [48, 30, 26, CW - 104]
-                );
-              }
-
-              addSection("5", "Meeting Notes & Contribution Updates");
-              const meetings = state.data.projects.meetings.filter(function (m) { return m.projectId === prj.id; });
-              const discs = state.data.projects.discussions.filter(function (d) { return d.projectId === prj.id; });
-              if (!meetings.length && !discs.length) {
-                addParagraph("No meeting notes or discussion updates recorded yet.", { italic: true, color: MUTED });
-              } else {
-                if (meetings.length) {
-                  addSubheading("Meeting Notes");
-                  addTable(
-                    ["Date", "Meeting Title", "Notes"],
-                    meetings.map(function (m) { return [formatDate(m.date), m.title || "-", m.notes || "-"]; }),
-                    [28, 48, CW - 76]
-                  );
-                }
-                if (discs.length) {
-                  addSubheading("Team Updates");
-                  addTable(
-                    ["Contributor", "Recorded", "Update"],
-                    discs.map(function (d) { return [d.author || "-", d.date || "-", d.message || "-"]; }),
-                    [36, 28, CW - 64]
-                  );
-                }
-              }
-
-              addSection("6", "Announcements");
-              const anns = state.data.projects.announcements.filter(function (a) { return a.projectId === prj.id; });
-              if (!anns.length) {
-                addParagraph("No announcements recorded yet.", { italic: true, color: MUTED });
-              } else {
-                addTable(
-                  ["Date", "Announcement", "Details"],
-                  anns.map(function (a) { return [formatDate(a.date), a.title || "-", a.body || "-"]; }),
-                  [28, 46, CW - 74]
-                );
-              }
-            }
-          }
-
-          // ---------- BACK-FILL PAGE 2: TABLE OF CONTENTS ----------
-          doc.setPage(tocPageNum);
-          let ty = 34;
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(14);
-          doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-          doc.text("Table of Contents", ML, ty);
-          ty += 3;
-          doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-          doc.setLineWidth(0.7);
-          doc.line(ML, ty, ML + 28, ty);
-          doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-          doc.setLineWidth(0.25);
-          doc.line(ML + 28, ty, W - MR, ty);
-          ty += 11;
-
-          tocEntries.forEach(function (item) {
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(10.2);
-            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-            doc.text(pdfSafe(item.title), ML, ty);
-            doc.setFont("helvetica", "bold");
-            doc.text(String(item.page), W - MR, ty, { align: "right" });
-            doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-            doc.setLineDashPattern([0.7, 1.4], 0);
-            const titleW = doc.getTextWidth(pdfSafe(item.title));
-            if (ML + titleW + 4 < W - MR - 8) {
-              doc.line(ML + titleW + 4, ty - 0.8, W - MR - 8, ty - 0.8);
-            }
-            doc.setLineDashPattern([], 0);
-            ty += 9;
-          });
-
-          ty += 8;
-          doc.setFont("helvetica", "italic");
-          doc.setFontSize(8.5);
-          doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-          doc.text("All entries reflect records saved by the student at the time of export. Voice recordings are excluded.", ML, ty);
-
-          // ---------- RUNNING HEADERS & FOOTERS (PAGES 2..N) ----------
-          const totalPages = doc.internal.getNumberOfPages();
-          for (let p = 2; p <= totalPages; p++) {
-            doc.setPage(p);
-            // Header
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(7.8);
-            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-            doc.text(pdfSafe(docLabel).slice(0, 74), ML, 13.5);
-            doc.setFont("helvetica", "bold");
-            doc.text("KOLEVO", W - MR, 13.5, { align: "right" });
-            doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-            doc.setLineWidth(0.25);
-            doc.line(ML, 16, W - MR, 16);
-
-            // Footer
-            doc.line(ML, H - 14.5, W - MR, H - 14.5);
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(7.8);
-            doc.text(pdfSafe((acct.fullName || "Student") + (acad.matricId ? " | " + acad.matricId : "")), ML, H - 10);
-            doc.text("Page " + p + " of " + totalPages, W - MR, H - 10, { align: "right" });
-          }
-
-          const slug = pdfSafe(acad.matricId || acct.fullName || "student").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
-          const prefix = serviceKey === "siwes" ? "SIWES-Report" : serviceKey === "swep" ? "SWEP-Report" : "Project-Collaboration-Report";
-          doc.save(prefix + (slug ? "-" + slug : "") + ".pdf");
-          toast("PDF downloaded (" + totalPages + " pages).", "success");
         } catch (err) {
           toast("Could not generate PDF: " + (err && err.message ? err.message : "unexpected error"), "error");
         } finally {
           if (triggerBtn) window.KOLEVO_UI.setButtonLoading(triggerBtn, false);
         }
-      }, 60);
+      }, 40);
     }
 
     function renderAcademicSetup() {
@@ -8718,7 +9579,7 @@
         (showPlacementLink
           ? '<span class="field-hint">Looking for organisation name, assigned unit, supervisor, or working days? Open <strong>Placement</strong>.</span>'
           : '<span class="field-hint">Selected workspace: <strong>' + esc(SERVICE_META[primaryKey].label) + '</strong></span>') +
-        '<button class="btn btn-primary" type="submit" id="ac-save-btn">Save academic setup</button>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><span class="save-status" id="ac-save-status" hidden></span><button class="btn btn-primary" type="submit" id="ac-save-btn">Save academic setup</button></div>' +
         "</div></form></div>";
 
       const openPlBtn = document.getElementById("ac-open-placement");
@@ -8731,32 +9592,43 @@
       document.getElementById("ac-form").addEventListener("submit", async function (e) {
         e.preventDefault();
         const btn = document.getElementById("ac-save-btn");
+        const status = document.getElementById("ac-save-status");
         const nextInst = document.getElementById("ac-inst").value.trim();
         const nextType = document.getElementById("ac-type").value.trim();
         const nextDept = document.getElementById("ac-dept").value.trim();
         const nextLevel = document.getElementById("ac-level").value.trim();
         const nextMatric = document.getElementById("ac-matric").value.trim();
         if (!nextInst || !nextType || !nextDept || !nextLevel || !nextMatric) {
+          setSaveStatus(status, "error", "Complete all academic fields.");
           toast("Complete all academic setup fields before saving.", "error");
           return;
         }
+        const prevAcad = Object.assign({}, state.academic);
+        const prevServices = state.services.slice();
         window.KOLEVO_UI.setButtonLoading(btn, true);
+        setSaveStatus(status, "saving", "Saving changes...");
         try {
-          // Silently preserve legacy faculty/programme values without overwriting them
           state.academic.institution = nextInst;
           state.academic.institutionType = nextType;
           state.academic.department = nextDept;
           state.academic.level = nextLevel;
           state.academic.matricId = nextMatric;
           state.services = [primaryKey];
+          if (authUser) {
+            const res = await syncProfileToServer(true);
+            if (!res.ok) {
+              state.academic = prevAcad;
+              state.services = prevServices;
+              setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
+              toast(res.error || "Couldn't save academic setup. Try again.", "error");
+              return;
+            }
+          }
           writeState(state);
           syncIdentity();
           renderSidebar();
-          if (authUser) {
-            const synced = await syncProfileToServer(false);
-            if (!synced) return;
-          }
-          toast("Academic setup saved.", "success");
+          setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
+          toast(authUser ? "Academic setup saved." : "Academic setup saved locally.", "success");
         } finally {
           window.KOLEVO_UI.setButtonLoading(btn, false);
         }
@@ -8807,7 +9679,7 @@
                 "</div></section>"
               );
             }).join("") +
-            '<div style="display: flex; justify-content: flex-end;"><button class="btn btn-primary" type="submit" id="pl-save-btn">Save placement</button></div>' +
+            '<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.75rem;"><span class="save-status" id="pl-save-status" hidden></span><button class="btn btn-primary" type="submit" id="pl-save-btn">Save placement</button></div>' +
             "</form>") +
         "</div>";
 
@@ -8837,27 +9709,43 @@
         form.addEventListener("submit", async function (e) {
           e.preventDefault();
           const btn = document.getElementById("pl-save-btn");
+          const status = document.getElementById("pl-save-status");
+          const prevSetup = JSON.parse(JSON.stringify(state.serviceSetup || {}));
           window.KOLEVO_UI.setButtonLoading(btn, true);
+          setSaveStatus(status, "saving", "Saving changes...");
           try {
-            activePlacements.forEach(function (k) {
+            for (let i = 0; i < activePlacements.length; i++) {
+              const k = activePlacements[i];
+              const startVal = document.getElementById("pl-" + k + "-start").value;
+              const endVal = document.getElementById("pl-" + k + "-end").value;
+              if (startVal && endVal && !computeTrainingDuration(startVal, endVal).valid) {
+                setSaveStatus(status, "error", "Completion date must be after start date.");
+                toast("Expected completion date must be on or after the start date.", "error");
+                return;
+              }
               state.serviceSetup[k] = state.serviceSetup[k] || {};
-              // Silently preserve any legacy supervisorContact field without overwriting it
               state.serviceSetup[k].orgName = document.getElementById("pl-" + k + "-org").value.trim();
               state.serviceSetup[k].orgAddress = document.getElementById("pl-" + k + "-addr").value.trim();
               state.serviceSetup[k].unit = document.getElementById("pl-" + k + "-unit").value.trim();
               state.serviceSetup[k].supervisor = document.getElementById("pl-" + k + "-sup").value.trim();
-              state.serviceSetup[k].startDate = document.getElementById("pl-" + k + "-start").value;
-              state.serviceSetup[k].endDate = document.getElementById("pl-" + k + "-end").value;
+              state.serviceSetup[k].startDate = startVal;
+              state.serviceSetup[k].endDate = endVal;
               state.serviceSetup[k].startTime = document.getElementById("pl-" + k + "-rtime").value;
               state.serviceSetup[k].endTime = document.getElementById("pl-" + k + "-ctime").value;
               state.serviceSetup[k].workingDays = normalizeDays(state.serviceSetup[k].workingDays);
-            });
-            writeState(state);
-            if (authUser) {
-              const synced = await syncProfileToServer(false);
-              if (!synced) return;
             }
-            toast("Placement saved.", "success");
+            if (authUser) {
+              const res = await syncProfileToServer(true);
+              if (!res.ok) {
+                state.serviceSetup = prevSetup;
+                setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
+                toast(res.error || "Couldn't save placement details. Try again.", "error");
+                return;
+              }
+            }
+            writeState(state);
+            setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
+            toast(authUser ? "Placement saved." : "Placement saved locally.", "success");
           } finally {
             window.KOLEVO_UI.setButtonLoading(btn, false);
           }
@@ -8871,14 +9759,15 @@
       const s = state.settings || {};
       const acctName = state.account.fullName || "Student";
       const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
-      const avatarMarkup = state.account.avatarDataUrl
-        ? '<img src="' + esc(state.account.avatarDataUrl) + '" alt="' + esc(acctName) + ' profile photo" />'
+      const effectiveAvatar = getEffectiveAvatarUrl();
+      const avatarMarkup = effectiveAvatar
+        ? '<img src="' + esc(effectiveAvatar) + '" alt="' + esc(acctName) + ' profile photo" referrerpolicy="no-referrer" />'
         : esc(getInitials(acctName));
 
       main.innerHTML =
         '<div class="view-stage">' +
-        '<div class="module-header module-header--violet"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
-        '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Profile details, academic setup, and reminder preferences sync securely to your KOLEVO account." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
+        '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
+        '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Personal details, academic setup, placement details, and reminder preferences sync to your KOLEVO account. Uploaded photos, logbook entries, evidence files, and voice notes are stored in this browser unless synced separately." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
         '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
         // 0. Quick links to Academic & Placement Setup (no extra sidebar pages)
         '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Academic &amp; placement setup</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
@@ -8893,20 +9782,20 @@
         '<div class="settings-avatar-lg" id="set-avatar-preview">' + avatarMarkup + "</div>" +
         '<div style="display: grid; gap: 0.45rem;">' +
         '<p class="field-label">Profile photo</p>' +
-        '<p class="field-hint">Choose an image to display beside your name and messages.</p>' +
+        '<p class="field-hint">' + (state.account.avatarDataUrl ? "Using your custom uploaded photo." : (effectiveAvatar ? "Showing your Google account photo. Upload a custom image to override it." : "Choose an image to display beside your name and messages.")) + '</p>' +
         '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
         '<label class="btn btn-secondary btn-sm" style="cursor: pointer;">Upload photo<input id="set-photo-input" type="file" hidden /></label>' +
-        (state.account.avatarDataUrl ? '<button class="btn btn-secondary btn-sm" type="button" id="set-photo-remove" style="color: var(--coral-700);">Remove photo</button>' : "") +
+        (state.account.avatarDataUrl ? '<button class="btn btn-secondary btn-sm" type="button" id="set-photo-remove" style="color: var(--coral-700);">Remove custom photo</button>' : "") +
         "</div>" +
         '<div class="upload-feedback" id="set-photo-feedback" hidden></div></div></div>' +
         '<form class="auth-form" id="set-profile-form" novalidate>' +
         '<div class="field"><label class="field-label" for="set-name">Full name</label><input class="input" id="set-name" type="text" value="' + esc(state.account.fullName || "") + '" required /></div>' +
         '<div class="form-grid-2">' +
         '<div class="field"><label class="field-label" for="set-email">Email address</label><input class="input" id="set-email" type="email" value="' + esc(state.account.email || "") + '"' + (authUser ? " readonly" : " required") + " /></div>" +
-        '<div class="field"><label class="field-label" for="set-user">Username</label><input class="input" id="set-user" type="text" value="' + esc(state.account.username || "") + '" required /></div>' +
+        '<div class="field"><label class="field-label" for="set-user">Username</label><input class="input" id="set-user" type="text" maxlength="32" spellcheck="false" value="' + esc(state.account.username || "") + '" required /></div>' +
         "</div>" +
         '<div id="set-profile-err" class="field-error" hidden></div>' +
-        '<div><button class="btn btn-primary btn-sm" type="submit" id="set-profile-save">Save personal info</button></div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><button class="btn btn-primary btn-sm" type="submit" id="set-profile-save">Save personal info</button><span class="save-status" id="set-profile-status" hidden></span></div>' +
         "</form></div></section>" +
         // 2. Change Password
         '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Change password</h2></div><div class="panel-body">' +
@@ -8923,7 +9812,7 @@
         '<div><button class="btn btn-secondary btn-sm" type="submit" id="set-pw-save">' + (authUser ? "Update password" : "Validate password change") + "</button></div>" +
         "</form></div></section>" +
         // 3. Notifications & Reminder Preferences (only active, wired settings)
-        '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Reminders</h2></div><div class="panel-body" style="display: grid; gap: 0.25rem;">' +
+        '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Reminders</h2><span class="save-status" id="set-rem-status" hidden></span></div><div class="panel-body" style="display: grid; gap: 0.25rem;">' +
         '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Show open reminders on Dashboard</strong><span class="field-hint">Displays pending deadlines on your main Dashboard.</span></span><input type="checkbox" id="set-digest"' + (s.reminderDigest !== false ? " checked" : "") + " /></label>" +
         '<div style="padding-top: 0.9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
         '<label class="field-label" for="set-lead-days">Default reminder lead time</label>' +
@@ -8932,16 +9821,7 @@
           return '<option value="' + opt[0] + '"' + (String(s.reminderLeadDays || "2") === opt[0] ? " selected" : "") + ">" + opt[1] + "</option>";
         }).join("") +
         "</select></div></div></section>" +
-        // 4. Account Information Summary
-        '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Account summary</h2></div><div class="panel-body">' +
-        '<div class="summary-rows">' +
-        '<div><span class="summary-label">Account type</span><span class="summary-value">' + (authUser ? "Student account" : (state.isSample ? "Sample preview workspace" : "Local preview account")) + "</span></div>" +
-        '<div><span class="summary-label">Email</span><span class="summary-value">' + esc(state.account.email || "Not set") + "</span></div>" +
-        '<div><span class="summary-label">Institution</span><span class="summary-value">' + esc(state.academic.institution || "Not set") + "</span></div>" +
-        '<div><span class="summary-label">Selected service</span><span class="summary-value">' + esc(SERVICE_META[primaryKey] ? SERVICE_META[primaryKey].label : primaryKey) + "</span></div>" +
-        '<div><span class="summary-label">Created</span><span class="summary-value">' + esc(formatDate(state.account.createdAt || todayIso())) + "</span></div>" +
-        "</div></div></section>" +
-        // 5. Session, Data & Account Management
+        // 4. Session, Data & Account Management
         '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Session &amp; account</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">' +
         '<div><p class="field-label" style="margin-bottom: 0.25rem;">Sign out or manage your stored data</p><p class="field-hint">Resetting removes local browser records. Deleting your account removes your KOLEVO profile and authentication account permanently.</p></div>' +
         '<div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">' +
@@ -8999,30 +9879,48 @@
         });
       }
 
-      // Personal info submit
+      // Graceful fallback to initials if Google avatar URL fails to load
+      const setAvImg = main.querySelector("#set-avatar-preview img");
+      if (setAvImg) {
+        setAvImg.addEventListener("error", function () {
+          const box = document.getElementById("set-avatar-preview");
+          if (box) box.textContent = getInitials(acctName);
+        }, { once: true });
+      }
+
+      // Personal info submit (confirmed remote save with rollback on failure)
       document.getElementById("set-profile-form").addEventListener("submit", async function (e) {
         e.preventDefault();
         const err = document.getElementById("set-profile-err");
+        const status = document.getElementById("set-profile-status");
         err.hidden = true;
         const name = document.getElementById("set-name").value.trim();
         const email = document.getElementById("set-email").value.trim();
         const user = document.getElementById("set-user").value.trim();
         if (name.length < 2) { err.textContent = "Enter your full name (at least 2 characters)."; err.hidden = false; return; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = "Enter a valid email address."; err.hidden = false; return; }
-        if (!/^[a-zA-Z0-9._-]{3,24}$/.test(user)) { err.textContent = "Username must be 3–24 letters, numbers, dots, or underscores."; err.hidden = false; return; }
+        if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) { err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters)."; err.hidden = false; return; }
         const btn = document.getElementById("set-profile-save");
+        const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
         window.KOLEVO_UI.setButtonLoading(btn, true);
+        setSaveStatus(status, "saving", "Saving changes...");
         try {
           state.account.fullName = name;
           if (!authUser) state.account.email = email;
           state.account.username = user;
+          if (authUser) {
+            const res = await syncProfileToServer(true);
+            if (!res.ok) {
+              Object.assign(state.account, prev);
+              setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
+              toast(res.error || "Couldn't save personal info. Try again.", "error");
+              return;
+            }
+          }
           writeState(state);
           syncIdentity();
-          if (authUser) {
-            const synced = await syncProfileToServer(false);
-            if (!synced) return;
-          }
-          toast("Personal information saved.", "success");
+          setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
+          toast(authUser ? "Personal information saved." : "Personal information saved locally.", "success");
         } finally {
           window.KOLEVO_UI.setButtonLoading(btn, false);
         }
@@ -9081,17 +9979,21 @@
 
       // Reminder preferences (real async sync with rollback on failure)
       state.settings = state.settings || {};
+      const remStatus = document.getElementById("set-rem-status");
       const persistSetting = async function (msg, revertFn) {
-        writeState(state);
+        setSaveStatus(remStatus, "saving", "Saving changes...");
         if (authUser) {
-          const synced = await syncProfileToServer(false);
-          if (!synced) {
+          const res = await syncProfileToServer(true);
+          if (!res.ok) {
             if (typeof revertFn === "function") revertFn();
-            writeState(state);
+            setSaveStatus(remStatus, "error", res.error || "Couldn't save. Try again.");
+            toast(res.error || "Couldn't save reminder preference. Try again.", "error");
             return;
           }
         }
-        toast(msg, "success");
+        writeState(state);
+        setSaveStatus(remStatus, "saved", authUser ? "Saved successfully" : "Saved locally");
+        toast(authUser ? msg : msg + " (local browser only)", "success");
       };
       document.getElementById("set-digest").addEventListener("change", function (e) {
         const prev = state.settings.reminderDigest;
