@@ -1,6 +1,16 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+
+function getScriptVersion(filePath: string): string {
+  try {
+    const content = fs.readFileSync(filePath);
+    return crypto.createHash('sha256').update(content).digest('hex').slice(0, 10);
+  } catch {
+    return '';
+  }
+}
 
 export default defineConfig(() => {
   return {
@@ -8,6 +18,15 @@ export default defineConfig(() => {
       {
         name: 'copy-static-runtime-dirs',
         apply: 'build',
+        transformIndexHtml(html: string): string {
+          return html.replace(
+            /src=(["'])\.\/js\/(main|auth|app)\.js\1/g,
+            (match: string, quote: string, name: string) => {
+              const version = getScriptVersion(path.resolve(__dirname, 'js', `${name}.js`));
+              return version ? `src=${quote}./js/${name}.js?v=${version}${quote}` : match;
+            },
+          );
+        },
         closeBundle(error?: Error): void {
           if (error) {
             return;

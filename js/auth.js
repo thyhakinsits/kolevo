@@ -21,6 +21,8 @@
         SUPABASE_URL: "REPLACE_WITH_SUPABASE_PROJECT_URL",
         // Public Supabase Publishable (or anon) key — NEVER a service_role or secret key
         SUPABASE_PUBLISHABLE_KEY: "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY",
+        // Public Google OAuth 2.0 Web Client ID (ends in .apps.googleusercontent.com — NEVER the Client Secret)
+        GOOGLE_CLIENT_ID: "REPLACE_WITH_GOOGLE_OAUTH_WEB_CLIENT_ID",
         // Local/production app routes (resolved dynamically against current origin)
         LOGIN_PATH: "./login.html",
         REGISTER_PATH: "./register.html",
@@ -31,16 +33,27 @@
     const runtimeConfig = Object.assign({},
         DEFAULT_CONFIG,
         typeof window.KOLEVO_AUTH_CONFIG === "object" && window.KOLEVO_AUTH_CONFIG ?
-        window.KOLEVO_AUTH_CONFIG :
-        {}
+        window.KOLEVO_AUTH_CONFIG : {}
     );
+    if (
+        typeof runtimeConfig.googleClientId === "string" &&
+        runtimeConfig.googleClientId.trim() &&
+        isPlaceholder(runtimeConfig.GOOGLE_CLIENT_ID)
+    ) {
+        runtimeConfig.GOOGLE_CLIENT_ID = runtimeConfig.googleClientId.trim();
+    }
 
     const SUPABASE_SDK_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+    const GOOGLE_GIS_CDN = "https://accounts.google.com/gsi/client";
     const RECOVERY_FLAG_KEY = "kolevo_password_recovery_pending";
 
     let initPromise = null;
     let supabaseClient = null;
     let supabaseLoadPromise = null;
+    let googleGisLoadPromise = null;
+    let activeGoogleRawNonce = "";
+    let activeGoogleContext = null;
+    let googleSignInBusy = false;
     let currentSession = null;
     let authSubscription = null;
     let recoveryDetected = false;
@@ -65,14 +78,23 @@
             /^sb_secret_/i.test(str) ||
             /service_role/i.test(str) ||
             /^sk_(test|live)_/i.test(str) ||
-            /^whsec_/i.test(str)
+            /^whsec_/i.test(str) ||
+            /^GOCSPX-/i.test(str)
         );
+    }
+
+    function isValidGoogleClientId(value) {
+        const str = String(value || "").trim();
+        if (!str || isPlaceholder(str) || looksLikeSecretKey(str)) return false;
+        return /^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/i.test(str);
     }
 
     function assertNoSecretsInConfig() {
         const checks = [
             ["SUPABASE_URL", runtimeConfig.SUPABASE_URL],
             ["SUPABASE_PUBLISHABLE_KEY", runtimeConfig.SUPABASE_PUBLISHABLE_KEY],
+            ["GOOGLE_CLIENT_ID", runtimeConfig.GOOGLE_CLIENT_ID],
+            ["googleClientId", runtimeConfig.googleClientId],
         ];
         for (let i = 0; i < checks.length; i++) {
             const name = checks[i][0];
@@ -117,6 +139,18 @@
         return isValidHttpUrl(url);
     }
 
+    function getGoogleClientId() {
+        const raw =
+            typeof runtimeConfig.googleClientId === "string" && runtimeConfig.googleClientId.trim() ?
+            runtimeConfig.googleClientId.trim() :
+            String(runtimeConfig.GOOGLE_CLIENT_ID || "").trim();
+        return isValidGoogleClientId(raw) ? raw : "";
+    }
+
+    function isGoogleConfigured() {
+        return Boolean(getGoogleClientId());
+    }
+
     function getConfigStatus() {
         const missing = [];
         if (!isSupabaseConfigured()) {
@@ -127,9 +161,15 @@
                 missing.push("SUPABASE_PUBLISHABLE_KEY");
             }
         }
+        const clientId = getGoogleClientId();
+        if (!clientId) {
+            missing.push("googleClientId");
+        }
         return {
             supabaseConfigured: isSupabaseConfigured(),
             supabaseReady: Boolean(supabaseClient),
+            googleConfigured: Boolean(clientId),
+            googleClientId: clientId,
             missing: missing,
             error: lastInitError,
         };
@@ -159,7 +199,7 @@
                 resolve();
             }, { once: true });
             script.addEventListener("error", function() {
-                reject(new Error("Could not load Supabase SDK from " + src));
+                reject(new Error("Could not load script from " + src));
             }, { once: true });
             document.head.appendChild(script);
         });
@@ -183,6 +223,18 @@
         }
         if (/otp.*expired|token has expired|invalid.*token/i.test(raw)) {
             return "That verification code is invalid or expired. Request a new one and try again.";
+        }
+        if (/nonce/i.test(raw)) {
+            return "Google sign-in security check could not be verified. Please click the Google button to try again.";
+        }
+        if (/origin_mismatch|invalid_client|unauthorized_client/i.test(raw)) {
+            return "Google sign-in is not authorized for this domain yet. Verify GOOGLE_CLIENT_ID and Authorized JavaScript Origins.";
+        }
+        if (/popup_closed|cancelled|canceled|dismissed/i.test(raw)) {
+            return "Google sign-in was cancelled. Click the button again whenever you're ready.";
+        }
+        if (/passed nonce.*invalid|id token.*invalid|bad id token/i.test(raw)) {
+            return "Your Google sign-in token could not be verified. Please try signing in again.";
         }
         return raw;
     }
@@ -251,9 +303,7 @@
         const avatarUrl = sanitizeImageUrl(meta.avatar_url || meta.picture || "");
         const providers = Array.isArray(appMeta.providers) ?
             appMeta.providers.slice() :
-            appMeta.provider ?
-            [String(appMeta.provider)] :
-            [];
+            appMeta.provider ? [String(appMeta.provider)] : [];
 
         return {
             id: u.id,
@@ -273,10 +323,10 @@
     /* ------------------------------------------------------------------------
        Same-Origin Public Config Hydration (fetches ONLY publishable keys)
        ------------------------------------------------------------------------ */
-    async function hydratePublicConfigFromServer() {
-        if (isSupabaseConfigured()) return;
+    async function hydratePublicConfigFromServer(forceRetry) {
+        if (!forceRetry && isSupabaseConfigured() && isGoogleConfigured()) return;
         try {
-            const res = await fetch("./api/config", {
+            const res = await fetch("/api/config", {
                 method: "GET",
                 headers: { Accept: "application/json" },
                 cache: "no-store",
@@ -285,19 +335,25 @@
             const data = await res.json();
             if (!data || typeof data !== "object") return;
 
-            if (isPlaceholder(runtimeConfig.SUPABASE_URL) && typeof data.supabaseUrl === "string") {
-                const url = data.supabaseUrl.trim();
-                if (isValidHttpUrl(url)) runtimeConfig.SUPABASE_URL = url;
+            if (!isSupabaseConfigured()) {
+                if (typeof data.supabaseUrl === "string") {
+                    const url = data.supabaseUrl.trim();
+                    if (isValidHttpUrl(url)) runtimeConfig.SUPABASE_URL = url;
+                }
+                if (typeof data.supabasePublishableKey === "string") {
+                    const spk = data.supabasePublishableKey.trim();
+                    if (spk && !looksLikeSecretKey(spk)) runtimeConfig.SUPABASE_PUBLISHABLE_KEY = spk;
+                }
             }
-            if (
-                isPlaceholder(runtimeConfig.SUPABASE_PUBLISHABLE_KEY) &&
-                typeof data.supabasePublishableKey === "string"
-            ) {
-                const spk = data.supabasePublishableKey.trim();
-                if (spk && !looksLikeSecretKey(spk)) runtimeConfig.SUPABASE_PUBLISHABLE_KEY = spk;
+            if (!isGoogleConfigured() && typeof data.googleClientId === "string") {
+                const clientId = data.googleClientId.trim();
+                if (isValidGoogleClientId(clientId)) {
+                    runtimeConfig.GOOGLE_CLIENT_ID = clientId;
+                    runtimeConfig.googleClientId = clientId;
+                }
             }
         } catch (_err) {
-            // Static-only hosting without /api/config leaves placeholders intact cleanly.
+            // Static-only hosting without /api/config leaves existing values intact cleanly.
         }
     }
 
@@ -603,26 +659,313 @@
         return { status: "complete", user: getCurrentUser() };
     }
 
+    /* ------------------------------------------------------------------------
+       Google Identity Services (GIS) + Supabase signInWithIdToken
+       ------------------------------------------------------------------------ */
+    function bytesToHex(bytes) {
+        let out = "";
+        for (let i = 0; i < bytes.length; i++) {
+            out += bytes[i].toString(16).padStart(2, "0");
+        }
+        return out;
+    }
+
+    async function generateNoncePair() {
+        const subtle =
+            typeof window !== "undefined" &&
+            window.crypto &&
+            window.crypto.subtle &&
+            typeof window.crypto.subtle.digest === "function" ?
+            window.crypto.subtle :
+            null;
+        if (!subtle || !window.crypto.getRandomValues) {
+            throw new Error(
+                "Secure browser cryptography (Web Crypto API) is required for Google sign-in."
+            );
+        }
+
+        const randomBytes = new Uint8Array(32);
+        window.crypto.getRandomValues(randomBytes);
+        const rawNonce = bytesToHex(randomBytes);
+
+        const encoded = new TextEncoder().encode(rawNonce);
+        const digest = await subtle.digest("SHA-256", encoded);
+        const hashedNonce = bytesToHex(new Uint8Array(digest));
+
+        return {
+            rawNonce: rawNonce,
+            hashedNonce: hashedNonce,
+        };
+    }
+
+    async function loadGoogleIdentityScript() {
+        if (
+            window.google &&
+            window.google.accounts &&
+            window.google.accounts.id &&
+            typeof window.google.accounts.id.initialize === "function"
+        ) {
+            return window.google.accounts.id;
+        }
+        if (!googleGisLoadPromise) {
+            googleGisLoadPromise = loadScriptOnce(
+                    GOOGLE_GIS_CDN,
+                    'script[src*="accounts.google.com/gsi/client"]'
+                )
+                .then(function() {
+                    if (!window.google ||
+                        !window.google.accounts ||
+                        !window.google.accounts.id ||
+                        typeof window.google.accounts.id.initialize !== "function"
+                    ) {
+                        throw new Error("Google Identity Services loaded, but google.accounts.id is unavailable.");
+                    }
+                    return window.google.accounts.id;
+                })
+                .catch(function(err) {
+                    googleGisLoadPromise = null;
+                    throw err;
+                });
+        }
+        return googleGisLoadPromise;
+    }
+
+    function computeGoogleButtonWidth(container) {
+        if (!container) return 320;
+        const rectWidth = container.getBoundingClientRect ? container.getBoundingClientRect().width : 0;
+        let measured = Math.floor(container.clientWidth || rectWidth || 0);
+        if (!measured && container.parentElement) {
+            const parentStyle = window.getComputedStyle ? window.getComputedStyle(container.parentElement) : null;
+            const padLeft = parentStyle ? parseFloat(parentStyle.paddingLeft) || 0 : 0;
+            const padRight = parentStyle ? parseFloat(parentStyle.paddingRight) || 0 : 0;
+            measured = Math.floor((container.parentElement.clientWidth || 0) - padLeft - padRight);
+        }
+        return Math.max(200, Math.min(400, measured || 360));
+    }
+
+    async function ensureProfileAfterGoogleSignIn(user, getProfileDraft) {
+        let existingProfile = null;
+        try {
+            existingProfile = await fetchProfile();
+        } catch (fetchErr) {
+            return { profile: null, syncWarning: formatAuthError(fetchErr) };
+        }
+
+        // Existing account / duplicate profile safeguard: preserve stored records & settings.
+        if (existingProfile && typeof existingProfile === "object") {
+            return { profile: existingProfile, syncWarning: null };
+        }
+
+        const draft = typeof getProfileDraft === "function" ? getProfileDraft() : null;
+        const payload = {
+            full_name: (draft && draft.full_name) || (user && user.fullName) || "",
+            username: (draft && draft.username) || (user && user.username) || "",
+            services: draft && Array.isArray(draft.services) && draft.services.length ?
+                draft.services.slice() : ["siwes"],
+        };
+
+        if (draft && draft.institution) payload.institution = draft.institution;
+        if (draft && draft.institution_type) payload.institution_type = draft.institution_type;
+        if (draft && draft.department) payload.department = draft.department;
+        if (draft && draft.level) payload.level = draft.level;
+        if (draft && draft.matric_id) payload.matric_id = draft.matric_id;
+        if (draft && draft.service_setup && typeof draft.service_setup === "object") {
+            payload.service_setup = draft.service_setup;
+        }
+
+        try {
+            const synced = await syncProfile(payload);
+            return { profile: synced, syncWarning: null };
+        } catch (syncErr) {
+            return { profile: null, syncWarning: formatAuthError(syncErr) };
+        }
+    }
+
+    async function refreshGoogleIdentityNonce() {
+        if (!activeGoogleContext || !isGoogleConfigured()) return;
+        const ctx = activeGoogleContext;
+        const gis = await loadGoogleIdentityScript();
+        const pair = await generateNoncePair();
+        activeGoogleRawNonce = pair.rawNonce;
+
+        const clientId = getGoogleClientId();
+        if (!clientId) return;
+
+        gis.initialize({
+            client_id: clientId,
+            callback: handleGoogleCredentialResponse,
+            nonce: pair.hashedNonce,
+            cancel_on_tap_outside: true,
+            ux_mode: "popup",
+            context: ctx.context || "signin",
+            itp_support: true,
+        });
+
+        if (ctx.container) {
+            ctx.container.innerHTML = "";
+            gis.renderButton(ctx.container, {
+                type: "standard",
+                theme: ctx.theme || "outline",
+                size: ctx.size || "large",
+                text: ctx.text || "continue_with",
+                shape: ctx.shape || "rectangular",
+                logo_alignment: "left",
+                width: computeGoogleButtonWidth(ctx.container),
+            });
+        }
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+        const ctx = activeGoogleContext || {};
+        if (googleSignInBusy) return;
+
+        // Immediately consume & clear the active raw nonce so it can never be reused.
+        const usedRawNonce = activeGoogleRawNonce;
+        activeGoogleRawNonce = "";
+
+        if (!response || typeof response.credential !== "string" || !response.credential.trim()) {
+            try {
+                await refreshGoogleIdentityNonce();
+            } catch (_err) { /* ignore refresh failure on cancel */ }
+            if (typeof ctx.onCancel === "function") {
+                ctx.onCancel();
+            } else if (typeof ctx.onError === "function") {
+                ctx.onError(new Error("Google sign-in was cancelled before completing."));
+            }
+            return;
+        }
+
+        if (!usedRawNonce) {
+            try {
+                await refreshGoogleIdentityNonce();
+            } catch (_err) { /* ignore refresh failure */ }
+            if (typeof ctx.onError === "function") {
+                ctx.onError(new Error("Google sign-in nonce expired. Please click the Google button again."));
+            }
+            return;
+        }
+
+        googleSignInBusy = true;
+        if (typeof ctx.onPending === "function") {
+            ctx.onPending(true);
+        }
+
+        try {
+            await init();
+            requireSupabaseReady();
+
+            const res = await supabaseClient.auth.signInWithIdToken({
+                provider: "google",
+                token: response.credential.trim(),
+                nonce: usedRawNonce,
+            });
+
+            if (res.error) {
+                throw res.error;
+            }
+
+            currentSession = res.data ? res.data.session : null;
+            if (!currentSession || !currentSession.user) {
+                throw new Error("Google sign-in succeeded, but no active Supabase session was created.");
+            }
+
+            markRecoveryPending(false);
+
+            // Fetch authoritative authenticated user object from Supabase Auth.
+            let authUser = currentSession.user;
+            try {
+                const userRes = await supabaseClient.auth.getUser();
+                if (!userRes.error && userRes.data && userRes.data.user) {
+                    authUser = userRes.data.user;
+                }
+            } catch (_userErr) {
+                // Retain currentSession.user when getUser is temporarily unavailable.
+            }
+
+            const mappedUser = mapSupabaseUser(authUser);
+            const profileResult = await ensureProfileAfterGoogleSignIn(mappedUser, ctx.getProfileDraft);
+
+            if (typeof ctx.onSuccess === "function") {
+                await ctx.onSuccess(mappedUser, profileResult.profile, profileResult.syncWarning);
+            }
+        } catch (err) {
+            try {
+                await refreshGoogleIdentityNonce();
+            } catch (_refreshErr) { /* ignore secondary refresh error */ }
+            if (typeof ctx.onError === "function") {
+                ctx.onError(err);
+            }
+        } finally {
+            googleSignInBusy = false;
+            if (typeof ctx.onPending === "function") {
+                ctx.onPending(false);
+            }
+        }
+    }
+
+    async function renderGoogleSignInButton(options) {
+        const opts = options || {};
+        const container = opts.container;
+        if (!container) {
+            return { rendered: false, reason: "missing_container" };
+        }
+
+        await init();
+        if (!isSupabaseConfigured()) {
+            return { rendered: false, reason: "missing_supabase" };
+        }
+        if (!supabaseClient) {
+            return { rendered: false, reason: "supabase_error", error: lastInitError };
+        }
+        if (!isGoogleConfigured()) {
+            // Recover cleanly if the initial /api/config request hit a transient cold-start error.
+            await hydratePublicConfigFromServer(true);
+        }
+        if (!isGoogleConfigured()) {
+            return { rendered: false, reason: "missing_google_client_id" };
+        }
+
+        activeGoogleContext = {
+            container: container,
+            context: opts.context || "signin",
+            theme: opts.theme || "outline",
+            size: opts.size || "large",
+            text: opts.text || "continue_with",
+            shape: opts.shape || "rectangular",
+            getProfileDraft: typeof opts.getProfileDraft === "function" ? opts.getProfileDraft : null,
+            onPending: typeof opts.onPending === "function" ? opts.onPending : null,
+            onSuccess: typeof opts.onSuccess === "function" ? opts.onSuccess : null,
+            onError: typeof opts.onError === "function" ? opts.onError : null,
+            onCancel: typeof opts.onCancel === "function" ? opts.onCancel : null,
+        };
+
+        try {
+            await refreshGoogleIdentityNonce();
+            return { rendered: true, reason: null };
+        } catch (err) {
+            activeGoogleRawNonce = "";
+            return {
+                rendered: false,
+                reason: "script_error",
+                error: formatAuthError(err),
+            };
+        }
+    }
+
     async function signInWithGoogle() {
         await init();
         requireSupabaseReady();
-
-        const redirectTo = absoluteUrl(runtimeConfig.APP_PATH);
-        const res = await supabaseClient.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-                redirectTo: redirectTo,
-                queryParams: {
-                    access_type: "offline",
-                    prompt: "select_account",
-                },
-            },
-        });
-
-        if (res.error) {
-            throw res.error;
+        if (!isGoogleConfigured()) {
+            await hydratePublicConfigFromServer(true);
         }
-        return res.data;
+        if (!isGoogleConfigured()) {
+            throw new Error(
+                "Google sign-in is unavailable because /api/config did not return a valid googleClientId."
+            );
+        }
+        throw new Error(
+            "Use the official Google Sign-In button on this page to continue with Google."
+        );
     }
 
     async function signUp(params) {
@@ -914,6 +1257,8 @@
         init: init,
         getConfigStatus: getConfigStatus,
         isSupabaseConfigured: isSupabaseConfigured,
+        isGoogleConfigured: isGoogleConfigured,
+        getGoogleClientId: getGoogleClientId,
         isAuthenticated: isAuthenticated,
         isPasswordRecoveryPending: isPasswordRecoveryPending,
         getCurrentUser: getCurrentUser,
@@ -924,6 +1269,8 @@
         requireAuth: requireAuth,
         signIn: signIn,
         signInWithGoogle: signInWithGoogle,
+        renderGoogleSignInButton: renderGoogleSignInButton,
+        generateNoncePair: generateNoncePair,
         signUp: signUp,
         verifyEmailCode: verifyEmailCode,
         resendEmailVerification: resendEmailVerification,
