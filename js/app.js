@@ -389,10 +389,14 @@
                 return new Promise(function(resolve, reject) {
                     const tx = db.transaction(AUDIO_STORE_NAME, "readwrite");
                     tx.objectStore(AUDIO_STORE_NAME).put(blob, id);
-                    tx.oncomplete = function() { db.close();
-                        resolve(true); };
-                    tx.onerror = function() { db.close();
-                        reject(tx.error || new Error("Storage quota exceeded.")); };
+                    tx.oncomplete = function() {
+                        db.close();
+                        resolve(true);
+                    };
+                    tx.onerror = function() {
+                        db.close();
+                        reject(tx.error || new Error("Storage quota exceeded."));
+                    };
                 });
             });
         },
@@ -401,10 +405,14 @@
                 return new Promise(function(resolve, reject) {
                     const tx = db.transaction(AUDIO_STORE_NAME, "readonly");
                     const req = tx.objectStore(AUDIO_STORE_NAME).get(id);
-                    req.onsuccess = function() { db.close();
-                        resolve(req.result || null); };
-                    req.onerror = function() { db.close();
-                        reject(req.error || new Error("Could not read recording.")); };
+                    req.onsuccess = function() {
+                        db.close();
+                        resolve(req.result || null);
+                    };
+                    req.onerror = function() {
+                        db.close();
+                        reject(req.error || new Error("Could not read recording."));
+                    };
                 });
             });
         },
@@ -413,10 +421,14 @@
                 return new Promise(function(resolve, reject) {
                     const tx = db.transaction(AUDIO_STORE_NAME, "readwrite");
                     tx.objectStore(AUDIO_STORE_NAME).delete(id);
-                    tx.oncomplete = function() { db.close();
-                        resolve(true); };
-                    tx.onerror = function() { db.close();
-                        reject(tx.error || new Error("Could not remove audio.")); };
+                    tx.oncomplete = function() {
+                        db.close();
+                        resolve(true);
+                    };
+                    tx.onerror = function() {
+                        db.close();
+                        reject(tx.error || new Error("Could not remove audio."));
+                    };
                 });
             });
         },
@@ -1447,8 +1459,10 @@
 
         function clearErrors() {
             if (alertBox) alertBox.hidden = true;
-            document.querySelectorAll("[data-error-for]").forEach(function(el) { el.hidden = true;
-                el.textContent = ""; });
+            document.querySelectorAll("[data-error-for]").forEach(function(el) {
+                el.hidden = true;
+                el.textContent = "";
+            });
             document.querySelectorAll("#register-form [aria-invalid='true']").forEach(function(el) { el.setAttribute("aria-invalid", "false"); });
             const sErr = document.getElementById("services-error");
             if (sErr) sErr.hidden = true;
@@ -1458,8 +1472,10 @@
             const inp = document.getElementById(id);
             const err = document.querySelector("[data-error-for='" + id + "']");
             if (inp) inp.setAttribute("aria-invalid", "true");
-            if (err) { err.textContent = msg;
-                err.hidden = false; }
+            if (err) {
+                err.textContent = msg;
+                err.hidden = false;
+            }
         }
 
         function showOnboardingError(msg) {
@@ -1863,16 +1879,26 @@
                 draft.account.password = document.getElementById("reg-password").value;
                 draft.account.confirmPassword = document.getElementById("reg-confirm").value;
 
-                if (draft.account.fullName.length < 2) { setError("reg-fullname", "Please enter your full name.");
-                    ok = false; }
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account.email)) { setError("reg-email", "Enter a valid email address.");
-                    ok = false; }
-                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(draft.account.username)) { setError("reg-username", "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).");
-                    ok = false; }
-                if (draft.account.password.length < 8) { setError("reg-password", "Password must be at least 8 characters.");
-                    ok = false; }
-                if (draft.account.confirmPassword !== draft.account.password) { setError("reg-confirm", "Passwords do not match.");
-                    ok = false; }
+                if (draft.account.fullName.length < 2) {
+                    setError("reg-fullname", "Please enter your full name.");
+                    ok = false;
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account.email)) {
+                    setError("reg-email", "Enter a valid email address.");
+                    ok = false;
+                }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(draft.account.username)) {
+                    setError("reg-username", "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).");
+                    ok = false;
+                }
+                if (draft.account.password.length < 8) {
+                    setError("reg-password", "Password must be at least 8 characters.");
+                    ok = false;
+                }
+                if (draft.account.confirmPassword !== draft.account.password) {
+                    setError("reg-confirm", "Passwords do not match.");
+                    ok = false;
+                }
             }
             if (step === 2) {
                 if (!draft.selectedService || !SERVICE_META[draft.selectedService]) {
@@ -1891,39 +1917,67 @@
                 draft.academic.level = document.getElementById("reg-level").value;
                 draft.academic.matricId = document.getElementById("reg-matric").value.trim();
 
-                if (!draft.academic.institution) { setError("reg-institution", "Please select or type your institution.");
-                    ok = false; }
-                if (!draft.academic.institutionType) { setError("reg-inst-type", "Choose your institution type.");
-                    ok = false; }
-                if (!draft.academic.department) { setError("reg-department", "Enter your academic department.");
-                    ok = false; }
-                if (!draft.academic.level) { setError("reg-level", "Select your academic level.");
-                    ok = false; }
-                if (!draft.academic.matricId) { setError("reg-matric", "Enter your matriculation or student ID.");
-                    ok = false; }
+                if (!draft.academic.institution) {
+                    setError("reg-institution", "Please select or type your institution.");
+                    ok = false;
+                }
+                if (!draft.academic.institutionType) {
+                    setError("reg-inst-type", "Choose your institution type.");
+                    ok = false;
+                }
+                if (!draft.academic.department) {
+                    setError("reg-department", "Enter your academic department.");
+                    ok = false;
+                }
+                if (!draft.academic.level) {
+                    setError("reg-level", "Select your academic level.");
+                    ok = false;
+                }
+                if (!draft.academic.matricId) {
+                    setError("reg-matric", "Enter your matriculation or student ID.");
+                    ok = false;
+                }
             }
             if (step === 4) {
                 captureSetup();
                 const k = draft.selectedService;
                 if (k === "siwes" || k === "swep") {
                     const s = draft.serviceSetup[k];
-                    if (!s.orgName) { setError(k + "-org", "Organisation name is required.");
-                        ok = false; }
-                    if (!s.unit) { setError(k + "-unit", "Assigned department or unit is required.");
-                        ok = false; }
-                    if (!s.orgAddress) { setError(k + "-addr", "Organisation address is required.");
-                        ok = false; }
-                    if (!s.startDate) { setError(k + "-start", "Select a start date.");
-                        ok = false; }
-                    if (!s.endDate) { setError(k + "-end", "Select an expected completion date.");
-                        ok = false; } else if (s.startDate && s.endDate < s.startDate) { setError(k + "-end", "Completion date must be after start date.");
-                        ok = false; }
-                    if (!s.workingDays.length) { setError(k + "-days", "Select at least one working day.");
-                        ok = false; }
-                    if (!s.startTime) { setError(k + "-stime", "Select a resumption time.");
-                        ok = false; }
-                    if (!s.endTime) { setError(k + "-etime", "Select a closing time.");
-                        ok = false; }
+                    if (!s.orgName) {
+                        setError(k + "-org", "Organisation name is required.");
+                        ok = false;
+                    }
+                    if (!s.unit) {
+                        setError(k + "-unit", "Assigned department or unit is required.");
+                        ok = false;
+                    }
+                    if (!s.orgAddress) {
+                        setError(k + "-addr", "Organisation address is required.");
+                        ok = false;
+                    }
+                    if (!s.startDate) {
+                        setError(k + "-start", "Select a start date.");
+                        ok = false;
+                    }
+                    if (!s.endDate) {
+                        setError(k + "-end", "Select an expected completion date.");
+                        ok = false;
+                    } else if (s.startDate && s.endDate < s.startDate) {
+                        setError(k + "-end", "Completion date must be after start date.");
+                        ok = false;
+                    }
+                    if (!s.workingDays.length) {
+                        setError(k + "-days", "Select at least one working day.");
+                        ok = false;
+                    }
+                    if (!s.startTime) {
+                        setError(k + "-stime", "Select a resumption time.");
+                        ok = false;
+                    }
+                    if (!s.endTime) {
+                        setError(k + "-etime", "Select a closing time.");
+                        ok = false;
+                    }
                 }
             }
             if (!ok) {
@@ -2422,17 +2476,546 @@
             );
         }
 
+        const CLOUD_SYNC_DEBOUNCE_MS = 650;
+        let cloudSyncTimer = null;
+        let cloudSyncInFlight = false;
+        let cloudSyncPending = false;
+        const weekDiagramSuggestionsCache = {}; // weekId -> { fingerprint, loading, error, suggestions: [] }
+        let cloudPersistenceState = { workspace: "local", files: "local", diagrams: "local", lastError: "" };
+
+        function stripInlineBinaryForCloud(dataObj) {
+            try {
+                const clone = JSON.parse(JSON.stringify(dataObj || {}));
+                ["siwes", "swep", "projects"].forEach(function(svc) {
+                    const bucket = clone[svc];
+                    if (!bucket || typeof bucket !== "object") return;
+                    if (Array.isArray(bucket.evidence)) {
+                        bucket.evidence = bucket.evidence.map(function(ev) {
+                            const copy = Object.assign({}, ev);
+                            // Keep remote file reference; avoid pushing huge inline base64 blobs into JSON column
+                            if (copy.fileId && copy.previewUrl && /^data:/i.test(copy.previewUrl)) {
+                                copy.previewUrl = "";
+                            } else if (copy.previewUrl && /^data:/i.test(copy.previewUrl) && copy.previewUrl.length > 250000) {
+                                copy.previewUrl = "";
+                            }
+                            return copy;
+                        });
+                    }
+                    if (Array.isArray(bucket.voiceNotes)) {
+                        bucket.voiceNotes = bucket.voiceNotes.map(function(vn) {
+                            const copy = Object.assign({}, vn);
+                            delete copy.signedUrl; // signed URLs expire; re-fetched on load
+                            return copy;
+                        });
+                    }
+                    if (Array.isArray(bucket.savedDiagrams)) {
+                        bucket.savedDiagrams = bucket.savedDiagrams.map(function(d) {
+                            const copy = Object.assign({}, d);
+                            delete copy.signedUrl;
+                            return copy;
+                        });
+                    }
+                });
+                return clone;
+            } catch (_err) {
+                return dataObj || {};
+            }
+        }
+
+        function applyConfirmedServerProfile(serverProfile, strictOverwrite) {
+            if (!serverProfile || typeof serverProfile !== "object") return;
+            const serverAvatarRaw = typeof serverProfile.avatar_url === "string" ? serverProfile.avatar_url.trim() : "";
+            const serverAvatarUrl = getSafeExternalAvatarUrl(serverAvatarRaw);
+            const initialAvatarUrl = authUser ? getSafeExternalAvatarUrl(authUser.imageUrl) : "";
+            const hasCustomRemoteAvatar = Boolean(serverProfile.has_custom_avatar && serverAvatarUrl);
+
+            state.account = Object.assign({}, state.account, {
+                userId: serverProfile.user_id || (authUser && authUser.id) || state.account.userId,
+                fullName: strictOverwrite ?
+                    (serverProfile.full_name != null ? String(serverProfile.full_name) : "") :
+                    (serverProfile.full_name || state.account.fullName || (authUser && authUser.fullName) || ""),
+                email: serverProfile.email || (authUser && authUser.email) || state.account.email || "",
+                username: strictOverwrite ?
+                    (serverProfile.username != null ? String(serverProfile.username) : "") :
+                    (serverProfile.username != null ? String(serverProfile.username) : (state.account.username || (authUser && authUser.username) || "")),
+                avatarUrl: hasCustomRemoteAvatar ? serverAvatarUrl : (serverAvatarUrl || initialAvatarUrl || (strictOverwrite ? "" : state.account.avatarUrl || "")),
+                avatarDataUrl: hasCustomRemoteAvatar ? "" : state.account.avatarDataUrl || "",
+                hasCustomAvatar: hasCustomRemoteAvatar,
+                avatarStorageUri: hasCustomRemoteAvatar ? serverAvatarRaw : "",
+                createdAt: serverProfile.created_at ?
+                    String(serverProfile.created_at).slice(0, 10) : state.account.createdAt || todayIso(),
+            });
+            state.academic = Object.assign({}, state.academic, {
+                institution: serverProfile.institution != null ? String(serverProfile.institution) : (strictOverwrite ? "" : (state.academic.institution || "")),
+                institutionType: serverProfile.institution_type != null ? String(serverProfile.institution_type) : (strictOverwrite ? "" : (state.academic.institutionType || "")),
+                department: serverProfile.department != null ? String(serverProfile.department) : (strictOverwrite ? "" : (state.academic.department || "")),
+                level: serverProfile.level != null ? String(serverProfile.level) : (strictOverwrite ? "" : (state.academic.level || "")),
+                matricId: serverProfile.matric_id != null ? String(serverProfile.matric_id) : (strictOverwrite ? "" : (state.academic.matricId || "")),
+            });
+            const primarySvc = getPrimaryServiceKey(serverProfile.services) || getPrimaryServiceKey(state.services) || "siwes";
+            state.services = [primarySvc];
+            if (serverProfile.service_setup && typeof serverProfile.service_setup === "object") {
+                if (Object.keys(serverProfile.service_setup).length > 0 || strictOverwrite) {
+                    state.serviceSetup = serverProfile.service_setup;
+                }
+            }
+            if (serverProfile.settings && typeof serverProfile.settings === "object") {
+                state.settings = Object.assign({}, state.settings, serverProfile.settings);
+            }
+        }
+
         async function syncProfileToServer(silent) {
             if (!auth || !authUser || !state || state.isSample) {
                 return { ok: true, localOnly: true, profile: null };
             }
             try {
                 const profile = await auth.syncProfile(buildProfileSyncPayload(state));
-                return { ok: true, localOnly: false, profile: profile || null };
+                if (profile && typeof profile === "object") {
+                    applyConfirmedServerProfile(profile, true);
+                }
+                return {
+                    ok: true,
+                    localOnly: false,
+                    profile: profile || null,
+                    syncMeta: (profile && profile.__syncMeta) || null,
+                };
             } catch (err) {
                 const message = auth.formatAuthError(err) || "Couldn't save changes to your account. Try again.";
                 if (!silent) toast(message, "error");
                 return { ok: false, localOnly: false, error: message };
+            }
+        }
+
+        async function pushWorkspaceToCloudNow() {
+            if (!auth || !authUser || !state || state.isSample) return { saved: false, localOnly: true };
+            if (cloudSyncInFlight) {
+                cloudSyncPending = true;
+                return { saved: false, queued: true };
+            }
+            cloudSyncInFlight = true;
+            try {
+                const token = await getAuthBearerToken();
+                if (!token) return { saved: false, localOnly: true };
+                const res = await fetch("./api/workspace/sync", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: "Bearer " + token,
+                    },
+                    body: JSON.stringify({ data: stripInlineBinaryForCloud(state.data) }),
+                });
+                const payload = await res.json().catch(function() { return {}; });
+                if (res.ok && payload.saved) {
+                    cloudPersistenceState.workspace = "supabase";
+                    cloudPersistenceState.lastError = "";
+                    return { saved: true, persistence: "supabase" };
+                }
+                if (payload.persistence === "local") {
+                    cloudPersistenceState.workspace = "local";
+                    return { saved: false, persistence: "local" };
+                }
+                cloudPersistenceState.lastError = payload.error || "Could not sync workspace.";
+                return { saved: false, error: cloudPersistenceState.lastError };
+            } catch (err) {
+                cloudPersistenceState.lastError = (err && err.message) || "Network error while syncing workspace.";
+                return { saved: false, error: cloudPersistenceState.lastError };
+            } finally {
+                cloudSyncInFlight = false;
+                if (cloudSyncPending) {
+                    cloudSyncPending = false;
+                    scheduleCloudWorkspaceSync(250);
+                }
+            }
+        }
+
+        function scheduleCloudWorkspaceSync(delayMs) {
+            if (!auth || !authUser || !state || state.isSample) return;
+            if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = window.setTimeout(function() {
+                cloudSyncTimer = null;
+                pushWorkspaceToCloudNow();
+            }, delayMs == null ? CLOUD_SYNC_DEBOUNCE_MS : delayMs);
+        }
+
+        function mergeByKey(cloudArr, localArr, keyFn) {
+            const c = Array.isArray(cloudArr) ? cloudArr : [];
+            const l = Array.isArray(localArr) ? localArr : [];
+            const map = new Map();
+            let addedLocal = false;
+            c.forEach(function(item) {
+                if (item && typeof item === "object") map.set(keyFn(item), item);
+            });
+            l.forEach(function(item) {
+                if (!item || typeof item !== "object") return;
+                const k = keyFn(item);
+                if (!map.has(k)) {
+                    map.set(k, item);
+                    addedLocal = true;
+                }
+            });
+            return { merged: Array.from(map.values()), addedLocal: addedLocal };
+        }
+
+        async function hydrateCloudFilesAndDiagrams() {
+            if (!auth || !authUser || !state || state.isSample) return;
+            const token = await getAuthBearerToken();
+            if (!token) return;
+            // 1. Hydrate workspace_files metadata + fresh signed URLs
+            try {
+                const res = await fetch("./api/files", {
+                    headers: { Authorization: "Bearer " + token },
+                    cache: "no-store",
+                });
+                const data = await res.json().catch(function() { return {}; });
+                if (res.ok && data.persistence === "supabase" && Array.isArray(data.files)) {
+                    cloudPersistenceState.files = "supabase";
+                    const evList = state.data.siwes.evidence || [];
+                    const vnList = state.data.siwes.voiceNotes || [];
+                    data.files.forEach(function(f) {
+                        if (f.category === "evidence" && f.service === "siwes") {
+                            const existing = evList.find(function(x) { return x.fileId === f.id; });
+                            if (existing) {
+                                existing.signedUrl = f.signedUrl || existing.signedUrl || "";
+                                existing.mimeType = f.mime_type || existing.mimeType;
+                                existing.storagePath = f.storage_path || existing.storagePath;
+                                if (f.week_number != null && existing.linkedWeek == null) existing.linkedWeek = f.week_number;
+                            } else {
+                                const isImg = /^image\//i.test(f.mime_type || "");
+                                evList.unshift({
+                                    id: "ev_cf_" + f.id.slice(0, 8),
+                                    fileId: f.id,
+                                    bucketName: f.bucket_name,
+                                    storagePath: f.storage_path,
+                                    mimeType: f.mime_type,
+                                    title: f.caption || f.original_filename || "Evidence",
+                                    fileName: f.original_filename || "file",
+                                    fileSize: formatFileSize(Number(f.file_size) || 0),
+                                    fileType: isImg ? "image" : "document",
+                                    linkedWeek: f.week_number || null,
+                                    note: f.caption || "Stored in Supabase Storage",
+                                    date: f.created_at ? String(f.created_at).slice(0, 10) : todayIso(),
+                                    previewUrl: isImg ? (f.signedUrl || "") : "",
+                                    signedUrl: f.signedUrl || "",
+                                    cloudBacked: true,
+                                });
+                            }
+                        } else if (f.category === "voice_note" && f.service === "siwes") {
+                            const existingVn = vnList.find(function(x) { return x.fileId === f.id; });
+                            if (existingVn) {
+                                existingVn.signedUrl = f.signedUrl || "";
+                                existingVn.mimeType = f.mime_type || existingVn.mimeType;
+                                existingVn.hasAudioBlob = true;
+                                existingVn.cloudBacked = true;
+                                if (f.week_number != null && existingVn.weekNumber == null) existingVn.weekNumber = f.week_number;
+                                if (f.duration_sec && !existingVn.durationSec) existingVn.durationSec = f.duration_sec;
+                            } else {
+                                const newVnId = "vn_cf_" + f.id.slice(0, 8);
+                                vnList.unshift({
+                                    id: newVnId,
+                                    fileId: f.id,
+                                    bucketName: f.bucket_name,
+                                    storagePath: f.storage_path,
+                                    mimeType: f.mime_type,
+                                    title: f.caption || f.original_filename || "Voice note",
+                                    fileName: f.original_filename || "recording.webm",
+                                    fileSize: formatFileSize(Number(f.file_size) || 0),
+                                    durationSec: Number(f.duration_sec) || 0,
+                                    date: f.created_at ? String(f.created_at).slice(0, 10) : todayIso(),
+                                    weekNumber: f.week_number || null,
+                                    status: "Saved",
+                                    hasAudioBlob: true,
+                                    cloudBacked: true,
+                                    signedUrl: f.signedUrl || "",
+                                    notes: "",
+                                });
+                                if (f.week_number != null) {
+                                    const wk = (state.data.siwes.logbook || []).find(function(w) { return Number(w.week) === Number(f.week_number); });
+                                    if (wk) {
+                                        wk.voiceNoteIds = Array.isArray(wk.voiceNoteIds) ? wk.voiceNoteIds : [];
+                                        if (wk.voiceNoteIds.indexOf(newVnId) === -1) wk.voiceNoteIds.push(newVnId);
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    state.data.siwes.evidence = evList;
+                    state.data.siwes.voiceNotes = vnList;
+                }
+            } catch (_e) { /* non-fatal */ }
+
+            // 2. Hydrate saved_diagrams
+            try {
+                const dRes = await fetch("./api/diagrams", {
+                    headers: { Authorization: "Bearer " + token },
+                    cache: "no-store",
+                });
+                const dData = await dRes.json().catch(function() { return {}; });
+                if (dRes.ok && dData.persistence === "supabase" && Array.isArray(dData.diagrams)) {
+                    cloudPersistenceState.diagrams = "supabase";
+                    ensureSiwesMeta();
+                    state.data.siwes.savedDiagrams = dData.diagrams.filter(function(d) { return d.service === "siwes"; });
+                }
+            } catch (_e) { /* non-fatal */ }
+        }
+
+        async function loadAndReconcileCloudWorkspace() {
+            if (!auth || !authUser || !state || state.isSample) return;
+            const token = await getAuthBearerToken();
+            if (!token) return;
+            try {
+                const res = await fetch("./api/workspace", {
+                    headers: { Authorization: "Bearer " + token },
+                    cache: "no-store",
+                });
+                const payload = await res.json().catch(function() { return {}; });
+                if (res.ok && payload.persistence === "supabase") {
+                    cloudPersistenceState.workspace = "supabase";
+                    if (payload.workspace && typeof payload.workspace === "object") {
+                        const cw = payload.workspace;
+                        const lw = state.data || createEmptyWorkspaceData();
+                        let needsPush = false;
+                        if (cw.siwes && typeof cw.siwes === "object") {
+                            const lbMerge = mergeByKey(cw.siwes.logbook, lw.siwes && lw.siwes.logbook, function(x) { return x.id || ("w_" + x.week); });
+                            const drMerge = mergeByKey(cw.siwes.dailyRecords, lw.siwes && lw.siwes.dailyRecords, function(x) { return x.id || (x.date + "_" + x.title); });
+                            const evMerge = mergeByKey(cw.siwes.evidence, lw.siwes && lw.siwes.evidence, function(x) { return x.fileId || x.id; });
+                            const vnMerge = mergeByKey(cw.siwes.voiceNotes, lw.siwes && lw.siwes.voiceNotes, function(x) { return x.fileId || x.id; });
+                            const remMerge = mergeByKey(cw.siwes.reminders, lw.siwes && lw.siwes.reminders, function(x) { return x.id || (x.title + "_" + x.due); });
+                            if (lbMerge.addedLocal || drMerge.addedLocal || evMerge.addedLocal || vnMerge.addedLocal || remMerge.addedLocal) {
+                                needsPush = true;
+                            }
+                            state.data.siwes = Object.assign({}, createEmptyWorkspaceData().siwes, lw.siwes, cw.siwes, {
+                                logbook: lbMerge.merged,
+                                dailyRecords: drMerge.merged,
+                                evidence: evMerge.merged,
+                                voiceNotes: vnMerge.merged,
+                                reminders: remMerge.merged,
+                            });
+                        }
+                        if (cw.swep && typeof cw.swep === "object") {
+                            state.data.swep = Object.assign({}, createEmptyWorkspaceData().swep, lw.swep, cw.swep);
+                        }
+                        if (cw.projects && typeof cw.projects === "object") {
+                            state.data.projects = Object.assign({}, createEmptyWorkspaceData().projects, lw.projects, cw.projects);
+                        }
+                        if (needsPush) {
+                            await pushWorkspaceToCloudNow();
+                        }
+                    } else {
+                        // Migrate existing localStorage workspace safely to Supabase on first sync
+                        const hasLocalData = Boolean(
+                            (state.data.siwes && (state.data.siwes.logbook.length || state.data.siwes.dailyRecords.length || state.data.siwes.evidence.length || state.data.siwes.voiceNotes.length || state.data.siwes.reminders.length)) ||
+                            (state.data.swep && (state.data.swep.programmeRecords.length || state.data.swep.activities.length)) ||
+                            (state.data.projects && state.data.projects.list && state.data.projects.list.length)
+                        );
+                        if (hasLocalData) {
+                            await pushWorkspaceToCloudNow();
+                        }
+                    }
+                }
+            } catch (_e) { /* keep local copy intact if offline */ }
+            await hydrateCloudFilesAndDiagrams();
+            writeState(state);
+        }
+
+        async function uploadFileToCloudStorage(fileOrBlob, meta, onProgress) {
+            if (!auth || !authUser || !state || state.isSample) {
+                return { ok: false, localOnly: true, error: "Sign in to upload files to cloud storage." };
+            }
+            const token = await getAuthBearerToken();
+            if (!token) return { ok: false, error: "Session expired. Please sign in again." };
+
+            const rawMime = (fileOrBlob && fileOrBlob.type ? fileOrBlob.type : (meta && meta.mimeType) || "application/octet-stream")
+                .toLowerCase().split(";")[0].trim();
+            const fileName = (meta && meta.originalFilename) || (fileOrBlob && fileOrBlob.name) || "upload.bin";
+            const fileSize = (fileOrBlob && fileOrBlob.size) || 0;
+
+            // Step 1: Request signed upload URL
+            const prepRes = await fetch("./api/storage/upload-url", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + token,
+                },
+                body: JSON.stringify({
+                    category: (meta && meta.category) || "evidence",
+                    mimeType: rawMime,
+                    fileSize: fileSize,
+                }),
+            });
+            const prepData = await prepRes.json().catch(function() { return {}; });
+            if (!prepRes.ok || !prepData.signedUrl) {
+                return { ok: false, error: prepData.error || "Could not start cloud upload." };
+            }
+
+            // Step 2: PUT binary directly to Supabase Storage signed URL with real progress
+            await new Promise(function(resolve, reject) {
+                const xhr = new XMLHttpRequest();
+                xhr.open("PUT", prepData.signedUrl, true);
+                xhr.setRequestHeader("Content-Type", prepData.mimeType || rawMime);
+                if (xhr.upload && typeof onProgress === "function") {
+                    xhr.upload.addEventListener("progress", function(ev) {
+                        if (ev.lengthComputable && ev.total > 0) {
+                            onProgress(Math.min(95, Math.round((ev.loaded / ev.total) * 95)));
+                        }
+                    });
+                }
+                xhr.onload = function() {
+                    if (xhr.status >= 200 && xhr.status < 300) resolve();
+                    else reject(new Error("Storage upload failed (" + xhr.status + ")."));
+                };
+                xhr.onerror = function() { reject(new Error("Network error during upload.")); };
+                xhr.send(fileOrBlob);
+            });
+
+            if (typeof onProgress === "function") onProgress(98);
+
+            // Step 3: Confirm upload & persist metadata in workspace_files
+            const confirmRes = await fetch("./api/files/confirm", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + token,
+                },
+                body: JSON.stringify({
+                    category: (meta && meta.category) || "evidence",
+                    storagePath: prepData.storagePath,
+                    originalFilename: fileName,
+                    mimeType: prepData.mimeType || rawMime,
+                    fileSize: fileSize,
+                    service: (meta && meta.service) || "siwes",
+                    weekNumber: meta && meta.weekNumber != null ? Number(meta.weekNumber) : null,
+                    activityRef: (meta && meta.activityRef) || null,
+                    caption: (meta && meta.caption) || null,
+                    durationSec: meta && meta.durationSec != null ? Math.round(Number(meta.durationSec)) : null,
+                }),
+            });
+            const confirmData = await confirmRes.json().catch(function() { return {}; });
+            if (!confirmRes.ok || !confirmData.file) {
+                return { ok: false, error: confirmData.error || "Could not record file metadata." };
+            }
+            if (typeof onProgress === "function") onProgress(100);
+            return { ok: true, file: confirmData.file };
+        }
+
+        async function deleteCloudFile(fileId) {
+            if (!fileId || !auth || !authUser) return { ok: true, localOnly: true };
+            const token = await getAuthBearerToken();
+            if (!token) return { ok: false, error: "Sign in required." };
+            const res = await fetch("./api/files/" + encodeURIComponent(fileId), {
+                method: "DELETE",
+                headers: { Authorization: "Bearer " + token },
+            });
+            const data = await res.json().catch(function() { return {}; });
+            if (!res.ok) return { ok: false, error: data.error || "Could not delete file." };
+            return { ok: true };
+        }
+
+        async function fetchFreshSignedUrl(fileId) {
+            if (!fileId || !auth || !authUser) return "";
+            const token = await getAuthBearerToken();
+            if (!token) return "";
+            const res = await fetch("./api/files/" + encodeURIComponent(fileId) + "/url", {
+                headers: { Authorization: "Bearer " + token },
+                cache: "no-store",
+            });
+            if (!res.ok) return "";
+            const data = await res.json().catch(function() { return {}; });
+            return data.signedUrl || "";
+        }
+
+        async function saveDiagramToCloud(payload) {
+            if (!auth || !authUser || state.isSample) return { ok: false, localOnly: true };
+            const token = await getAuthBearerToken();
+            if (!token) return { ok: false, error: "Sign in required." };
+            const res = await fetch("./api/diagrams", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + token,
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(function() { return {}; });
+            if (!res.ok || !data.diagram) return { ok: false, error: data.error || "Could not save diagram." };
+            return { ok: true, diagram: data.diagram };
+        }
+
+        async function deleteCloudDiagram(diagramId) {
+            if (!diagramId || !auth || !authUser) return { ok: true, localOnly: true };
+            const token = await getAuthBearerToken();
+            if (!token) return { ok: false, error: "Sign in required." };
+            const res = await fetch("./api/diagrams/" + encodeURIComponent(diagramId), {
+                method: "DELETE",
+                headers: { Authorization: "Bearer " + token },
+            });
+            const data = await res.json().catch(function() { return {}; });
+            if (!res.ok) return { ok: false, error: data.error || "Could not delete diagram." };
+            return { ok: true };
+        }
+
+        function computeWeekActivityFingerprint(weekRec) {
+            if (!weekRec) return "";
+            const dayParts = Object.keys(weekRec.dayEntries || {}).sort().map(function(k) {
+                return k + ":" + ((weekRec.dayEntries[k] && weekRec.dayEntries[k].text) || "");
+            }).join("|");
+            return [
+                weekRec.week || "",
+                String(weekRec.summary || "").trim(),
+                String(weekRec.tools || "").trim(),
+                String(weekRec.challenges || "").trim(),
+                dayParts,
+                (state.academic && state.academic.department) || "",
+                (state.serviceSetup && state.serviceSetup.siwes && state.serviceSetup.siwes.unit) || "",
+            ].join("::");
+        }
+
+        function extractDiagramSuggestions(rawText) {
+            const m = String(rawText || "").match(/```diagram-suggestions\s*([\s\S]*?)```/i) ||
+                String(rawText || "").match(/```json\s*([\s\S]*?)```/i);
+            const candidate = m ? m[1].trim() : String(rawText || "").trim();
+            const start = candidate.indexOf("{");
+            const end = candidate.lastIndexOf("}");
+            if (start === -1 || end === -1 || end <= start) return [];
+            try {
+                const parsed = JSON.parse(candidate.slice(start, end + 1));
+                const arr = Array.isArray(parsed.suggestions) ? parsed.suggestions : (Array.isArray(parsed) ? parsed : []);
+                return arr.filter(function(s) {
+                    return s && typeof s === "object" && (s.title || s.category);
+                }).slice(0, 4).map(function(s) {
+                    const sp = s.spec && typeof s.spec === "object" ? s.spec : {};
+                    const nodes = Array.isArray(sp.nodes) && sp.nodes.length >= 2 ?
+                        sp.nodes.slice(0, 6).map(function(n, idx) {
+                            return {
+                                id: String(n.id || ("n" + (idx + 1))),
+                                label: String(n.label || ("Step " + (idx + 1))).slice(0, 28),
+                                role: ["input", "process", "decision", "store", "output"].indexOf(n.role) !== -1 ? n.role : "process",
+                            };
+                        }) : [
+                            { id: "n1", label: "Input / Trigger", role: "input" },
+                            { id: "n2", label: "Core Activity", role: "process" },
+                            { id: "n3", label: "Verification", role: "decision" },
+                            { id: "n4", label: "Output / Record", role: "output" },
+                        ];
+                    const nodeIds = new Set(nodes.map(function(n) { return n.id; }));
+                    const edges = Array.isArray(sp.edges) && sp.edges.length ?
+                        sp.edges.filter(function(e) { return e && nodeIds.has(String(e.from)) && nodeIds.has(String(e.to)); }) :
+                        nodes.slice(0, -1).map(function(n, idx) { return { from: n.id, to: nodes[idx + 1].id, label: "" }; });
+                    return {
+                        category: String(s.category || "Technical Diagram").slice(0, 60),
+                        title: String(s.title || sp.title || "Technical Diagram").slice(0, 80),
+                        relevantActivity: String(s.relevantActivity || "").slice(0, 240),
+                        whyRelevant: String(s.whyRelevant || "").slice(0, 240),
+                        spec: {
+                            title: String(sp.title || s.title || "Technical Diagram").slice(0, 64),
+                            caption: String(sp.caption || s.whyRelevant || "").slice(0, 140),
+                            template: ["flowchart", "block", "network", "workshop"].indexOf(sp.template) !== -1 ? sp.template : "flowchart",
+                            nodes: nodes,
+                            edges: edges,
+                        },
+                    };
+                });
+            } catch (_e) {
+                return [];
             }
         }
 
@@ -2475,12 +3058,10 @@
                             createdAt: authUser.createdAt ? String(authUser.createdAt).slice(0, 10) : todayIso(),
                         },
                         academic: meta.academic && typeof meta.academic === "object" ?
-                            meta.academic :
-                            { institution: "", institutionType: "", department: "", level: "", matricId: "" },
+                            meta.academic : { institution: "", institutionType: "", department: "", level: "", matricId: "" },
                         services: Array.isArray(meta.services) && meta.services.length ? [meta.services[0]] : ["siwes"],
                         serviceSetup: meta.serviceSetup && typeof meta.serviceSetup === "object" ?
-                            meta.serviceSetup :
-                            { siwes: { workingDays: [] }, swep: { workingDays: [] } },
+                            meta.serviceSetup : { siwes: { workingDays: [] }, swep: { workingDays: [] } },
                         settings: {
                             reminderDigest: true,
                             reminderLeadDays: "2",
@@ -2519,33 +3100,9 @@
                 }
 
                 if (serverProfile && typeof serverProfile === "object") {
-                    const serverAvatarUrl = getSafeExternalAvatarUrl(serverProfile.avatar_url);
-                    state.account = Object.assign({}, state.account, {
-                        userId: serverProfile.user_id || authUser.id,
-                        fullName: serverProfile.full_name || state.account.fullName || authUser.fullName,
-                        email: serverProfile.email || authUser.email || state.account.email || "",
-                        username: serverProfile.username || state.account.username || authUser.username || "",
-                        avatarUrl: serverAvatarUrl || getSafeExternalAvatarUrl(state.account.avatarUrl) || initialAvatarUrl,
-                        createdAt: serverProfile.created_at ?
-                            String(serverProfile.created_at).slice(0, 10) :
-                            state.account.createdAt || todayIso(),
-                    });
-                    state.academic = Object.assign({}, state.academic, {
-                        institution: serverProfile.institution || state.academic.institution || "",
-                        institutionType: serverProfile.institution_type || state.academic.institutionType || "",
-                        department: serverProfile.department || state.academic.department || "",
-                        level: serverProfile.level || state.academic.level || "",
-                        matricId: serverProfile.matric_id || state.academic.matricId || "",
-                    });
-                    const primarySvc = getPrimaryServiceKey(serverProfile.services) || getPrimaryServiceKey(state.services) || "siwes";
-                    state.services = [primarySvc];
-                    if (serverProfile.service_setup && typeof serverProfile.service_setup === "object" && Object.keys(serverProfile.service_setup).length) {
-                        state.serviceSetup = serverProfile.service_setup;
-                    }
-                    if (serverProfile.settings && typeof serverProfile.settings === "object" && Object.keys(serverProfile.settings).length) {
-                        state.settings = Object.assign({}, state.settings, serverProfile.settings);
-                    }
+                    applyConfirmedServerProfile(serverProfile, true);
                 }
+                await loadAndReconcileCloudWorkspace();
                 writeState(state);
             }
         }
@@ -2916,8 +3473,10 @@
                 showLogbookForm = false;
                 editingLogbookId = null;
             }
-            if (currentView !== "projects-brainstorm") { brainstormReplyTo = null;
-                brainstormEditingId = null; }
+            if (currentView !== "projects-brainstorm") {
+                brainstormReplyTo = null;
+                brainstormEditingId = null;
+            }
             renderSidebar();
             renderView();
             main.focus({ preventScroll: true });
@@ -2926,6 +3485,7 @@
 
         function saveAndRefresh() {
             writeState(state);
+            scheduleCloudWorkspaceSync();
             renderView();
         }
 
@@ -2956,27 +3516,33 @@
         }
 
         /* ----------------------------------------------------------------------
-           Real Browser Voice Recorder Component (MediaRecorder + IndexedDB)
+           Real Browser Voice Recorder Component (MediaRecorder + Cloud Storage)
            ---------------------------------------------------------------------- */
         function mountVoiceRecorder(container, serviceKey, options) {
             const opts = options || {};
             const supported = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+            const weekNumber = opts.weekNumber != null ? Number(opts.weekNumber) : null;
+            const replaceVoiceId = opts.replaceVoiceId || null;
+            const showUpload = opts.allowUpload !== false;
 
             container.innerHTML =
                 '<div class="recorder-bar">' +
                 '<div class="recorder-info">' +
-                '<span class="recorder-title">Record audio voice note</span>' +
+                '<span class="recorder-title">' + esc(opts.title || "Record audio voice note") + '</span>' +
                 '<span class="recorder-status" data-rec-status>' +
                 (supported ?
-                    "Ready · Recorded audio is stored locally in this browser." :
-                    "Microphone recording is unavailable in this browser.") +
+                    (authUser ? "Ready · Uploads privately to your KOLEVO cloud storage." : "Ready · Stored locally in this browser.") :
+                    (authUser ? "Microphone recording unavailable. Upload an audio file instead." : "Microphone recording is unavailable in this browser.")) +
                 "</span>" +
                 "</div>" +
                 '<div class="recorder-controls">' +
                 '<span class="recorder-timer" data-rec-timer>00:00</span>' +
                 '<button class="btn btn-primary btn-sm" type="button" data-rec-start' + (supported ? "" : " disabled") + ">Record</button>" +
                 '<button class="btn btn-secondary btn-sm" type="button" data-rec-pause hidden>Pause</button>' +
-                '<button class="btn btn-coral btn-sm" type="button" data-rec-stop hidden>Save draft</button>' +
+                '<button class="btn btn-coral btn-sm" type="button" data-rec-stop hidden>Stop &amp; Save</button>' +
+                (showUpload ?
+                    '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload audio<input type="file" accept="audio/*,.webm,.m4a,.mp3,.wav,.ogg,.aac" data-rec-upload hidden /></label>' :
+                    "") +
                 "</div></div>";
 
             const statusEl = container.querySelector("[data-rec-status]");
@@ -2984,6 +3550,7 @@
             const startBtn = container.querySelector("[data-rec-start]");
             const pauseBtn = container.querySelector("[data-rec-pause]");
             const stopBtn = container.querySelector("[data-rec-stop]");
+            const uploadInp = container.querySelector("[data-rec-upload]");
 
             let mediaRecorder = null;
             let stream = null;
@@ -2992,8 +3559,10 @@
             let elapsed = 0;
 
             function clearRecTimer() {
-                if (timerId) { clearInterval(timerId);
-                    timerId = null; }
+                if (timerId) {
+                    clearInterval(timerId);
+                    timerId = null;
+                }
             }
 
             function stopStream() {
@@ -3009,18 +3578,134 @@
                 mediaRecorder = null;
                 chunks = [];
                 elapsed = 0;
-                timerEl.textContent = "00:00";
-                startBtn.hidden = false;
-                pauseBtn.hidden = true;
-                stopBtn.hidden = true;
-                pauseBtn.textContent = "Pause";
-                if (msg) statusEl.textContent = msg;
+                if (timerEl) timerEl.textContent = "00:00";
+                if (startBtn) startBtn.hidden = false;
+                if (pauseBtn) {
+                    pauseBtn.hidden = true;
+                    pauseBtn.textContent = "Pause";
+                }
+                if (stopBtn) stopBtn.hidden = true;
+                if (msg && statusEl) statusEl.textContent = msg;
                 activeRecorder = null;
+            }
+
+            async function persistAudioBlob(blob, durationSec, originalFilename) {
+                if (!blob || !blob.size) {
+                    statusEl.textContent = "Recording contained no audio data and was not saved.";
+                    return;
+                }
+                const defaultTitle = (opts.defaultPrefix || (weekNumber ? "Week " + weekNumber + " voice note" : "Voice note")) + " · " + formatDate(todayIso());
+                const existingReplace = replaceVoiceId ?
+                    state.data[serviceKey].voiceNotes.find(function(x) { return x.id === replaceVoiceId; }) :
+                    null;
+                const entryId = existingReplace ? existingReplace.id : uid("vn");
+                const oldFileId = existingReplace ? existingReplace.fileId : null;
+
+                let cloudFile = null;
+                if (authUser && !state.isSample) {
+                    statusEl.textContent = "Uploading audio to secure cloud storage...";
+                    const upRes = await uploadFileToCloudStorage(
+                        blob, {
+                            category: "voice_note",
+                            service: serviceKey,
+                            weekNumber: weekNumber,
+                            originalFilename: originalFilename || ("voice-note-" + (weekNumber || "general") + ".webm"),
+                            mimeType: blob.type || "audio/webm",
+                            caption: existingReplace ? existingReplace.title : defaultTitle,
+                            durationSec: durationSec,
+                        },
+                        function(pct) {
+                            statusEl.textContent = "Uploading audio (" + pct + "%)...";
+                        }
+                    );
+                    if (upRes.ok && upRes.file) {
+                        cloudFile = upRes.file;
+                    } else {
+                        statusEl.textContent = "Cloud upload failed: " + (upRes.error || "saving local fallback copy.");
+                        toast(upRes.error || "Could not upload audio to cloud storage. Keeping local copy in browser.", "error");
+                    }
+                }
+
+                // Keep local IndexedDB copy for instant offline playback as cache/fallback
+                try {
+                    await AudioStore.saveBlob(entryId, blob);
+                } catch (_err) {
+                    if (!cloudFile) {
+                        statusEl.textContent = "Could not store recording locally or in cloud storage.";
+                        toast("Recording could not be saved.", "error");
+                        return;
+                    }
+                }
+
+                const entry = {
+                    id: entryId,
+                    fileId: cloudFile ? cloudFile.id : null,
+                    bucketName: cloudFile ? cloudFile.bucket_name : null,
+                    storagePath: cloudFile ? cloudFile.storage_path : null,
+                    mimeType: (cloudFile && cloudFile.mime_type) || blob.type || "audio/webm",
+                    fileName: (cloudFile && cloudFile.original_filename) || originalFilename || "recording.webm",
+                    fileSize: formatFileSize(blob.size),
+                    signedUrl: cloudFile ? (cloudFile.signedUrl || "") : "",
+                    cloudBacked: Boolean(cloudFile),
+                    weekNumber: weekNumber,
+                    title: existingReplace ? existingReplace.title : defaultTitle,
+                    durationSec: Math.max(1, Math.round(durationSec || 1)),
+                    date: todayIso(),
+                    status: cloudFile ? "Saved" : "Draft",
+                    hasAudioBlob: true,
+                    notes: existingReplace ? (existingReplace.notes || "") : "",
+                };
+
+                if (existingReplace) {
+                    Object.assign(existingReplace, entry);
+                    if (oldFileId && cloudFile && oldFileId !== cloudFile.id) {
+                        deleteCloudFile(oldFileId).catch(function() { /* non-fatal */ });
+                    }
+                } else {
+                    state.data[serviceKey].voiceNotes.unshift(entry);
+                }
+                writeState(state);
+                scheduleCloudWorkspaceSync();
+                statusEl.textContent = (cloudFile ? "Saved to cloud (" : "Saved locally (") + formatDuration(entry.durationSec) + ").";
+                toast(existingReplace ? "Voice note replaced." : (cloudFile ? "Voice note saved to Supabase Storage." : "Voice note saved locally."), "success");
+                if (typeof opts.onSaved === "function") opts.onSaved(entry);
+            }
+
+            if (uploadInp) {
+                uploadInp.addEventListener("change", function(e) {
+                    const file = e.target.files && e.target.files[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (file.type && file.type.indexOf("audio/") !== 0 && !/\.(mp3|wav|m4a|webm|ogg|aac)$/i.test(file.name)) {
+                        statusEl.textContent = "Choose a supported audio file (MP3, WAV, M4A, WebM, OGG, or AAC).";
+                        toast("Unsupported audio file format.", "error");
+                        return;
+                    }
+                    if (file.size > 15 * 1024 * 1024) {
+                        statusEl.textContent = "Audio file exceeds the 15 MB limit.";
+                        toast("Audio file must be 15 MB or smaller.", "error");
+                        return;
+                    }
+                    // Measure actual audio duration using temporary Audio element
+                    statusEl.textContent = "Preparing " + file.name + "...";
+                    const tmpUrl = URL.createObjectURL(file);
+                    const probe = new Audio(tmpUrl);
+                    let handled = false;
+                    const finish = function(dur) {
+                        if (handled) return;
+                        handled = true;
+                        try { URL.revokeObjectURL(tmpUrl); } catch (_e) { /* ignore */ }
+                        persistAudioBlob(file, Number.isFinite(dur) && dur > 0 ? dur : 1, file.name);
+                    };
+                    probe.addEventListener("loadedmetadata", function() { finish(probe.duration); }, { once: true });
+                    probe.addEventListener("error", function() { finish(1); }, { once: true });
+                    window.setTimeout(function() { finish(1); }, 3000);
+                });
             }
 
             startBtn.addEventListener("click", function() {
                 if (!supported) {
-                    statusEl.textContent = "Audio recording is not supported in this browser.";
+                    statusEl.textContent = "Audio recording is not supported in this browser. Use Upload audio instead.";
                     return;
                 }
                 statusEl.textContent = "Requesting microphone permission...";
@@ -3042,37 +3727,11 @@
 
                         mediaRecorder.onstop = function() {
                             const durationSec = Math.max(1, elapsed);
-                            const blob = new Blob(chunks, { type: mediaRecorder && mediaRecorder.mimeType ? mediaRecorder.mimeType : "audio/webm" });
-                            resetUi("Saving recording locally...");
-
-                            if (!blob.size) {
-                                statusEl.textContent = "Recording contained no audio data and was not saved.";
-                                return;
-                            }
-
-                            const id = uid("vn");
-                            AudioStore.saveBlob(id, blob)
-                                .then(function() {
-                                    const defaultTitle = (opts.defaultPrefix || "Voice note") + " · " + formatDate(todayIso());
-                                    const entry = {
-                                        id: id,
-                                        title: defaultTitle,
-                                        durationSec: durationSec,
-                                        date: todayIso(),
-                                        status: "Draft",
-                                        hasAudioBlob: true,
-                                        notes: "",
-                                    };
-                                    state.data[serviceKey].voiceNotes.unshift(entry);
-                                    writeState(state);
-                                    statusEl.textContent = "Saved draft (" + formatDuration(durationSec) + ") locally.";
-                                    toast("Voice note saved as draft.", "success");
-                                    if (typeof opts.onSaved === "function") opts.onSaved(entry);
-                                })
-                                .catch(function(err) {
-                                    statusEl.textContent = "Could not store recording: " + (err.message || "browser storage limit reached.");
-                                    toast("Recording could not be saved locally.", "error");
-                                });
+                            const recMime = mediaRecorder && mediaRecorder.mimeType ? mediaRecorder.mimeType : "audio/webm";
+                            const blob = new Blob(chunks, { type: recMime });
+                            resetUi("Saving recording...");
+                            const ext = /mp4|m4a/i.test(recMime) ? "m4a" : (/ogg/i.test(recMime) ? "ogg" : "webm");
+                            persistAudioBlob(blob, durationSec, "week-" + (weekNumber || "note") + "-" + Date.now() + "." + ext);
                         };
 
                         mediaRecorder.start();
@@ -3098,9 +3757,9 @@
                         };
                     })
                     .catch(function(err) {
-                        const msg = err && err.name === "NotAllowedError" ?
-                            "Microphone permission was denied. Allow microphone access in your browser settings to record audio." :
-                            "Microphone is unavailable right now. Check your device permissions and try again.";
+                        const msg = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") ?
+                            "Microphone permission was denied. Allow microphone access in browser settings or use Upload audio." :
+                            "Microphone is unavailable right now. Check your device or use Upload audio instead.";
                         resetUi(msg);
                     });
             });
@@ -3130,24 +3789,27 @@
            ---------------------------------------------------------------------- */
         function renderAudioCardMarkup(vn, opts) {
             const canDetach = opts && opts.onDetach;
+            const canReplace = opts && opts.allowReplace !== false;
+            const storageBadge = vn.cloudBacked ? "Cloud" : "Local";
             return (
                 '<div class="audio-card" data-audio-card="' + vn.id + '">' +
-                '<button class="audio-play-btn" type="button" data-play-vn="' + vn.id + '" aria-label="Play ' + esc(vn.title) + '"' + (vn.hasAudioBlob ? "" : " disabled") + ">" +
+                '<button class="audio-play-btn" type="button" data-play-vn="' + vn.id + '" aria-label="Play ' + esc(vn.title) + '"' + (vn.hasAudioBlob || vn.signedUrl || vn.fileId ? "" : " disabled") + ">" +
                 ICONS.play +
                 "</button>" +
                 '<div class="audio-body">' +
                 '<div class="audio-head">' +
                 '<span class="audio-title">' + esc(vn.title) + "</span>" +
-                '<span class="meta-line"><span>' + esc(vn.status || "Draft") + '</span><span class="meta-sep">·</span><span>' + esc(formatDate(vn.date)) + "</span></span>" +
+                '<span class="meta-line"><span>' + esc(storageBadge) + '</span><span class="meta-sep">·</span><span>' + esc(formatDate(vn.date)) + "</span></span>" +
                 "</div>" +
-                (vn.hasAudioBlob ?
+                (vn.hasAudioBlob || vn.signedUrl || vn.fileId ?
                     '<div class="audio-scrubber-row">' +
                     '<input class="audio-seek" type="range" min="0" max="' + Math.max(1, vn.durationSec || 1) + '" value="0" step="0.1" data-seek-vn="' + vn.id + '" aria-label="Seek audio position" />' +
                     '<span class="audio-time" data-time-vn="' + vn.id + '">00:00 / ' + formatDuration(vn.durationSec) + "</span>" +
                     "</div>" :
-                    '<p class="field-hint">' + esc(vn.notes || "Sample note — no local audio recorded yet.") + "</p>") +
+                    '<p class="field-hint">' + esc(vn.notes || "No audio file attached yet.") + "</p>") +
                 '<div class="audio-actions">' +
                 '<button class="inline-action" type="button" data-rename-vn="' + vn.id + '">Rename</button>' +
+                (canReplace ? '<button class="inline-action" type="button" data-replace-vn="' + vn.id + '">Replace</button>' : "") +
                 (canDetach ? '<button class="inline-action" type="button" data-detach-vn="' + vn.id + '">Detach</button>' : "") +
                 '<button class="inline-action inline-action--danger" type="button" data-delete-vn="' + vn.id + '">Delete</button>' +
                 "</div></div></div>"
@@ -3184,13 +3846,28 @@
                         if (activeAudioBtn) activeAudioBtn.innerHTML = ICONS.play;
                     }
 
-                    AudioStore.getBlob(id).then(function(blob) {
-                        if (!blob) {
-                            toast("Audio file is no longer available in local browser storage.", "error");
-                            return;
+                    async function resolvePlayableUrl() {
+                        // Prefer fresh signed Supabase Storage URL for cross-device playback; fallback to IndexedDB cache
+                        if (vn.signedUrl) return vn.signedUrl;
+                        if (vn.fileId && authUser) {
+                            const fresh = await fetchFreshSignedUrl(vn.fileId);
+                            if (fresh) {
+                                vn.signedUrl = fresh;
+                                return fresh;
+                            }
                         }
+                        const blob = await AudioStore.getBlob(id);
+                        if (!blob) return "";
                         const url = URL.createObjectURL(blob);
                         activeObjectUrls.push(url);
+                        return url;
+                    }
+
+                    resolvePlayableUrl().then(function(url) {
+                        if (!url) {
+                            toast("Audio file is unavailable. Re-upload or check your connection.", "error");
+                            return;
+                        }
                         const audio = new Audio(url);
                         audio.dataset.vnId = id;
                         activeAudioEl = audio;
@@ -3223,7 +3900,7 @@
                                 toast("Browser blocked playback. Click Play again.", "error");
                             });
                     }).catch(function() {
-                        toast("Could not load recording from browser storage.", "error");
+                        toast("Could not load recording.", "error");
                     });
                 });
             });
@@ -3248,14 +3925,46 @@
                         '<div class="field"><label class="field-label" for="rn-input">Recording title</label><input class="input" id="rn-input" type="text" value="' + esc(vn.title) + '" required /></div>' +
                         '<div class="modal-footer"><button class="btn btn-primary btn-sm" type="submit">Save name</button></div></form>';
                     const modal = openModal({ title: "Rename voice note", content: wrap });
-                    wrap.querySelector("#rn-form").addEventListener("submit", function(e) {
+                    wrap.querySelector("#rn-form").addEventListener("submit", async function(e) {
                         e.preventDefault();
                         vn.title = wrap.querySelector("#rn-input").value.trim() || vn.title;
+                        if (vn.fileId && authUser) {
+                            const token = await getAuthBearerToken();
+                            if (token) {
+                                await fetch("./api/files/" + encodeURIComponent(vn.fileId), {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                                    body: JSON.stringify({ caption: vn.title }),
+                                }).catch(function() { /* non-fatal */ });
+                            }
+                        }
                         modal.close();
                         writeState(state);
+                        scheduleCloudWorkspaceSync();
                         if (typeof options.onChanged === "function") options.onChanged();
                         else renderView();
                         toast("Recording renamed.", "success");
+                    });
+                });
+            });
+
+            container.querySelectorAll("[data-replace-vn]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const id = btn.getAttribute("data-replace-vn");
+                    const vn = state.data[serviceKey].voiceNotes.find(function(x) { return x.id === id; });
+                    if (!vn) return;
+                    const wrap = document.createElement("div");
+                    const modal = openModal({ title: "Replace voice note", content: wrap });
+                    mountVoiceRecorder(wrap, serviceKey, {
+                        title: "Replace: " + vn.title,
+                        weekNumber: vn.weekNumber != null ? vn.weekNumber : options.weekNumber,
+                        replaceVoiceId: vn.id,
+                        defaultPrefix: vn.title,
+                        onSaved: function() {
+                            modal.close();
+                            if (typeof options.onChanged === "function") options.onChanged();
+                            else renderView();
+                        },
                     });
                 });
             });
@@ -3273,10 +3982,17 @@
                     const id = btn.getAttribute("data-delete-vn");
                     const vn = state.data[serviceKey].voiceNotes.find(function(x) { return x.id === id; });
                     if (!vn) return;
-                    confirmAction("Delete voice note?", 'This will permanently delete "' + vn.title + '" from this browser and detach it from linked entries.', "Delete", function() {
+                    confirmAction("Delete voice note?", 'This will permanently delete "' + vn.title + '" from storage and detach it from linked entries.', "Delete", async function() {
                         if (activeAudioEl && activeAudioEl.dataset && activeAudioEl.dataset.vnId === id) {
                             try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
                             activeAudioEl = null;
+                        }
+                        if (vn.fileId && authUser) {
+                            const delRes = await deleteCloudFile(vn.fileId);
+                            if (!delRes.ok) {
+                                toast(delRes.error || "Could not delete audio file from cloud storage.", "error");
+                                return;
+                            }
                         }
                         AudioStore.deleteBlob(id).catch(function() { /* ignore missing blob */ });
                         state.data[serviceKey].voiceNotes = state.data[serviceKey].voiceNotes.filter(function(x) { return x.id !== id; });
@@ -3290,6 +4006,7 @@
                         }
                         draftVoiceIds = draftVoiceIds.filter(function(vid) { return vid !== id; });
                         writeState(state);
+                        scheduleCloudWorkspaceSync();
                         if (typeof options.onChanged === "function") options.onChanged();
                         else renderView();
                         toast("Voice note deleted.");
@@ -3376,8 +4093,10 @@
             let inList = false;
 
             function closeList() {
-                if (inList) { html.push("</ul>");
-                    inList = false; }
+                if (inList) {
+                    html.push("</ul>");
+                    inList = false;
+                }
             }
 
             lines.forEach(function(line) {
@@ -3403,8 +4122,10 @@
                     return;
                 }
                 if (/^[-*]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed)) {
-                    if (!inList) { html.push("<ul>");
-                        inList = true; }
+                    if (!inList) {
+                        html.push("<ul>");
+                        inList = true;
+                    }
                     const itemText = trimmed.replace(/^([-*]|\d+\.)\s+/, "");
                     html.push("<li>" + formatInline(itemText) + "</li>");
                     return;
@@ -3433,8 +4154,7 @@
                             n.role :
                             "process";
                         return { id: id, label: label, role: role };
-                    }) :
-                    [];
+                    }) : [];
                 if (nodes.length < 2) return null;
                 const nodeIds = new Set(nodes.map(function(n) { return n.id; }));
                 const edges = Array.isArray(parsed.edges) ?
@@ -3446,8 +4166,7 @@
                             to: String(ed.to),
                             label: String(ed.label || "").trim().slice(0, 18),
                         };
-                    }) :
-                    [];
+                    }) : [];
                 return {
                     title: String(parsed.title || "Technical Schematic").trim().slice(0, 64),
                     caption: String(parsed.caption || "").trim().slice(0, 160),
@@ -4124,12 +4843,18 @@
             main.querySelectorAll("[data-dash-nav]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const dest = b.getAttribute("data-dash-nav");
-                    if (dest === "daily") { siwesLogbookTab = "daily";
+                    if (dest === "daily") {
+                        siwesLogbookTab = "daily";
                         showDailyForm = false;
-                        navigate("siwes-logbook"); } else if (dest === "weekly") { siwesLogbookTab = "weekly";
+                        navigate("siwes-logbook");
+                    } else if (dest === "weekly") {
+                        siwesLogbookTab = "weekly";
                         showLogbookForm = false;
-                        navigate("siwes-logbook"); } else if (dest === "diagrams") { siwesLogbookTab = "diagrams";
-                        navigate("siwes-logbook"); } else if (dest === "evidence") { navigate("siwes-evidence"); } else if (dest === "ai") { navigate("siwes-ai"); }
+                        navigate("siwes-logbook");
+                    } else if (dest === "diagrams") {
+                        siwesLogbookTab = "diagrams";
+                        navigate("siwes-logbook");
+                    } else if (dest === "evidence") { navigate("siwes-evidence"); } else if (dest === "ai") { navigate("siwes-ai"); }
                 });
             });
             main.querySelectorAll("[data-tl-go]").forEach(function(b) {
@@ -4174,8 +4899,10 @@
             main.querySelectorAll("[data-dash-rm-toggle]").forEach(function(chk) {
                 chk.addEventListener("change", function() {
                     const it = state.data.siwes.reminders.find(function(x) { return x.id === chk.getAttribute("data-dash-rm-toggle"); });
-                    if (it) { it.done = chk.checked;
-                        saveAndRefresh(); }
+                    if (it) {
+                        it.done = chk.checked;
+                        saveAndRefresh();
+                    }
                 });
             });
             main.querySelectorAll("[data-dash-rm-del]").forEach(function(btn) {
@@ -4520,8 +5247,10 @@
                         writeLocalAiConversations(next);
                         aiState.conversations = next;
                     }
-                    if (aiState.conversationId === id) { aiState.conversationId = null;
-                        aiState.messages = []; }
+                    if (aiState.conversationId === id) {
+                        aiState.conversationId = null;
+                        aiState.messages = [];
+                    }
                     renderKolevoAI();
                 });
             });
@@ -4538,11 +5267,15 @@
                     if (box) box.innerHTML = buildCustomDiagramSvg(diagramDrafts[idx]);
                 };
                 const tInp = main.querySelector('[data-diag-title="' + idx + '"]');
-                if (tInp) tInp.addEventListener("input", function() { diagramDrafts[idx].title = tInp.value;
-                    refreshPreview(); });
+                if (tInp) tInp.addEventListener("input", function() {
+                    diagramDrafts[idx].title = tInp.value;
+                    refreshPreview();
+                });
                 const cInp = main.querySelector('[data-diag-cap="' + idx + '"]');
-                if (cInp) cInp.addEventListener("input", function() { diagramDrafts[idx].caption = cInp.value;
-                    refreshPreview(); });
+                if (cInp) cInp.addEventListener("input", function() {
+                    diagramDrafts[idx].caption = cInp.value;
+                    refreshPreview();
+                });
                 main.querySelectorAll('[data-diag-node^="' + idx + ':"]').forEach(function(niInp) {
                     niInp.addEventListener("input", function() {
                         const ni = Number(niInp.getAttribute("data-diag-node").split(":")[1]);
@@ -4976,39 +5709,37 @@
         function buildCurriculumTemplate(durationWeeks, setup) {
             const total = [12, 16, 24].indexOf(Number(durationWeeks)) !== -1 ? Number(durationWeeks) : 24;
             const unitLabel = setup && setup.unit ? setup.unit : "assigned workplace unit";
-            const phases = total === 12 ?
-                [
-                    "Orientation, safety induction & workplace familiarization",
-                    "Observation of standard workflows & tools in " + unitLabel,
-                    "Guided hands-on tasks & core equipment practice",
-                    "Routine inspection, testing & documentation procedures",
-                    "Supervised technical tasks & troubleshooting basics",
-                    "Intermediate practical work & quality checks",
-                    "Workflow optimization & cross-team coordination",
-                    "Independent routine assignments under review",
-                    "Mini-project or technical case study documentation",
-                    "Review of evidence, diagrams & technical findings",
-                    "Final practical tasks & workplace supervisor feedback",
-                    "Logbook audit, report drafting & clearance preparation",
-                ] :
-                [
-                    "Orientation, HSE safety briefing & organisation tour",
-                    "Workplace rules, documentation standards & " + unitLabel + " introduction",
-                    "Observation of core operations & technical tools",
-                    "Basic guided procedures & equipment handling",
-                    "Standard operational checks & data recording",
-                    "Foundational troubleshooting & preventive routines",
-                    "Mid-phase supervised practical assignments",
-                    "Cross-unit workflow coordination & reporting",
-                    "Technical documentation, sketches & diagramming",
-                    "Process testing, verification & fault analysis",
-                    "Quality assurance practices & safety reviews",
-                    "Applied technical tasks & independent execution",
-                    "System monitoring & maintenance logs",
-                    "Evidence consolidation & technical reflections",
-                    "Supervisor progress review & corrective follow-up",
-                    "Report chapter outline & final placement tasks",
-                ];
+            const phases = total === 12 ? [
+                "Orientation, safety induction & workplace familiarization",
+                "Observation of standard workflows & tools in " + unitLabel,
+                "Guided hands-on tasks & core equipment practice",
+                "Routine inspection, testing & documentation procedures",
+                "Supervised technical tasks & troubleshooting basics",
+                "Intermediate practical work & quality checks",
+                "Workflow optimization & cross-team coordination",
+                "Independent routine assignments under review",
+                "Mini-project or technical case study documentation",
+                "Review of evidence, diagrams & technical findings",
+                "Final practical tasks & workplace supervisor feedback",
+                "Logbook audit, report drafting & clearance preparation",
+            ] : [
+                "Orientation, HSE safety briefing & organisation tour",
+                "Workplace rules, documentation standards & " + unitLabel + " introduction",
+                "Observation of core operations & technical tools",
+                "Basic guided procedures & equipment handling",
+                "Standard operational checks & data recording",
+                "Foundational troubleshooting & preventive routines",
+                "Mid-phase supervised practical assignments",
+                "Cross-unit workflow coordination & reporting",
+                "Technical documentation, sketches & diagramming",
+                "Process testing, verification & fault analysis",
+                "Quality assurance practices & safety reviews",
+                "Applied technical tasks & independent execution",
+                "System monitoring & maintenance logs",
+                "Evidence consolidation & technical reflections",
+                "Supervisor progress review & corrective follow-up",
+                "Report chapter outline & final placement tasks",
+            ];
             const weeks = [];
             const cfgDays = normalizeDays(setup && setup.workingDays);
             for (let w = 1; w <= total; w++) {
@@ -5258,8 +5989,10 @@
                     if (txtEl) txtEl.focus();
                     return;
                 }
-                if (statusEl) { statusEl.hidden = false;
-                    statusEl.textContent = "Formatting transcript template..."; }
+                if (statusEl) {
+                    statusEl.hidden = false;
+                    statusEl.textContent = "Formatting transcript template...";
+                }
                 window.setTimeout(function() {
                     if (statusEl) statusEl.hidden = true;
                     if (previewEl) previewEl.value = formatNotesIntoPastTenseDraft({ notes: raw });
@@ -5444,9 +6177,11 @@
                 bindSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily);
 
                 function refreshDrVoiceUI() {
-                    if (activeAudioEl) { try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
+                    if (activeAudioEl) {
+                        try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
                         activeAudioEl = null;
-                        activeAudioBtn = null; }
+                        activeAudioBtn = null;
+                    }
                     const vList = document.getElementById("dr-voice-list");
                     const vPicker = document.getElementById("dr-voice-picker");
                     const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
@@ -5702,9 +6437,11 @@
             bindSiwesVoiceToLogDrawer("qr", "qr-note", renderSiwesDaily);
 
             function refreshQrVoiceUI() {
-                if (activeAudioEl) { try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
+                if (activeAudioEl) {
+                    try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
                     activeAudioEl = null;
-                    activeAudioBtn = null; }
+                    activeAudioBtn = null;
+                }
                 const vList = document.getElementById("qr-voice-list");
                 const hWrap = document.getElementById("qr-voice-history");
                 const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
@@ -5863,9 +6600,11 @@
                     const id = btn.getAttribute("data-del-dr");
                     confirmAction("Delete daily record?", "Remove this daily record permanently from local browser storage?", "Delete", function() {
                         state.data.siwes.dailyRecords = state.data.siwes.dailyRecords.filter(function(x) { return x.id !== id; });
-                        if (editingDailyId === id) { editingDailyId = null;
+                        if (editingDailyId === id) {
+                            editingDailyId = null;
                             draftAttachments = [];
-                            draftVoiceIds = []; }
+                            draftVoiceIds = [];
+                        }
                         saveAndRefresh();
                         toast("Daily record deleted.");
                     });
@@ -5972,8 +6711,7 @@
                         title: siwesLogbookTab === "diagrams" ? "Diagram Assistant" : "Logbook Assistant",
                         contextLabel: "Your saved SIWES logbook and daily records are attached as context",
                         prefill: siwesLogbookTab === "diagrams" ?
-                            "Suggest an ITF black-and-white technical schematic based on my recent recorded activities." :
-                            "Help improve the clarity and technical tone of my latest entry without inventing any facts.",
+                            "Suggest an ITF black-and-white technical schematic based on my recent recorded activities." : "Help improve the clarity and technical tone of my latest entry without inventing any facts.",
                     });
                 });
             }
@@ -6012,6 +6750,410 @@
             if (listSlot && notes.length) bindAudioCards(listSlot, "siwes", { onChanged: renderSiwesVoiceTab });
         }
 
+        function formatEmailNotifyHint(syncMeta) {
+            if (!syncMeta || !syncMeta.emailNotification) return "";
+            const en = syncMeta.emailNotification;
+            if (en.sent) return " Confirmation email sent.";
+            if (en.status === "skipped_duplicate") return "";
+            if (en.status === "skipped_no_changes") return "";
+            return "";
+        }
+
+        function getWeekVoiceNotes(weekRec) {
+            if (!weekRec) return [];
+            const wn = Number(weekRec.week);
+            const linkedIds = Array.isArray(weekRec.voiceNoteIds) ? weekRec.voiceNoteIds : [];
+            return (state.data.siwes.voiceNotes || []).filter(function(v) {
+                return linkedIds.indexOf(v.id) !== -1 || (v.weekNumber != null && Number(v.weekNumber) === wn);
+            });
+        }
+
+        function getWeekSavedCloudDiagrams(weekRec) {
+            if (!weekRec) return [];
+            const wn = Number(weekRec.week);
+            const all = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+            return all.filter(function(d) {
+                return (d.week_ref && d.week_ref === weekRec.id) || (d.week_number != null && Number(d.week_number) === wn);
+            });
+        }
+
+        function getWeekActivityTextSummary(weekRec) {
+            const parts = [];
+            if (weekRec.summary && String(weekRec.summary).trim()) {
+                parts.push("Weekly summary: " + String(weekRec.summary).trim());
+            }
+            const dayKeys = Object.keys(weekRec.dayEntries || {});
+            dayKeys.forEach(function(d) {
+                const entry = weekRec.dayEntries[d];
+                if (entry && entry.text && String(entry.text).trim()) {
+                    parts.push(d + ": " + String(entry.text).trim());
+                }
+            });
+            if (weekRec.tools && String(weekRec.tools).trim()) {
+                parts.push("Tools/equipment: " + String(weekRec.tools).trim());
+            }
+            if (weekRec.challenges && String(weekRec.challenges).trim()) {
+                parts.push("Challenges: " + String(weekRec.challenges).trim());
+            }
+            // Include matching standalone dailyRecords for this week
+            const setup = state.serviceSetup.siwes || {};
+            const wStart = weekRec.weekStart || (setup.startDate ? getMondayIso(addDaysIso(setup.startDate, ((Number(weekRec.week) || 1) - 1) * 7)) : "");
+            if (wStart && parseStrictIsoDate(wStart)) {
+                const wEnd = addDaysIso(wStart, 6);
+                (state.data.siwes.dailyRecords || []).forEach(function(dr) {
+                    if (dr.date >= wStart && dr.date <= wEnd) {
+                        const line = [dr.dayOfWeek || dr.date, dr.title, dr.description].filter(Boolean).join(" — ");
+                        if (line) parts.push("Daily record: " + line);
+                    }
+                });
+            }
+            return parts.join("\n");
+        }
+
+        function mountWeeklyVoiceSection(container, weekRec, onChanged) {
+            if (!container || !weekRec) return;
+            const notes = getWeekVoiceNotes(weekRec);
+            container.innerHTML =
+                '<div class="weekly-voice-section">' +
+                '<div class="weekly-section-head">' +
+                '<div><span class="summary-label" style="margin:0;">Weekly Voice Notes</span>' +
+                '<p class="field-hint" style="margin:0.15rem 0 0;">Record or upload audio notes tied directly to Week ' + esc(weekRec.week) + '. Raw audio is kept private and excluded from PDF exports.</p></div>' +
+                '<span class="diag-badge diag-badge--neutral">' + notes.length + ' ' + (notes.length === 1 ? "note" : "notes") + '</span>' +
+                '</div>' +
+                '<div data-wk-rec-slot></div>' +
+                (notes.length ?
+                    '<div class="audio-list" style="margin-top:0.65rem;" data-wk-audio-list>' +
+                    notes.map(function(v) { return renderAudioCardMarkup(v, false); }).join("") +
+                    '</div>' :
+                    '<p class="field-hint" style="margin:0.5rem 0 0;">No voice notes recorded for Week ' + esc(weekRec.week) + ' yet.</p>') +
+                '</div>';
+
+            const recSlot = container.querySelector("[data-wk-rec-slot]");
+            if (recSlot) {
+                mountVoiceRecorder(recSlot, "siwes", {
+                    title: "Week " + weekRec.week + " voice note",
+                    weekNumber: Number(weekRec.week) || 1,
+                    defaultPrefix: "Week " + weekRec.week + " note",
+                    allowUpload: true,
+                    onSaved: function(vn) {
+                        if (vn && vn.id) {
+                            weekRec.voiceNoteIds = Array.isArray(weekRec.voiceNoteIds) ? weekRec.voiceNoteIds : [];
+                            if (weekRec.voiceNoteIds.indexOf(vn.id) === -1) weekRec.voiceNoteIds.push(vn.id);
+                            writeState(state);
+                            scheduleCloudWorkspaceSync();
+                        }
+                        if (typeof onChanged === "function") onChanged();
+                    },
+                });
+            }
+            const listSlot = container.querySelector("[data-wk-audio-list]");
+            if (listSlot && notes.length) {
+                bindAudioCards(listSlot, "siwes", {
+                    weekNumber: Number(weekRec.week) || 1,
+                    onChanged: function() {
+                        if (typeof onChanged === "function") onChanged();
+                    },
+                });
+            }
+        }
+
+        function mountWeeklyDiagramSuggestionsSection(container, weekRec, onChanged) {
+            if (!container || !weekRec) return;
+            const wkId = weekRec.id;
+            const fingerprint = computeWeekActivityFingerprint(weekRec);
+            const activityText = getWeekActivityTextSummary(weekRec);
+            const hasActivities = activityText.trim().length > 0;
+            const savedDiagrams = getWeekSavedCloudDiagrams(weekRec);
+            const hasLegacyDiag = Boolean(weekRec.diagram && weekRec.diagram.enabled);
+
+            const cache = weekDiagramSuggestionsCache[wkId] || { fingerprint: "", loading: false, error: "", suggestions: [] };
+            const isStale = Boolean(cache.suggestions.length && cache.fingerprint && cache.fingerprint !== fingerprint);
+
+            function renderSection() {
+                const acad = state.academic || {};
+                const setup = state.serviceSetup.siwes || {};
+                const curCache = weekDiagramSuggestionsCache[wkId] || { fingerprint: "", loading: false, error: "", suggestions: [] };
+                const staleNow = Boolean(curCache.suggestions.length && curCache.fingerprint && curCache.fingerprint !== computeWeekActivityFingerprint(weekRec));
+                const cloudSaved = getWeekSavedCloudDiagrams(weekRec);
+
+                container.innerHTML =
+                    '<div class="weekly-diag-section">' +
+                    '<div class="weekly-section-head">' +
+                    '<div><span class="summary-label" style="margin:0;">Technical Diagram Suggestions (Week ' + esc(weekRec.week) + ')</span>' +
+                    '<p class="field-hint" style="margin:0.15rem 0 0;">Grounded in your actual saved Week ' + esc(weekRec.week) + ' activities' + (acad.department ? ", " + esc(acad.department) : "") + (setup.orgName ? ", " + esc(setup.orgName) : "") + '.</p></div>' +
+                    '<button type="button" class="btn btn-ai-subtle btn-sm" data-wk-diag-gen' + (curCache.loading || !hasActivities ? " disabled" : "") + '>' +
+                    (curCache.loading ? "Analysing Week " + esc(weekRec.week) + "..." : (curCache.suggestions.length ? "Refresh suggestions" : "Suggest diagrams with AI")) +
+                    '</button></div>' +
+                    (!hasActivities ?
+                        '<div class="notice notice--info" style="margin-top:0.55rem;">Record at least one daily activity or weekly summary for Week ' + esc(weekRec.week) + ' before generating diagram suggestions.</div>' :
+                        "") +
+                    (staleNow ?
+                        '<div class="notice notice--warn" style="margin-top:0.55rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;"><span>Week ' + esc(weekRec.week) + ' activities changed since these suggestions were generated.</span><button type="button" class="btn btn-secondary btn-sm" data-wk-diag-gen>Regenerate</button></div>' :
+                        "") +
+                    (curCache.error ?
+                        '<div class="notice notice--error" style="margin-top:0.55rem;">' + esc(curCache.error) + '</div>' :
+                        "") +
+                    (curCache.loading ?
+                        '<div class="ai-stream-status" style="margin-top:0.65rem;"><span class="save-status-dot"></span><span>Generating contextual technical diagrams for Week ' + esc(weekRec.week) + '...</span></div>' :
+                        "") +
+                    (curCache.suggestions.length ?
+                        '<div class="diag-suggestions-grid">' +
+                        curCache.suggestions.map(function(sug, idx) {
+                            const svg = buildCustomDiagramSvg(sug.spec);
+                            return (
+                                '<div class="diag-suggestion-card" data-sug-idx="' + idx + '">' +
+                                '<div class="diag-card-top">' +
+                                '<span class="diag-badge diag-badge--unsaved">Suggestion · not saved</span>' +
+                                '<span class="field-hint" style="margin:0;">' + esc(sug.category) + '</span>' +
+                                '</div>' +
+                                '<div class="siwes-diagram-canvas diag-preview-compact">' + svg + '</div>' +
+                                '<div class="field"><label class="field-label">Title</label><input class="input" type="text" data-sug-title="' + idx + '" value="' + esc(sug.title) + '" /></div>' +
+                                '<div class="field"><label class="field-label">Caption</label><input class="input" type="text" data-sug-cap="' + idx + '" value="' + esc(sug.spec.caption || "") + '" /></div>' +
+                                (sug.relevantActivity ? '<p class="field-hint" style="margin:0;"><strong>Activity:</strong> ' + esc(sug.relevantActivity) + '</p>' : "") +
+                                (sug.whyRelevant ? '<p class="field-hint" style="margin:0;"><strong>Why relevant:</strong> ' + esc(sug.whyRelevant) + '</p>' : "") +
+                                '<div class="diag-card-actions">' +
+                                '<button type="button" class="btn btn-primary btn-sm" data-sug-save="' + idx + '">Save to Week ' + esc(weekRec.week) + '</button>' +
+                                '<button type="button" class="btn btn-secondary btn-sm" data-sug-dl="' + idx + '">Download SVG</button>' +
+                                '<button type="button" class="btn btn-secondary btn-sm" data-sug-dismiss="' + idx + '">Dismiss</button>' +
+                                '</div></div>'
+                            );
+                        }).join("") +
+                        '</div>' :
+                        "") +
+                    (cloudSaved.length ?
+                        '<div style="margin-top:0.85rem;"><span class="summary-label" style="margin-bottom:0.45rem;">Saved diagrams for Week ' + esc(weekRec.week) + '</span>' +
+                        '<div class="diag-suggestions-grid">' +
+                        cloudSaved.map(function(d) {
+                            const svg = d.spec && Array.isArray(d.spec.nodes) && d.spec.nodes.length ?
+                                buildCustomDiagramSvg(d.spec) :
+                                "";
+                            return (
+                                '<div class="diag-saved-card">' +
+                                '<div class="diag-card-top">' +
+                                '<span class="diag-badge diag-badge--saved">Saved</span>' +
+                                '<label class="siwes-switch" style="margin:0;font-size:0.78rem;"><input type="checkbox" data-sd-pdf="' + esc(d.id) + '"' + (d.include_in_pdf !== false ? " checked" : "") + ' /><span>Include in PDF</span></label>' +
+                                '</div>' +
+                                (svg ? '<div class="siwes-diagram-canvas diag-preview-compact">' + svg + '</div>' : "") +
+                                '<p class="entry-title" style="margin:0;">' + esc(d.title || "Saved diagram") + '</p>' +
+                                (d.caption ? '<p class="field-hint" style="margin:0;">' + esc(d.caption) + '</p>' : "") +
+                                '<div class="diag-card-actions">' +
+                                (svg ? '<button type="button" class="btn btn-secondary btn-sm" data-sd-dl="' + esc(d.id) + '">Download SVG</button>' : "") +
+                                '<button type="button" class="btn btn-secondary btn-sm" style="color:var(--coral-700);" data-sd-del="' + esc(d.id) + '">Remove</button>' +
+                                '</div></div>'
+                            );
+                        }).join("") +
+                        '</div></div>' :
+                        (!hasLegacyDiag && !curCache.suggestions.length ?
+                            '<p class="field-hint" style="margin:0.5rem 0 0;">No saved diagrams for Week ' + esc(weekRec.week) + ' yet.</p>' :
+                            "")) +
+                    '</div>';
+
+                container.querySelectorAll("[data-wk-diag-gen]").forEach(function(btn) {
+                    btn.addEventListener("click", async function() {
+                        if (!hasActivities) return;
+                        const fp = computeWeekActivityFingerprint(weekRec);
+                        weekDiagramSuggestionsCache[wkId] = { fingerprint: fp, loading: true, error: "", suggestions: [] };
+                        renderSection();
+                        let raw = "";
+                        const prompt = [
+                            "Suggest 2 to 3 clean black-and-white ITF-style technical diagrams directly grounded in the following Week " + weekRec.week + " SIWES logbook record.",
+                            "Student department: " + (acad.department || "Not specified"),
+                            "Host organisation: " + (setup.orgName || "Not specified"),
+                            "Assigned unit: " + (setup.unit || "Not specified"),
+                            "",
+                            "Recorded Week " + weekRec.week + " activities:",
+                            activityText.slice(0, 3500),
+                            "",
+                            "Return ONLY a fenced ```diagram-suggestions JSON block matching the schema with accurate labels directly reflecting the recorded work.",
+                        ].join("\n");
+                        await streamKolevoAi({
+                            mode: "diagram_suggest",
+                            prompt: prompt,
+                            onDelta: function(chunk) { raw += chunk; },
+                            onError: function(msg) {
+                                weekDiagramSuggestionsCache[wkId] = {
+                                    fingerprint: fp,
+                                    loading: false,
+                                    error: msg || "Could not generate diagram suggestions.",
+                                    suggestions: [],
+                                };
+                                renderSection();
+                            },
+                            onDone: function() {
+                                const parsed = extractDiagramSuggestions(raw);
+                                if (!parsed.length) {
+                                    weekDiagramSuggestionsCache[wkId] = {
+                                        fingerprint: fp,
+                                        loading: false,
+                                        error: "The AI response did not include a structured diagram suggestion. Try adding more detail to this week's activities and retry.",
+                                        suggestions: [],
+                                    };
+                                } else {
+                                    weekDiagramSuggestionsCache[wkId] = {
+                                        fingerprint: fp,
+                                        loading: false,
+                                        error: "",
+                                        suggestions: parsed,
+                                    };
+                                }
+                                renderSection();
+                            },
+                        });
+                    });
+                });
+
+                container.querySelectorAll("[data-sug-title]").forEach(function(inp) {
+                    inp.addEventListener("input", function() {
+                        const i = Number(inp.getAttribute("data-sug-title"));
+                        const c = weekDiagramSuggestionsCache[wkId];
+                        if (c && c.suggestions[i]) {
+                            c.suggestions[i].title = inp.value;
+                            c.suggestions[i].spec.title = inp.value;
+                        }
+                    });
+                });
+                container.querySelectorAll("[data-sug-cap]").forEach(function(inp) {
+                    inp.addEventListener("input", function() {
+                        const i = Number(inp.getAttribute("data-sug-cap"));
+                        const c = weekDiagramSuggestionsCache[wkId];
+                        if (c && c.suggestions[i]) {
+                            c.suggestions[i].spec.caption = inp.value;
+                        }
+                    });
+                });
+                container.querySelectorAll("[data-sug-dl]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const i = Number(btn.getAttribute("data-sug-dl"));
+                        const c = weekDiagramSuggestionsCache[wkId];
+                        if (!c || !c.suggestions[i]) return;
+                        const svg = buildCustomDiagramSvg(c.suggestions[i].spec);
+                        downloadSvgString(svg, "siwes-week-" + weekRec.week + "-suggestion-" + (i + 1) + ".svg");
+                    });
+                });
+                container.querySelectorAll("[data-sug-dismiss]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const i = Number(btn.getAttribute("data-sug-dismiss"));
+                        const c = weekDiagramSuggestionsCache[wkId];
+                        if (!c || !c.suggestions[i]) return;
+                        c.suggestions.splice(i, 1);
+                        renderSection();
+                    });
+                });
+                container.querySelectorAll("[data-sug-save]").forEach(function(btn) {
+                    btn.addEventListener("click", async function() {
+                        const i = Number(btn.getAttribute("data-sug-save"));
+                        const c = weekDiagramSuggestionsCache[wkId];
+                        if (!c || !c.suggestions[i]) return;
+                        const sug = c.suggestions[i];
+                        const svg = buildCustomDiagramSvg(sug.spec);
+                        window.KOLEVO_UI.setButtonLoading(btn, true);
+                        try {
+                            if (authUser && !state.isSample) {
+                                const saveRes = await saveDiagramToCloud({
+                                    service: "siwes",
+                                    weekNumber: Number(weekRec.week) || 1,
+                                    weekRef: weekRec.id,
+                                    diagramType: sug.spec.template || "flowchart",
+                                    title: String(sug.title || "Technical Diagram").trim(),
+                                    caption: String(sug.spec.caption || "").trim(),
+                                    relevantActivity: sug.relevantActivity || "",
+                                    rationale: sug.whyRelevant || "",
+                                    departmentContext: (state.academic && state.academic.department) || "",
+                                    spec: sug.spec,
+                                    svgContent: svg,
+                                    includeInPdf: true,
+                                });
+                                if (!saveRes.ok) {
+                                    toast(saveRes.error || "Could not save diagram to cloud storage.", "error");
+                                    return;
+                                }
+                                ensureSiwesMeta();
+                                state.data.siwes.savedDiagrams = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+                                state.data.siwes.savedDiagrams.unshift(saveRes.diagram);
+                            } else {
+                                // Local-only preview mode fallback
+                                ensureSiwesMeta();
+                                state.data.siwes.savedDiagrams = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+                                state.data.siwes.savedDiagrams.unshift({
+                                    id: uid("diag"),
+                                    service: "siwes",
+                                    week_number: Number(weekRec.week) || 1,
+                                    week_ref: weekRec.id,
+                                    diagram_type: sug.spec.template || "flowchart",
+                                    title: String(sug.title || "Technical Diagram").trim(),
+                                    caption: String(sug.spec.caption || "").trim(),
+                                    spec: sug.spec,
+                                    include_in_pdf: true,
+                                    localOnly: true,
+                                });
+                            }
+                            c.suggestions.splice(i, 1);
+                            writeState(state);
+                            scheduleCloudWorkspaceSync();
+                            toast("Diagram saved to Week " + weekRec.week + ".", "success");
+                            if (typeof onChanged === "function") onChanged();
+                            else renderSection();
+                        } finally {
+                            window.KOLEVO_UI.setButtonLoading(btn, false);
+                        }
+                    });
+                });
+
+                container.querySelectorAll("[data-sd-dl]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const id = btn.getAttribute("data-sd-dl");
+                        const d = (state.data.siwes.savedDiagrams || []).find(function(x) { return x.id === id; });
+                        if (!d || !d.spec) return;
+                        downloadSvgString(buildCustomDiagramSvg(d.spec), "siwes-week-" + weekRec.week + "-" + (d.title || "diagram").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".svg");
+                    });
+                });
+                container.querySelectorAll("[data-sd-pdf]").forEach(function(cb) {
+                    cb.addEventListener("change", async function() {
+                        const id = cb.getAttribute("data-sd-pdf");
+                        const d = (state.data.siwes.savedDiagrams || []).find(function(x) { return x.id === id; });
+                        if (!d) return;
+                        d.include_in_pdf = cb.checked;
+                        if (authUser && !d.localOnly) {
+                            const token = await getAuthBearerToken();
+                            if (token) {
+                                await fetch("./api/diagrams/" + encodeURIComponent(id), {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                                    body: JSON.stringify({ includeInPdf: cb.checked }),
+                                }).catch(function() { /* non-fatal */ });
+                            }
+                        }
+                        writeState(state);
+                        toast(cb.checked ? "Diagram included in PDF exports." : "Diagram excluded from PDF exports.", "success");
+                    });
+                });
+                container.querySelectorAll("[data-sd-del]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const id = btn.getAttribute("data-sd-del");
+                        const d = (state.data.siwes.savedDiagrams || []).find(function(x) { return x.id === id; });
+                        if (!d) return;
+                        confirmAction("Remove saved diagram?", 'Delete "' + (d.title || "this diagram") + '" from Week ' + weekRec.week + '?', "Remove", async function() {
+                            if (authUser && !d.localOnly) {
+                                const delRes = await deleteCloudDiagram(id);
+                                if (!delRes.ok) {
+                                    toast(delRes.error || "Could not delete diagram from storage.", "error");
+                                    return;
+                                }
+                            }
+                            state.data.siwes.savedDiagrams = (state.data.siwes.savedDiagrams || []).filter(function(x) { return x.id !== id; });
+                            writeState(state);
+                            toast("Saved diagram removed.");
+                            if (typeof onChanged === "function") onChanged();
+                            else renderSection();
+                        });
+                    });
+                });
+            }
+
+            renderSection();
+            void isStale;
+        }
+
         function renderSiwesDiagramsTab() {
             setCrumb("SIWES", "Logbook · Technical Diagrams");
             setQuickAction("Create with KOLEVO AI", function() {
@@ -6019,18 +7161,32 @@
                 navigate("siwes-ai");
             });
             const weeksWithDiag = (state.data.siwes.logbook || [])
-                .filter(function(w) { return Boolean(w.diagram); })
+                .filter(function(w) { return Boolean(w.diagram && w.diagram.enabled); })
                 .sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
+            const cloudDiagrams = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+            const totalCount = weeksWithDiag.length + cloudDiagrams.length;
 
             main.innerHTML =
                 '<div class="view-stage">' +
                 buildSiwesLogbookTabsHtml() +
                 '<div class="cmd-header" style="padding-bottom: 1rem; margin-bottom: 1rem;">' +
                 '<div><span class="cmd-eyebrow">Logbook</span><h1 class="cmd-title">Technical Diagrams</h1>' +
-                '<p class="cmd-meta">Editable black-and-white ITF-style schematics attached to your weekly logbook records.</p></div>' +
+                '<p class="cmd-meta">Saved black-and-white ITF-style schematics attached to your weekly logbook records. Unsaved AI suggestions never appear here.</p></div>' +
                 '<div class="module-actions"><button class="btn btn-ai btn-sm" type="button" id="lb-diag-open-ai">' + ICONS.sparkles + ' Open Diagram Studio</button></div></div>' +
-                (weeksWithDiag.length ?
+                (totalCount ?
                     '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem;">' +
+                    cloudDiagrams.map(function(d) {
+                        const svgStr = d.spec && Array.isArray(d.spec.nodes) && d.spec.nodes.length ? buildCustomDiagramSvg(d.spec) : "";
+                        return '<article class="cmd-card">' +
+                            '<div class="cmd-card-head"><h2 class="cmd-card-title">' + (d.week_number ? "Week " + esc(d.week_number) + " · " : "") + esc(d.title || "Technical Diagram") + '</h2><span class="diag-badge diag-badge--saved">Saved</span></div>' +
+                            '<div class="cmd-card-body">' +
+                            (svgStr ? '<div class="ai-diagram-preview">' + svgStr + '</div>' : "") +
+                            (d.caption ? '<p class="field-hint" style="margin-bottom: 0.65rem;">' + esc(d.caption) + '</p>' : "") +
+                            '<div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">' +
+                            (svgStr ? '<button class="btn btn-secondary btn-sm" type="button" data-sd-tab-dl="' + esc(d.id) + '">Download SVG</button>' : "") +
+                            '<button class="btn btn-secondary btn-sm" style="color:var(--coral-700);" type="button" data-sd-tab-del="' + esc(d.id) + '">Remove</button>' +
+                            '</div></div></article>';
+                    }).join("") +
                     weeksWithDiag.map(function(w) {
                         const svgStr = (w.diagram && w.diagram.customSpec) ?
                             buildCustomDiagramSvg(w.diagram.customSpec) :
@@ -6047,19 +7203,48 @@
                     }).join("") +
                     '</div>' :
                     '<div class="cmd-card"><div class="cmd-card-body" style="text-align: center; padding: 2.25rem 1.25rem;">' +
-                    '<p style="font-weight: 700; color: var(--ink-indigo); margin: 0 0 0.35rem;">No technical diagrams yet</p>' +
-                    '<p class="field-hint" style="margin: 0 0 1rem;">Use KOLEVO AI Diagram Studio to generate an editable black-and-white ITF schematic and attach it to any logbook week.</p>' +
+                    '<p style="font-weight: 700; color: var(--ink-indigo); margin: 0 0 0.35rem;">No saved technical diagrams yet</p>' +
+                    '<p class="field-hint" style="margin: 0 0 1rem;">Expand any week in your Logbook to generate contextual AI diagram suggestions, or launch Diagram Studio.</p>' +
                     '<button class="btn btn-ai btn-sm" type="button" id="lb-diag-empty-ai">' + ICONS.sparkles + ' Launch Diagram Studio</button>' +
                     '</div></div>') +
                 '</div>';
 
             bindSiwesLogbookTabs();
-            const openAi = function() { aiState.mode = "diagram";
-                navigate("siwes-ai"); };
+            const openAi = function() {
+                aiState.mode = "diagram";
+                navigate("siwes-ai");
+            };
             const b1 = document.getElementById("lb-diag-open-ai");
             const b2 = document.getElementById("lb-diag-empty-ai");
             if (b1) b1.addEventListener("click", openAi);
             if (b2) b2.addEventListener("click", openAi);
+            main.querySelectorAll("[data-sd-tab-dl]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const d = (state.data.siwes.savedDiagrams || []).find(function(x) { return x.id === btn.getAttribute("data-sd-tab-dl"); });
+                    if (!d || !d.spec) return;
+                    downloadSvgString(buildCustomDiagramSvg(d.spec), "siwes-diagram-" + (d.title || "saved").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".svg");
+                });
+            });
+            main.querySelectorAll("[data-sd-tab-del]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const id = btn.getAttribute("data-sd-tab-del");
+                    const d = (state.data.siwes.savedDiagrams || []).find(function(x) { return x.id === id; });
+                    if (!d) return;
+                    confirmAction("Remove saved diagram?", 'Delete "' + (d.title || "this diagram") + '" permanently?', "Remove", async function() {
+                        if (authUser && !d.localOnly) {
+                            const delRes = await deleteCloudDiagram(id);
+                            if (!delRes.ok) {
+                                toast(delRes.error || "Could not delete diagram.", "error");
+                                return;
+                            }
+                        }
+                        state.data.siwes.savedDiagrams = (state.data.siwes.savedDiagrams || []).filter(function(x) { return x.id !== id; });
+                        writeState(state);
+                        renderSiwesDiagramsTab();
+                        toast("Saved diagram removed.");
+                    });
+                });
+            });
             main.querySelectorAll("[data-dg-tab-dl]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
                     const rec = state.data.siwes.logbook.find(function(x) { return x.id === btn.getAttribute("data-dg-tab-dl"); });
@@ -6166,8 +7351,7 @@
                 if (!existing) seedMatchingDailyRecords(currentSlots);
 
                 let draftDiagram = existing && existing.diagram && typeof existing.diagram === "object" ?
-                    Object.assign({}, existing.diagram, { labels: Array.isArray(existing.diagram.labels) ? existing.diagram.labels.slice() : SIWES_DIAGRAM_TEMPLATES[existing.diagram.type || "flowchart"].defaultLabels.slice() }) :
-                    { enabled: false, includeInPdf: true, type: "flowchart", title: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultTitle, caption: "", labels: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultLabels.slice() };
+                    Object.assign({}, existing.diagram, { labels: Array.isArray(existing.diagram.labels) ? existing.diagram.labels.slice() : SIWES_DIAGRAM_TEMPLATES[existing.diagram.type || "flowchart"].defaultLabels.slice() }) : { enabled: false, includeInPdf: true, type: "flowchart", title: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultTitle, caption: "", labels: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultLabels.slice() };
 
                 const initialRange = existing && existing.dateRange && !currentSlots.length ?
                     existing.dateRange :
@@ -6478,20 +7662,57 @@
                     document.getElementById("lb-sum").value = gen;
                     toast("Summary generated from your daily entries.", "success");
                 });
-                document.getElementById("lb-file-input").addEventListener("change", function(e) {
+                document.getElementById("lb-file-input").addEventListener("change", async function(e) {
                     const files = Array.from(e.target.files || []);
                     const fb = document.getElementById("lb-upload-feedback");
                     if (!files.length) return;
-                    files.forEach(function(file, idx) {
-                        showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
-                        draftAttachments.push({
-                            id: uid("att"),
-                            name: file.name,
-                            size: formatFileSize(file.size),
-                            type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
-                        });
-                    });
-                    showInlineUploadProgress(fb, 100, files.length + " file(s) attached to this week.", "is-success");
+                    const wn = Math.max(1, Number((document.getElementById("lb-week") || {}).value) || nextWeekNum);
+                    let uploadedCount = 0;
+                    for (let idx = 0; idx < files.length; idx++) {
+                        const file = files[idx];
+                        if (authUser && !state.isSample) {
+                            showInlineUploadProgress(fb, 10, "Uploading " + file.name + "...");
+                            try {
+                                const upRes = await uploadFileToCloudStorage(file, {
+                                    category: "attachment",
+                                    service: "siwes",
+                                    weekNumber: wn,
+                                    caption: file.name,
+                                }, function(p) {
+                                    showInlineUploadProgress(fb, p, "Uploading " + file.name + " (" + p + "%)...");
+                                });
+                                if (!upRes.ok || !upRes.file) {
+                                    showInlineUploadProgress(fb, 100, upRes.error || ("Failed to upload " + file.name), "is-error");
+                                    toast(upRes.error || ("Could not upload " + file.name), "error");
+                                    continue;
+                                }
+                                draftAttachments.push({
+                                    id: uid("att"),
+                                    fileId: upRes.file.id,
+                                    storagePath: upRes.file.storage_path,
+                                    name: file.name,
+                                    size: formatFileSize(file.size),
+                                    type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
+                                    cloudBacked: true,
+                                });
+                                uploadedCount++;
+                            } catch (err) {
+                                showInlineUploadProgress(fb, 100, (err && err.message) || ("Upload failed for " + file.name), "is-error");
+                            }
+                        } else {
+                            showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
+                            draftAttachments.push({
+                                id: uid("att"),
+                                name: file.name,
+                                size: formatFileSize(file.size),
+                                type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
+                            });
+                            uploadedCount++;
+                        }
+                    }
+                    if (uploadedCount > 0) {
+                        showInlineUploadProgress(fb, 100, uploadedCount + " file(s) attached to Week " + wn + ".", "is-success");
+                    }
                     e.target.value = "";
                     refreshLbAttachUI();
                 });
@@ -6536,16 +7757,14 @@
                         dayEntries: dayEntriesPayload,
                         voiceNoteIds: preservedWeekVoices,
                         attachments: draftAttachments.slice(),
-                        diagram: draftDiagram.enabled ?
-                            {
-                                enabled: true,
-                                includeInPdf: draftDiagram.includeInPdf !== false,
-                                type: draftDiagram.type,
-                                title: String(draftDiagram.title || "").trim() || SIWES_DIAGRAM_TEMPLATES[draftDiagram.type].defaultTitle,
-                                caption: String(draftDiagram.caption || "").trim(),
-                                labels: draftDiagram.labels.slice(),
-                            } :
-                            null,
+                        diagram: draftDiagram.enabled ? {
+                            enabled: true,
+                            includeInPdf: draftDiagram.includeInPdf !== false,
+                            type: draftDiagram.type,
+                            title: String(draftDiagram.title || "").trim() || SIWES_DIAGRAM_TEMPLATES[draftDiagram.type].defaultTitle,
+                            caption: String(draftDiagram.caption || "").trim(),
+                            labels: draftDiagram.labels.slice(),
+                        } : null,
                     };
                     if (existing) Object.assign(existing, payload);
                     else state.data.siwes.logbook.push(payload);
@@ -6612,7 +7831,8 @@
                 (rows.length ?
                     '<div class="lb-accordion-list">' +
                     rows.map(function(r) {
-                        const relatedVn = state.data.siwes.voiceNotes.filter(function(v) { return (r.voiceNoteIds || []).includes(v.id); });
+                        const relatedVn = getWeekVoiceNotes(r);
+                        const cloudDiags = getWeekSavedCloudDiagrams(r);
                         const wStart = r.weekStart || (setup.startDate ? getMondayIso(addDaysIso(setup.startDate, ((Number(r.week) || 1) - 1) * 7)) : "");
                         const slots = configuredDays.length && wStart ? computeWeekWorkingSlots(wStart, configuredDays) : [];
                         const savedDayCount = slots.filter(function(sl) {
@@ -6622,6 +7842,7 @@
                         }).length;
                         const isOpen = expandedLogbookWeeks.has(r.id);
                         const dayBadgeText = slots.length ? (savedDayCount + " / " + slots.length + " days recorded") : "No working days set";
+                        const totalDiags = (r.diagram && r.diagram.enabled ? 1 : 0) + cloudDiags.length;
                         return (
                             '<article class="lb-acc-card' + (isOpen ? " is-open" : "") + '" data-lb-card="' + r.id + '">' +
                             '<div class="lb-acc-head">' +
@@ -6631,7 +7852,8 @@
                             '<span class="lb-acc-meta">' +
                             '<span class="status-text ' + (r.status === "Completed" ? "status-text--done" : "status-text--draft") + '">' + esc(r.status) + '</span>' +
                             '<span>·</span><span>' + esc(dayBadgeText) + '</span>' +
-                            (r.diagram && r.diagram.enabled ? '<span>·</span><span>B&amp;W Diagram</span>' : "") +
+                            (relatedVn.length ? '<span>·</span><span>' + relatedVn.length + ' voice ' + (relatedVn.length === 1 ? "note" : "notes") + '</span>' : "") +
+                            (totalDiags ? '<span>·</span><span>' + totalDiags + ' ' + (totalDiags === 1 ? "diagram" : "diagrams") + '</span>' : "") +
                             '</span></span>' +
                             '<span class="lb-acc-toggle-label"><span data-lb-tlabel="' + r.id + '">' + (isOpen ? "Collapse" : "Expand") + '</span>' + ICONS.chevronDown + '</span>' +
                             '</button></div>' +
@@ -6665,14 +7887,11 @@
                                 (r.challenges ? '<div><span class="summary-label">Challenges &amp; lessons</span><p style="font-size: 0.85rem;">' + esc(r.challenges) + "</p></div>" : "") +
                                 "</div>" :
                                 "") +
-                            (relatedVn.length ?
-                                '<div><span class="summary-label" style="margin-bottom: 0.45rem;">Previously attached voice notes</span><div class="audio-list" data-lb-audio="' + r.id + '">' +
-                                relatedVn.map(function(v) { return renderAudioCardMarkup(v); }).join("") +
-                                "</div></div>" :
-                                "") +
+                            '<div class="weekly-voice-slot" data-wk-voice-slot="' + esc(r.id) + '"></div>' +
+                            '<div class="weekly-diag-slot" data-wk-diag-slot="' + esc(r.id) + '"></div>' +
                             ((r.attachments || []).length ?
                                 '<div><span class="summary-label" style="margin-bottom: 0.35rem;">Supporting attachments</span><div class="attach-list">' +
-                                r.attachments.map(function(a) { return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + "</span></div>"; }).join("") +
+                                r.attachments.map(function(a) { return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + (a.cloudBacked ? " · Cloud" : "") + "</span></div>"; }).join("") +
                                 "</div></div>" :
                                 "") +
                             '<div class="lb-acc-footer-actions">' +
@@ -6771,26 +7990,52 @@
                     if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_e) { /* ignore */ } }
                 });
             }
+
+            function hydrateWeekCardSlots(weekId) {
+                const rec = state.data.siwes.logbook.find(function(x) { return x.id === weekId; });
+                if (!rec) return;
+                const vSlot = main.querySelector('[data-wk-voice-slot="' + weekId + '"]');
+                if (vSlot && !vSlot.dataset.mounted) {
+                    vSlot.dataset.mounted = "1";
+                    mountWeeklyVoiceSection(vSlot, rec, function() { renderSiwesLogbook(); });
+                }
+                const dSlot = main.querySelector('[data-wk-diag-slot="' + weekId + '"]');
+                if (dSlot && !dSlot.dataset.mounted) {
+                    dSlot.dataset.mounted = "1";
+                    mountWeeklyDiagramSuggestionsSection(dSlot, rec, function() { renderSiwesLogbook(); });
+                }
+            }
+
+            // Immediately mount slots inside already-expanded week cards
+            rows.forEach(function(r) {
+                if (expandedLogbookWeeks.has(r.id)) hydrateWeekCardSlots(r.id);
+            });
+
             main.querySelectorAll("[data-toggle-lb]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
                     const id = btn.getAttribute("data-toggle-lb");
                     const card = main.querySelector('[data-lb-card="' + id + '"]');
                     const lbl = main.querySelector('[data-lb-tlabel="' + id + '"]');
                     const willOpen = !expandedLogbookWeeks.has(id);
-                    if (willOpen) expandedLogbookWeeks.add(id);
-                    else expandedLogbookWeeks.delete(id);
+                    if (willOpen) {
+                        expandedLogbookWeeks.add(id);
+                        hydrateWeekCardSlots(id);
+                    } else {
+                        expandedLogbookWeeks.delete(id);
+                    }
                     if (card) card.classList.toggle("is-open", willOpen);
                     if (lbl) lbl.textContent = willOpen ? "Collapse" : "Expand";
                     btn.setAttribute("aria-expanded", String(willOpen));
                 });
             });
             const eb = document.getElementById("empty-lb-btn");
-            if (eb) eb.addEventListener("click", function() { editingLogbookId = null;
+            if (eb) eb.addEventListener("click", function() {
+                editingLogbookId = null;
                 draftAttachments = [];
                 draftVoiceIds = [];
                 showLogbookForm = true;
-                renderSiwesLogbook(); });
-            main.querySelectorAll("[data-lb-audio]").forEach(function(el) { bindAudioCards(el, "siwes", { onChanged: renderSiwesLogbook }); });
+                renderSiwesLogbook();
+            });
             main.querySelectorAll("[data-edit-lb]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     editingLogbookId = b.getAttribute("data-edit-lb");
@@ -6946,13 +8191,12 @@
         function openEvidenceModal(key) {
             const isSiwesEv = key === "siwes";
             const weeks = isSiwesEv ?
-                (state.data.siwes.logbook || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); }) :
-                [];
+                (state.data.siwes.logbook || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); }) : [];
             const wrap = document.createElement("div");
             wrap.innerHTML =
                 '<form class="modal-form" id="ev-form">' +
                 '<div class="field"><label class="field-label" for="ev-title">Evidence title</label><input class="input" id="ev-title" type="text" required /></div>' +
-                '<div class="field"><label class="field-label" for="ev-file">Choose file</label><input class="input" id="ev-file" type="file" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
+                '<div class="field"><label class="field-label" for="ev-file">Choose file' + (authUser ? " (uploaded privately to your KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
                 (isSiwesEv ?
                     '<div class="field"><label class="field-label" for="ev-week">Link to logbook week (optional)</label><select class="select" id="ev-week"><option value="">Not linked yet</option>' +
                     weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
@@ -6962,36 +8206,75 @@
                 '<div class="modal-footer"><button class="btn btn-primary" type="submit" id="ev-save-btn">Save evidence</button></div></form>';
             const modal = openModal({ title: "Attach evidence", content: wrap });
             const fb = wrap.querySelector("#ev-upload-feedback");
-            wrap.querySelector("#ev-form").addEventListener("submit", function(e) {
+            wrap.querySelector("#ev-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
                 const file = wrap.querySelector("#ev-file").files[0];
                 const saveBtn = wrap.querySelector("#ev-save-btn");
                 const weekEl = wrap.querySelector("#ev-week");
                 const linkedWeek = weekEl && weekEl.value ? Number(weekEl.value) : null;
-                const commit = function(url, fallbackNote) {
+                const evTitle = wrap.querySelector("#ev-title").value.trim();
+                const evNote = wrap.querySelector("#ev-note").value.trim();
+
+                const commitLocal = function(url, fallbackNote, cloudFile) {
+                    const isImg = Boolean((file && (file.type || "").indexOf("image/") === 0) || (cloudFile && String(cloudFile.mime_type || "").indexOf("image/") === 0));
                     const entry = {
                         id: uid("ev"),
-                        title: wrap.querySelector("#ev-title").value.trim(),
+                        fileId: cloudFile ? cloudFile.id : undefined,
+                        bucketName: cloudFile ? cloudFile.bucket_name : undefined,
+                        storagePath: cloudFile ? cloudFile.storage_path : undefined,
+                        mimeType: cloudFile ? cloudFile.mime_type : (file ? file.type : ""),
+                        cloudBacked: Boolean(cloudFile),
+                        signedUrl: cloudFile ? (cloudFile.signedUrl || "") : "",
+                        title: evTitle,
                         fileName: file ? file.name : "manual-record.txt",
                         fileSize: file ? formatFileSize(file.size) : "",
-                        fileType: file && (file.type || "").indexOf("image/") === 0 ? "image" : (url ? "image" : "document"),
+                        fileType: isImg ? "image" : (url ? "image" : "document"),
                         linkedWeek: linkedWeek,
-                        note: wrap.querySelector("#ev-note").value.trim() || fallbackNote || "Supporting record",
+                        note: evNote || fallbackNote || "Supporting record",
                         date: todayIso(),
-                        previewUrl: url || "",
+                        previewUrl: cloudFile ? "" : (url || ""),
                     };
                     state.data[key].evidence.unshift(entry);
                     if (!writeState(state) && entry.previewUrl) {
                         entry.previewUrl = "";
-                        entry.note = entry.note + " (Preview omitted: browser storage limit reached; full file storage requires backend integration.)";
+                        entry.note = entry.note + " (Preview omitted due to browser storage limit.)";
                         writeState(state);
                         toast("Evidence saved without inline preview due to browser storage limit.", "info");
                     } else {
-                        toast("Evidence saved.", "success");
+                        toast(cloudFile ? "Evidence uploaded to cloud storage." : "Evidence saved.", "success");
                     }
+                    scheduleCloudWorkspaceSync();
                     modal.close();
                     renderView();
                 };
+
+                if (file && authUser && !state.isSample) {
+                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                    showInlineUploadProgress(fb, 10, "Preparing private upload for " + file.name + "...");
+                    try {
+                        const upRes = await uploadFileToCloudStorage(file, {
+                            category: "evidence",
+                            service: key,
+                            weekNumber: linkedWeek,
+                            caption: evTitle || evNote || file.name,
+                        }, function(p) {
+                            showInlineUploadProgress(fb, p, p < 100 ? "Uploading " + file.name + " (" + p + "%)..." : "Confirming upload...", p === 100 ? "is-success" : "");
+                        });
+                        if (!upRes.ok || !upRes.file) {
+                            showInlineUploadProgress(fb, 100, upRes.error || "Upload failed. Try again.", "is-error");
+                            toast(upRes.error || "Could not upload evidence.", "error");
+                            return;
+                        }
+                        commitLocal("", "", upRes.file);
+                    } catch (err) {
+                        showInlineUploadProgress(fb, 100, (err && err.message) || "Upload failed.", "is-error");
+                        toast((err && err.message) || "Could not upload evidence.", "error");
+                    } finally {
+                        if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                    }
+                    return;
+                }
+
                 if (file) {
                     if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
                     showInlineUploadProgress(fb, 15, "Reading " + file.name + "...");
@@ -6999,19 +8282,19 @@
                     if (isImg) {
                         readFileWithProgress(file, {
                             onProgress: function(p) { showInlineUploadProgress(fb, p, p < 100 ? "Reading image (" + p + "%)..." : "Saving evidence...", p === 100 ? "is-success" : ""); },
-                            onDone: function(dataUrl) { commit(dataUrl); },
+                            onDone: function(dataUrl) { commitLocal(dataUrl); },
                             onError: function() {
                                 showInlineUploadProgress(fb, 100, "Could not preview image; saving file details instead.", "is-error");
                                 if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
-                                commit("", "File reference saved (preview unavailable in browser).");
+                                commitLocal("", "File reference saved (preview unavailable in browser).");
                             },
                         });
                     } else {
                         showInlineUploadProgress(fb, 100, "File attached locally (" + formatFileSize(file.size) + ").", "is-success");
-                        commit("");
+                        commitLocal("");
                     }
                 } else {
-                    commit("");
+                    commitLocal("");
                 }
             });
         }
@@ -7024,19 +8307,48 @@
 
             if (!isSiwesEv) {
                 main.innerHTML =
-                    '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">Evidence</h1><p class="view-subtitle">Supporting photos and documents stored locally in this browser.</p></div></div>' +
+                    '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">Evidence</h1><p class="view-subtitle">' + (authUser ? "Supporting photos and documents stored privately in your KOLEVO cloud storage." : "Supporting photos and documents stored locally in this browser.") + '</p></div></div>' +
                     (allItems.length ?
                         '<div class="evidence-grid">' + allItems.map(function(it) {
-                            return '<article class="evidence-card"><div class="evidence-preview">' + (it.previewUrl ? '<img src="' + esc(it.previewUrl) + '" alt="' + esc(it.title) + '" referrerpolicy="no-referrer" />' : ICONS.image) + '</div><div><p class="entry-title">' + esc(it.title) + '</p><p class="field-hint">' + esc(it.note) + '</p><p class="field-hint" style="margin-top: 0.3rem;">' + esc(it.fileName) + ' · ' + esc(formatDate(it.date)) + '</p></div><div style="display: flex; justify-content: flex-end;"><button class="inline-action inline-action--danger" type="button" data-del-ev="' + it.id + '">Remove</button></div></article>';
+                            const imgSrc = it.signedUrl || it.previewUrl || "";
+                            const showImg = Boolean(imgSrc && (it.fileType === "image" || /^data:image\//i.test(imgSrc)));
+                            return '<article class="evidence-card"><div class="evidence-preview">' + (showImg ? '<img src="' + esc(imgSrc) + '" alt="' + esc(it.title) + '" referrerpolicy="no-referrer" />' : ICONS.image) + '</div><div><p class="entry-title">' + esc(it.title) + '</p><p class="field-hint">' + esc(it.note) + '</p><p class="field-hint" style="margin-top: 0.3rem;">' + esc(it.fileName) + (it.cloudBacked ? " · Cloud" : "") + ' · ' + esc(formatDate(it.date)) + '</p></div><div style="display: flex; justify-content: flex-end; gap: 0.5rem;">' +
+                                (it.fileId && authUser ? '<button class="inline-action" type="button" data-open-ev="' + esc(it.id) + '">Download</button>' : "") +
+                                '<button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(it.id) + '">Remove</button></div></article>';
                         }).join("") + "</div>" :
                         renderEmpty("No evidence attached", "Attach sketches, signed sheets, or reference photos here.", "Attach first item", "empty-ev-btn")) +
                     "</div>";
                 const eb = document.getElementById("empty-ev-btn");
                 if (eb) eb.addEventListener("click", function() { openEvidenceModal(key); });
+                main.querySelectorAll("[data-open-ev]").forEach(function(b) {
+                    b.addEventListener("click", async function() {
+                        const it = state.data[key].evidence.find(function(x) { return x.id === b.getAttribute("data-open-ev"); });
+                        if (!it || !it.fileId) return;
+                        const url = await fetchFreshSignedUrl(it.fileId);
+                        if (!url) { toast("Could not retrieve download link.", "error"); return; }
+                        it.signedUrl = url;
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = it.fileName || "evidence";
+                        a.target = "_blank";
+                        a.rel = "noopener noreferrer";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                    });
+                });
                 main.querySelectorAll("[data-del-ev]").forEach(function(b) {
                     b.addEventListener("click", function() {
                         const id = b.getAttribute("data-del-ev");
-                        confirmAction("Remove evidence?", "Delete this evidence item permanently from local browser storage?", "Remove", function() {
+                        const item = state.data[key].evidence.find(function(x) { return x.id === id; });
+                        confirmAction("Remove evidence?", "Delete this evidence item permanently" + (item && item.fileId ? " from cloud storage" : " from local browser storage") + "?", "Remove", async function() {
+                            if (item && item.fileId && authUser) {
+                                const delRes = await deleteCloudFile(item.fileId);
+                                if (!delRes.ok) {
+                                    toast(delRes.error || "Could not remove file from cloud storage.", "error");
+                                    return;
+                                }
+                            }
                             state.data[key].evidence = state.data[key].evidence.filter(function(x) { return x.id !== id; });
                             saveAndRefresh();
                             toast("Evidence removed.");
@@ -7089,6 +8401,8 @@
                 '</div>' +
                 (filtered.length ?
                     '<div class="evidence-grid">' + filtered.map(function(it) {
+                        const imgSrc = it.signedUrl || it.previewUrl || "";
+                        const showImg = Boolean(imgSrc && (it.fileType === "image" || /^data:image\//i.test(imgSrc)));
                         const weekSelect = weeks.length ?
                             '<select class="select" data-ev-link="' + esc(it.id) + '" style="margin-top: 0.45rem; font-size: 0.78rem; padding: 0.3rem 0.5rem;">' +
                             '<option value="">Unlinked</option>' +
@@ -7098,12 +8412,14 @@
                             '</select>' :
                             "";
                         return '<article class="evidence-card">' +
-                            '<div class="evidence-preview">' + (it.previewUrl ? '<img src="' + esc(it.previewUrl) + '" alt="' + esc(it.title) + '" referrerpolicy="no-referrer" />' : ICONS.image) + '</div>' +
+                            '<div class="evidence-preview">' + (showImg ? '<img src="' + esc(imgSrc) + '" alt="' + esc(it.title) + '" referrerpolicy="no-referrer" />' : ICONS.image) + '</div>' +
                             '<div style="flex: 1;"><p class="entry-title">' + esc(it.title) + '</p><p class="field-hint">' + esc(it.note) + '</p>' +
-                            '<p class="field-hint" style="margin-top: 0.25rem;">' + esc(it.fileName) + ' · ' + esc(formatDate(it.date)) + '</p>' +
+                            '<p class="field-hint" style="margin-top: 0.25rem;">' + esc(it.fileName) + (it.cloudBacked ? " · Cloud" : "") + ' · ' + esc(formatDate(it.date)) + '</p>' +
                             '<p class="ev-link-line' + (it.linkedWeek ? "" : " is-unlinked") + '">' + (it.linkedWeek ? "Linked to Week " + esc(it.linkedWeek) : "Not linked to a week") + '</p>' +
                             weekSelect +
-                            '</div><div style="display: flex; justify-content: flex-end;"><button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(it.id) + '">Remove</button></div></article>';
+                            '</div><div style="display: flex; justify-content: flex-end; gap: 0.5rem;">' +
+                            (it.fileId && authUser ? '<button class="inline-action" type="button" data-open-ev="' + esc(it.id) + '">Download</button>' : "") +
+                            '<button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(it.id) + '">Remove</button></div></article>';
                     }).join("") + "</div>" :
                     renderEmpty(allItems.length ? "No matching items" : "No evidence attached", allItems.length ? "Try clearing your search or switching filters." : "Attach sketches, signed sheets, or site photos here and link them to your weekly entries.", allItems.length ? "" : "Attach first item", "empty-ev-btn")) +
                 "</div>";
@@ -7139,13 +8455,41 @@
                     renderEvidence(key);
                 });
             });
+            main.querySelectorAll("[data-open-ev]").forEach(function(b) {
+                b.addEventListener("click", async function() {
+                    const it = state.data.siwes.evidence.find(function(x) { return x.id === b.getAttribute("data-open-ev"); });
+                    if (!it || !it.fileId) return;
+                    const url = await fetchFreshSignedUrl(it.fileId);
+                    if (!url) { toast("Could not retrieve download link.", "error"); return; }
+                    it.signedUrl = url;
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = it.fileName || "evidence";
+                    a.target = "_blank";
+                    a.rel = "noopener noreferrer";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                });
+            });
             main.querySelectorAll("[data-ev-link]").forEach(function(sel) {
-                sel.addEventListener("change", function() {
+                sel.addEventListener("change", async function() {
                     const id = sel.getAttribute("data-ev-link");
                     const item = state.data.siwes.evidence.find(function(x) { return x.id === id; });
                     if (item) {
                         item.linkedWeek = sel.value ? Number(sel.value) : null;
+                        if (item.fileId && authUser) {
+                            const token = await getAuthBearerToken();
+                            if (token) {
+                                await fetch("./api/files/" + encodeURIComponent(item.fileId), {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                                    body: JSON.stringify({ weekNumber: item.linkedWeek }),
+                                }).catch(function() { /* non-fatal */ });
+                            }
+                        }
                         writeState(state);
+                        scheduleCloudWorkspaceSync();
                         toast(item.linkedWeek ? "Linked to Week " + item.linkedWeek + "." : "Unlinked evidence.", "success");
                         renderEvidence(key);
                     }
@@ -7154,7 +8498,15 @@
             main.querySelectorAll("[data-del-ev]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const id = b.getAttribute("data-del-ev");
-                    confirmAction("Remove evidence?", "Delete this evidence item permanently from local browser storage?", "Remove", function() {
+                    const item = state.data[key].evidence.find(function(x) { return x.id === id; });
+                    confirmAction("Remove evidence?", "Delete this evidence item permanently" + (item && item.fileId ? " from cloud storage" : " from local browser storage") + "?", "Remove", async function() {
+                        if (item && item.fileId && authUser) {
+                            const delRes = await deleteCloudFile(item.fileId);
+                            if (!delRes.ok) {
+                                toast(delRes.error || "Could not remove file from cloud storage.", "error");
+                                return;
+                            }
+                        }
                         state.data[key].evidence = state.data[key].evidence.filter(function(x) { return x.id !== id; });
                         saveAndRefresh();
                         toast("Evidence removed.");
@@ -7420,8 +8772,12 @@
                     return '<button class="chapter-btn' + (c.id === sel.id ? " is-active" : "") + '" type="button" data-ch="' + c.id + '"><span>' + esc(c.title) + '</span><span class="mono" style="font-size: 0.72rem;">' + wc + "w</span></button>";
                 }).join("") + '</div><div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(sel.title) + '</h2><span class="meta-line"><span id="report-wc">' + words + ' words</span>' + (sel.updatedAt ? '<span class="meta-sep">·</span><span>Saved ' + esc(formatDate(sel.updatedAt)) + "</span>" : "") + '</span></div><div class="panel-body">' + siwesBuilderHtml + '<textarea class="textarea" id="report-editor" style="min-height: 280px;" placeholder="Start writing...">' + esc(sel.content) + '</textarea><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;"><button class="btn btn-secondary" type="button" id="report-save-btn">Save draft</button><button class="btn btn-pdf" type="button" id="report-export-footer">Export PDF</button></div></div></div></div></div>';
 
-            main.querySelectorAll("[data-ch]").forEach(function(b) { b.addEventListener("click", function() { activeChapter[key] = b.getAttribute("data-ch");
-                    renderReports(key); }); });
+            main.querySelectorAll("[data-ch]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    activeChapter[key] = b.getAttribute("data-ch");
+                    renderReports(key);
+                });
+            });
             const ed = document.getElementById("report-editor");
 
             function syncReportWc() {
@@ -7581,10 +8937,12 @@
                 }
             }
 
-            document.getElementById("report-save-btn").addEventListener("click", function() { sel.content = ed.value;
+            document.getElementById("report-save-btn").addEventListener("click", function() {
+                sel.content = ed.value;
                 sel.updatedAt = todayIso();
                 saveAndRefresh();
-                toast("Chapter draft saved.", "success"); });
+                toast("Chapter draft saved.", "success");
+            });
             document.getElementById("report-download-pdf").addEventListener("click", function() {
                 sel.content = ed.value;
                 writeState(state);
@@ -7624,8 +8982,15 @@
                 "</div>";
             const eb = document.getElementById("empty-rm-btn");
             if (eb) eb.addEventListener("click", function() { openReminderModal(key); });
-            main.querySelectorAll("[data-toggle-rm]").forEach(function(chk) { chk.addEventListener("change", function() { const it = items.find(function(x) { return x.id === chk.getAttribute("data-toggle-rm"); }); if (it) { it.done = chk.checked;
-                        saveAndRefresh(); } }); });
+            main.querySelectorAll("[data-toggle-rm]").forEach(function(chk) {
+                chk.addEventListener("change", function() {
+                    const it = items.find(function(x) { return x.id === chk.getAttribute("data-toggle-rm"); });
+                    if (it) {
+                        it.done = chk.checked;
+                        saveAndRefresh();
+                    }
+                });
+            });
             main.querySelectorAll("[data-del-rm]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const id = b.getAttribute("data-del-rm");
@@ -7642,8 +9007,10 @@
             const items = state.data.projects.items;
             if (!items.length) return null;
             let f = items.find(function(p) { return p.id === state.data.projects.activeProjectId; });
-            if (!f) { f = items[0];
-                state.data.projects.activeProjectId = f.id; }
+            if (!f) {
+                f = items[0];
+                state.data.projects.activeProjectId = f.id;
+            }
             return f;
         }
 
@@ -7701,8 +9068,12 @@
             if (pdfBtn) pdfBtn.addEventListener("click", function() { exportServicePdf("projects", this); });
             const eb = document.getElementById("empty-pl-btn");
             if (eb) eb.addEventListener("click", openProjectModal);
-            main.querySelectorAll("[data-sel-prj]").forEach(function(b) { b.addEventListener("click", function() { state.data.projects.activeProjectId = b.getAttribute("data-sel-prj");
-                    saveAndRefresh(); }); });
+            main.querySelectorAll("[data-sel-prj]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    state.data.projects.activeProjectId = b.getAttribute("data-sel-prj");
+                    saveAndRefresh();
+                });
+            });
             main.querySelectorAll("[data-del-prj]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const id = b.getAttribute("data-del-prj");
@@ -7733,10 +9104,15 @@
         function renderProjectsTasks() {
             const prj = getActiveProject();
             setCrumb("Project Collaboration", "Tasks");
-            setQuickAction(prj ? "Add task" : "New project", function() { if (prj) openTaskModal(prj);
-                else openProjectModal(); });
-            if (!prj) { main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project first.", "Create project", "empty-pt-btn") + "</div>";
-                document.getElementById("empty-pt-btn").addEventListener("click", openProjectModal); return; }
+            setQuickAction(prj ? "Add task" : "New project", function() {
+                if (prj) openTaskModal(prj);
+                else openProjectModal();
+            });
+            if (!prj) {
+                main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project first.", "Create project", "empty-pt-btn") + "</div>";
+                document.getElementById("empty-pt-btn").addEventListener("click", openProjectModal);
+                return;
+            }
             const tasks = state.data.projects.tasks.filter(function(t) { return t.projectId === prj.id; });
             main.innerHTML =
                 '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Tasks</h1><p class="view-subtitle">' + esc(prj.title) + "</p></div></div>" +
@@ -7748,8 +9124,15 @@
                             return '<div class="kanban-card"><p class="kanban-card-title">' + esc(t.title) + '</p><p class="field-hint">' + esc(t.owner) + (t.due ? " · " + esc(formatDate(t.due)) : "") + '</p><div class="kanban-card-actions"><button class="inline-action" type="button" data-mv-tk="' + t.id + '" data-next="' + next + '">' + (col === "Done" ? "Reopen" : "Move → " + next) + '</button><button class="inline-action inline-action--danger" type="button" data-del-tk="' + t.id + '">Delete</button></div></div>';
                         }).join("") : '<p class="field-hint">Empty</p>') + "</div>";
                 }).join("") + "</div></div>";
-            main.querySelectorAll("[data-mv-tk]").forEach(function(b) { b.addEventListener("click", function() { const t = state.data.projects.tasks.find(function(x) { return x.id === b.getAttribute("data-mv-tk"); }); if (t) { t.status = b.getAttribute("data-next");
-                        saveAndRefresh(); } }); });
+            main.querySelectorAll("[data-mv-tk]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const t = state.data.projects.tasks.find(function(x) { return x.id === b.getAttribute("data-mv-tk"); });
+                    if (t) {
+                        t.status = b.getAttribute("data-next");
+                        saveAndRefresh();
+                    }
+                });
+            });
             main.querySelectorAll("[data-del-tk]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const id = b.getAttribute("data-del-tk");
@@ -7766,8 +9149,11 @@
             const prj = getActiveProject();
             setCrumb("Project Collaboration", "Collaboration");
             setQuickAction(null, null);
-            if (!prj) { main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project to collaborate.", "Create project", "empty-pc-btn") + "</div>";
-                document.getElementById("empty-pc-btn").addEventListener("click", openProjectModal); return; }
+            if (!prj) {
+                main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project to collaborate.", "Create project", "empty-pc-btn") + "</div>";
+                document.getElementById("empty-pc-btn").addEventListener("click", openProjectModal);
+                return;
+            }
             const posts = state.data.projects.discussions.filter(function(d) { return d.projectId === prj.id; });
             main.innerHTML =
                 '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Collaboration</h1><p class="view-subtitle">' + esc(prj.title) + "</p></div></div>" +
@@ -7776,12 +9162,16 @@
                 '</div></div><div class="panel"><div class="panel-head"><h2 class="panel-title">Members</h2></div><div class="panel-body"><ul style="display: grid; gap: 0.6rem; margin-bottom: 1rem;">' +
                 prj.members.map(function(m) { return '<li style="display: flex; align-items: center; gap: 0.6rem;"><span class="avatar" style="width: 30px; height: 30px; font-size: 0.7rem;">' + esc(getInitials(m)) + '</span><span>' + esc(m) + "</span></li>"; }).join("") +
                 '</ul><form id="mem-form" style="display: flex; gap: 0.5rem;"><input class="input" id="mem-name" type="text" placeholder="Add teammate" required /><button class="btn btn-secondary btn-sm" type="submit">Add</button></form></div></div></div></div>';
-            document.getElementById("disc-form").addEventListener("submit", function(e) { e.preventDefault();
+            document.getElementById("disc-form").addEventListener("submit", function(e) {
+                e.preventDefault();
                 state.data.projects.discussions.unshift({ id: uid("dc"), projectId: prj.id, author: state.account.fullName, date: "Just now", message: document.getElementById("disc-msg").value.trim() });
-                saveAndRefresh(); });
-            document.getElementById("mem-form").addEventListener("submit", function(e) { e.preventDefault();
+                saveAndRefresh();
+            });
+            document.getElementById("mem-form").addEventListener("submit", function(e) {
+                e.preventDefault();
                 prj.members.push(document.getElementById("mem-name").value.trim());
-                saveAndRefresh(); });
+                saveAndRefresh();
+            });
         }
 
         function formatMsgTimestamp(iso) {
@@ -8101,11 +9491,15 @@
             });
 
             const cancelReply = document.getElementById("br-cancel-reply");
-            if (cancelReply) cancelReply.addEventListener("click", function() { brainstormReplyTo = null;
-                renderBrainstormingRoom(); });
+            if (cancelReply) cancelReply.addEventListener("click", function() {
+                brainstormReplyTo = null;
+                renderBrainstormingRoom();
+            });
             const cancelEdit = document.getElementById("br-cancel-edit");
-            if (cancelEdit) cancelEdit.addEventListener("click", function() { brainstormEditingId = null;
-                renderBrainstormingRoom(); });
+            if (cancelEdit) cancelEdit.addEventListener("click", function() {
+                brainstormEditingId = null;
+                renderBrainstormingRoom();
+            });
 
             main.querySelectorAll("[data-br-rm-att]").forEach(function(b) {
                 b.addEventListener("click", function() {
@@ -8204,9 +9598,12 @@
         function renderSimpleProjectFeed(type, title, subtitle, btnLabel) {
             const prj = getActiveProject();
             setCrumb("Project Collaboration", title);
-            if (!prj) { setQuickAction("New project", openProjectModal);
+            if (!prj) {
+                setQuickAction("New project", openProjectModal);
                 main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project first.", "Create project", "empty-pf-btn") + "</div>";
-                document.getElementById("empty-pf-btn").addEventListener("click", openProjectModal); return; }
+                document.getElementById("empty-pf-btn").addEventListener("click", openProjectModal);
+                return;
+            }
             const addFn = function() {
                 const wrap = document.createElement("div");
                 wrap.innerHTML = '<form class="modal-form" id="fd-form"><div class="field"><label class="field-label" for="fd-t">Title</label><input class="input" id="fd-t" type="text" required /></div><div class="field"><label class="field-label" for="fd-b">Details</label><textarea class="textarea" id="fd-b" required></textarea></div><div class="modal-footer"><button class="btn btn-coral" type="submit">Save</button></div></form>';
@@ -8265,12 +9662,21 @@
                 const name = document.getElementById("pf-name").value.trim();
                 const email = document.getElementById("pf-email").value.trim();
                 const user = document.getElementById("pf-user").value.trim();
-                if (name.length < 2) { err.textContent = "Enter your full name (at least 2 characters).";
-                    err.hidden = false; return; }
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = "Enter a valid email address.";
-                    err.hidden = false; return; }
-                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) { err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
-                    err.hidden = false; return; }
+                if (name.length < 2) {
+                    err.textContent = "Enter your full name (at least 2 characters).";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    err.textContent = "Enter a valid email address.";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) {
+                    err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
+                    err.hidden = false;
+                    return;
+                }
                 const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
                 window.KOLEVO_UI.setButtonLoading(btn, true);
                 setSaveStatus(status, "saving", "Saving changes...");
@@ -8278,6 +9684,7 @@
                     state.account.fullName = name;
                     if (!authUser) state.account.email = email;
                     state.account.username = user;
+                    let emailHint = "";
                     if (authUser) {
                         const res = await syncProfileToServer(true);
                         if (!res.ok) {
@@ -8286,11 +9693,12 @@
                             toast(res.error || "Couldn't save profile. Try again.", "error");
                             return;
                         }
+                        emailHint = formatEmailNotifyHint(res.syncMeta);
                     }
                     writeState(state);
                     syncIdentity();
-                    setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
-                    toast(authUser ? "Profile saved." : "Profile saved locally.", "success");
+                    setSaveStatus(status, "saved", (authUser ? "Saved successfully" : "Saved locally in this browser") + emailHint);
+                    toast((authUser ? "Profile saved." : "Profile saved locally.") + emailHint, "success");
                 } finally {
                     window.KOLEVO_UI.setButtonLoading(btn, false);
                 }
@@ -8372,6 +9780,50 @@
             });
         }
 
+        function fetchImageUrlToDataUrl(url) {
+            return new Promise(function(resolve) {
+                if (!url || !/^https:\/\//i.test(url)) { resolve(null); return; }
+                fetch(url, { mode: "cors", cache: "no-store" })
+                    .then(function(res) {
+                        if (!res.ok) throw new Error("fetch failed");
+                        return res.blob();
+                    })
+                    .then(function(blob) {
+                        if (!blob || !blob.type || blob.type.indexOf("image/") !== 0 || blob.size > 4000000) {
+                            resolve(null);
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = function() {
+                            const raw = typeof reader.result === "string" ? reader.result : "";
+                            if (/^data:image\/(png|jpeg|jpg);base64,/i.test(raw)) {
+                                resolve(raw);
+                            } else {
+                                // Convert webp/gif to PNG via canvas for jsPDF compatibility
+                                const img = new Image();
+                                img.onload = function() {
+                                    try {
+                                        const c = document.createElement("canvas");
+                                        c.width = img.naturalWidth || 800;
+                                        c.height = img.naturalHeight || 600;
+                                        const ctx = c.getContext("2d");
+                                        ctx.fillStyle = "#ffffff";
+                                        ctx.fillRect(0, 0, c.width, c.height);
+                                        ctx.drawImage(img, 0, 0);
+                                        resolve(c.toDataURL("image/jpeg", 0.9));
+                                    } catch (_e) { resolve(null); }
+                                };
+                                img.onerror = function() { resolve(null); };
+                                img.src = raw;
+                            }
+                        };
+                        reader.onerror = function() { resolve(null); };
+                        reader.readAsDataURL(blob);
+                    })
+                    .catch(function() { resolve(null); });
+            });
+        }
+
         function getSavedDiagramSvg(diagram) {
             if (!diagram || !diagram.enabled) return "";
             if (diagram.customSpec && Array.isArray(diagram.customSpec.nodes) && diagram.customSpec.nodes.length) {
@@ -8401,10 +9853,10 @@
             const prj = serviceKey === "projects" ? getActiveProject() : null;
             const exportDate = formatAcademicDate(todayIso()) || formatDate(todayIso());
             const duration = isSiwes || serviceKey === "swep" ?
-                computeTrainingDuration(setup.startDate, setup.endDate) :
-                { valid: false, label: "", rangeLabel: "" };
+                computeTrainingDuration(setup.startDate, setup.endDate) : { valid: false, label: "", rangeLabel: "" };
 
             const selectedDiagramWeekIds = Array.isArray(opts.diagramWeekIds) ? new Set(opts.diagramWeekIds) : null;
+            const selectedCloudDiagramIds = Array.isArray(opts.cloudDiagramIds) ? new Set(opts.cloudDiagramIds) : null;
             const selectedEvidenceIds = Array.isArray(opts.evidenceIds) ? new Set(opts.evidenceIds) : null;
             const selectedVoiceIds = Array.isArray(opts.voiceIds) ? new Set(opts.voiceIds) : null;
             const selectedTranscriptIds = Array.isArray(opts.transcriptIds) ? new Set(opts.transcriptIds) : null;
@@ -8413,8 +9865,9 @@
             const includeInstStamp = opts.includeInstitutionalStamp !== false;
             const polishedByWeek = opts.polishedSummaries && typeof opts.polishedSummaries === "object" ? opts.polishedSummaries : {};
 
-            // Pre-rasterise actual saved technical diagrams (BOTH custom AI specs & template diagrams)
+            // Pre-rasterise actual saved technical diagrams (BOTH custom AI specs, saved cloud diagrams & template diagrams — NEVER unsaved suggestions)
             const siwesDiagramAssets = {};
+            const siwesCloudDiagramAssets = [];
             if (isSiwes) {
                 const dWeeks = (state.data.siwes.logbook || []).slice().sort(function(a, b) {
                     return (Number(a.week) || 0) - (Number(b.week) || 0);
@@ -8435,19 +9888,56 @@
                         }
                     }
                 }
+                const savedCloudDiags = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+                for (let ci = 0; ci < savedCloudDiags.length; ci += 1) {
+                    const cd = savedCloudDiags[ci];
+                    const cdAllowed = selectedCloudDiagramIds ?
+                        selectedCloudDiagramIds.has(cd.id) :
+                        (cd.include_in_pdf !== false);
+                    if (cdAllowed && cd.spec && Array.isArray(cd.spec.nodes) && cd.spec.nodes.length) {
+                        const svgStr = buildCustomDiagramSvg(cd.spec);
+                        const raster = await svgStringToPngWithSize(svgStr, 2);
+                        if (raster && raster.dataUrl && /^data:image\/png;base64,/i.test(raster.dataUrl)) {
+                            siwesCloudDiagramAssets.push({
+                                id: cd.id,
+                                weekNumber: cd.week_number || null,
+                                title: cd.title || "Technical Diagram",
+                                caption: cd.caption || "",
+                                raster: raster,
+                            });
+                        }
+                    }
+                }
             }
 
-            // Pre-measure selected evidence images for proportional scaling
+            // Pre-measure selected evidence images (supports inline base64 AND private Supabase Storage signed URLs)
             const evAll = (state.data[serviceKey] && state.data[serviceKey].evidence) || [];
             const evList = selectedEvidenceIds ?
                 evAll.filter(function(ev) { return selectedEvidenceIds.has(ev.id); }) :
                 evAll;
             const evImgDims = {};
+            const evImgDataUrls = {};
             for (let ei = 0; ei < evList.length; ei += 1) {
                 const ev = evList[ei];
+                let imgDataUrl = "";
                 if (ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl) && ev.previewUrl.length < 1800000) {
-                    const dims = await getImageDimensionsFromDataUrl(ev.previewUrl);
-                    if (dims) evImgDims[ev.id] = dims;
+                    imgDataUrl = ev.previewUrl;
+                } else if (ev.fileType === "image" && (ev.signedUrl || (ev.fileId && authUser))) {
+                    let remoteUrl = ev.signedUrl || "";
+                    if (!remoteUrl && ev.fileId && authUser) {
+                        remoteUrl = await fetchFreshSignedUrl(ev.fileId);
+                    }
+                    if (remoteUrl) {
+                        const fetched = await fetchImageUrlToDataUrl(remoteUrl);
+                        if (fetched) imgDataUrl = fetched;
+                    }
+                }
+                if (imgDataUrl) {
+                    const dims = await getImageDimensionsFromDataUrl(imgDataUrl);
+                    if (dims) {
+                        evImgDims[ev.id] = dims;
+                        evImgDataUrls[ev.id] = imgDataUrl;
+                    }
                 }
             }
 
@@ -8927,9 +10417,42 @@
                                 } catch (_dImgErr) {
                                     addParagraph("[Technical diagram omitted — could not embed for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
                                 }
-                            } else {
+                            }
+                            const wkCloudDiags = siwesCloudDiagramAssets.filter(function(cd) { return Number(cd.weekNumber) === Number(wk.week); });
+                            if (!diagAsset && !wkCloudDiags.length) {
                                 addParagraph("No technical diagram attached for Week " + wk.week + ".", { size: 7.9, italic: true, color: MUTED, after: 4 });
                             }
+                            wkCloudDiags.forEach(function(cd) {
+                                const maxW = 148;
+                                const maxH = 62;
+                                const ratio = cd.raster.width / Math.max(1, cd.raster.height);
+                                let drawW = maxW;
+                                let drawH = drawW / ratio;
+                                if (drawH > maxH) {
+                                    drawH = maxH;
+                                    drawW = drawH * ratio;
+                                }
+                                const boxX = ML + (CW - drawW) / 2;
+                                figureCount += 1;
+                                ensureSpace(drawH + 16);
+                                try {
+                                    doc.setDrawColor(40, 44, 62);
+                                    doc.setLineWidth(0.35);
+                                    doc.rect(boxX - 1.5, y - 0.5, drawW + 3, drawH + 3);
+                                    doc.addImage(cd.raster.dataUrl, "PNG", boxX, y + 1, drawW, drawH, undefined, "FAST");
+                                    doc.setFont("helvetica", "italic");
+                                    doc.setFontSize(8);
+                                    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                                    const diagLabel = "Figure " + figureCount + ": " + cd.title + (cd.caption ? " - " + cd.caption : "");
+                                    const capLines = doc.splitTextToSize(pdfSafe(diagLabel), CW - 4);
+                                    capLines.forEach(function(cl, cli) {
+                                        doc.text(cl, W / 2, y + drawH + 6.5 + cli * 3.6, { align: "center" });
+                                    });
+                                    y += drawH + 9 + Math.max(0, capLines.length - 1) * 3.6;
+                                } catch (_dImgErr) {
+                                    addParagraph("[Saved technical diagram omitted — could not embed for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
+                                }
+                            });
                         });
                     }
 
@@ -9014,11 +10537,12 @@
                             }
                             ensureSpace(dh + 16);
                             try {
-                                const fmt = /^data:image\/png/i.test(ev.previewUrl) ? "PNG" : "JPEG";
+                                const imgSrcUrl = evImgDataUrls[ev.id] || ev.previewUrl;
+                                const fmt = /^data:image\/png/i.test(imgSrcUrl) ? "PNG" : "JPEG";
                                 doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
                                 doc.setLineWidth(0.3);
                                 doc.rect(ML - 1, y - 0.5, dw + 2, dh + 2);
-                                doc.addImage(ev.previewUrl, fmt, ML, y + 0.5, dw, dh, undefined, "FAST");
+                                doc.addImage(imgSrcUrl, fmt, ML, y + 0.5, dw, dh, undefined, "FAST");
                                 figureCount += 1;
                                 doc.setFont("helvetica", "italic");
                                 doc.setFontSize(8);
@@ -9036,8 +10560,7 @@
                 // Voice-note references ONLY (no raw audio ever embedded)
                 const allVoices = (state.data[serviceKey] && state.data[serviceKey].voiceNotes) || [];
                 const voiceRefs = selectedVoiceIds ?
-                    allVoices.filter(function(v) { return selectedVoiceIds.has(v.id); }) :
-                    [];
+                    allVoices.filter(function(v) { return selectedVoiceIds.has(v.id); }) : [];
                 if (voiceRefs.length) {
                     addSubheading("4.2 Voice-Note References (Audio Excluded)");
                     addParagraph("Raw audio files are never embedded in PDF exports. Only labelled reference entries appear below.", { size: 8, italic: true, color: MUTED, after: 2.5 });
@@ -9284,6 +10807,9 @@
                 return (Number(a.week) || 0) - (Number(b.week) || 0);
             });
             const diagWeeks = weeks.filter(function(w) { return Boolean(w.diagram && w.diagram.enabled && getSavedDiagramSvg(w.diagram)); });
+            const cloudDiagList = (Array.isArray(siwes.savedDiagrams) ? siwes.savedDiagrams : []).filter(function(d) {
+                return d && d.spec && Array.isArray(d.spec.nodes) && d.spec.nodes.length;
+            });
             const evList = siwes.evidence || [];
             const voiceList = siwes.voiceNotes || [];
             const chapters = siwes.reportChapters || [];
@@ -9295,6 +10821,7 @@
             const polishState = {}; // wkKey -> { loading, text, error, approved }
 
             const selDiag = new Set(diagWeeks.filter(function(w) { return w.diagram.includeInPdf !== false; }).map(function(w) { return w.id || ("w" + w.week); }));
+            const selCloudDiag = new Set(cloudDiagList.filter(function(d) { return d.include_in_pdf !== false; }).map(function(d) { return d.id; }));
             const selEv = new Set(evList.map(function(ev) { return ev.id; }));
             const selVoice = new Set();
             const selTranscript = new Set();
@@ -9352,18 +10879,25 @@
                         '<button type="button" class="btn btn-secondary btn-sm" id="pdf-fix-placement">Edit placement details</button>' +
                         '</div>';
                 } else if (step === 2) {
-                    const diagHtml = diagWeeks.length ?
-                        '<div class="pdf-exp-list">' + diagWeeks.map(function(w) {
+                    const totalSavedDiags = diagWeeks.length + cloudDiagList.length;
+                    const totalSelDiags = selDiag.size + selCloudDiag.size;
+                    const diagHtml = totalSavedDiags ?
+                        '<div class="pdf-exp-list">' +
+                        diagWeeks.map(function(w) {
                             const wkKey = w.id || ("w" + w.week);
                             const isCustom = Boolean(w.diagram && w.diagram.customSpec && Array.isArray(w.diagram.customSpec.nodes) && w.diagram.customSpec.nodes.length);
                             const title = (w.diagram && (w.diagram.title || (w.diagram.customSpec && w.diagram.customSpec.title))) || ("Week " + w.week + " Technical Diagram");
-                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-diag="' + esc(wkKey) + '"' + (selDiag.has(wkKey) ? " checked" : "") + ' /><span><strong>Week ' + esc(w.week) + ': ' + esc(title) + '</strong> <span class="field-hint">(' + (isCustom ? "Custom diagram" : "Template diagram") + ')</span></span></label>';
-                        }).join("") + '</div>' :
-                        '<p class="field-hint">No saved technical diagrams found in your weekly logbook.</p>';
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-diag="' + esc(wkKey) + '"' + (selDiag.has(wkKey) ? " checked" : "") + ' /><span><strong>Week ' + esc(w.week) + ': ' + esc(title) + '</strong> <span class="field-hint">(' + (isCustom ? "Saved custom diagram" : "Saved template diagram") + ')</span></span></label>';
+                        }).join("") +
+                        cloudDiagList.map(function(d) {
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-cdiag="' + esc(d.id) + '"' + (selCloudDiag.has(d.id) ? " checked" : "") + ' /><span><strong>' + (d.week_number ? "Week " + esc(d.week_number) + ": " : "") + esc(d.title || "Saved diagram") + '</strong> <span class="field-hint">(Saved diagram)</span></span></label>';
+                        }).join("") +
+                        '</div>' :
+                        '<p class="field-hint">No saved technical diagrams found. Unsaved AI suggestions are never included in PDF exports.</p>';
 
                     const evHtml = evList.length ?
                         '<div class="pdf-exp-list">' + evList.map(function(ev) {
-                            const isImg = Boolean(ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl));
+                            const isImg = Boolean((ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl)) || (ev.fileType === "image" && (ev.signedUrl || ev.fileId)));
                             return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-ev="' + esc(ev.id) + '"' + (selEv.has(ev.id) ? " checked" : "") + ' /><span><strong>' + esc(ev.title || ev.fileName || "Evidence") + '</strong> <span class="field-hint">(' + (isImg ? "Image embedded" : "Listed as reference") + (ev.date ? " · " + esc(formatAcademicDate(ev.date) || ev.date) : "") + ')</span></span></label>';
                         }).join("") + '</div>' :
                         '<p class="field-hint">No supporting evidence files uploaded yet.</p>';
@@ -9387,7 +10921,7 @@
 
                     bodyHtml =
                         '<div style="display:grid;gap:1rem;">' +
-                        '<div><p class="field-label" style="margin-bottom:0.35rem;">Saved technical diagrams (' + selDiag.size + '/' + diagWeeks.length + ')</p>' + diagHtml + '</div>' +
+                        '<div><p class="field-label" style="margin-bottom:0.35rem;">Saved technical diagrams (' + totalSelDiags + '/' + totalSavedDiags + ')</p>' + diagHtml + '</div>' +
                         '<div><p class="field-label" style="margin-bottom:0.35rem;">Supporting evidence (' + selEv.size + '/' + evList.length + ')</p>' + evHtml + '</div>' +
                         '<div><p class="field-label" style="margin-bottom:0.35rem;">Voice-note references (' + selVoice.size + '/' + voiceList.length + ')</p>' + voiceHtml + '</div>' +
                         (chapHtml ? '<div><p class="field-label" style="margin-bottom:0.35rem;">Report chapters (' + selChapters.size + '/' + chapters.length + ')</p>' + chapHtml + '</div>' : "") +
@@ -9455,24 +10989,39 @@
                 const cancelBtn = document.getElementById("pdf-cancel-btn");
                 if (cancelBtn) cancelBtn.addEventListener("click", function() { modal.close(); });
                 const prevBtn = document.getElementById("pdf-prev-btn");
-                if (prevBtn) prevBtn.addEventListener("click", function() { step = Math.max(1, step - 1);
-                    renderModal(); });
+                if (prevBtn) prevBtn.addEventListener("click", function() {
+                    step = Math.max(1, step - 1);
+                    renderModal();
+                });
                 const nextBtn = document.getElementById("pdf-next-btn");
-                if (nextBtn) nextBtn.addEventListener("click", function() { step = Math.min(4, step + 1);
-                    renderModal(); });
+                if (nextBtn) nextBtn.addEventListener("click", function() {
+                    step = Math.min(4, step + 1);
+                    renderModal();
+                });
 
                 const fixAc = document.getElementById("pdf-fix-academic");
-                if (fixAc) fixAc.addEventListener("click", function() { modal.close();
-                    navigate("academic"); });
+                if (fixAc) fixAc.addEventListener("click", function() {
+                    modal.close();
+                    navigate("academic");
+                });
                 const fixPl = document.getElementById("pdf-fix-placement");
-                if (fixPl) fixPl.addEventListener("click", function() { modal.close();
-                    navigate("placement"); });
+                if (fixPl) fixPl.addEventListener("click", function() {
+                    modal.close();
+                    navigate("placement");
+                });
 
                 wrap.querySelectorAll("[data-pdf-diag]").forEach(function(el) {
                     el.addEventListener("change", function() {
                         const k = el.getAttribute("data-pdf-diag");
                         if (el.checked) selDiag.add(k);
                         else selDiag.delete(k);
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-cdiag]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-cdiag");
+                        if (el.checked) selCloudDiag.add(k);
+                        else selCloudDiag.delete(k);
                     });
                 });
                 wrap.querySelectorAll("[data-pdf-ev]").forEach(function(el) {
@@ -9486,8 +11035,10 @@
                     el.addEventListener("change", function() {
                         const k = el.getAttribute("data-pdf-voice");
                         if (el.checked) selVoice.add(k);
-                        else { selVoice.delete(k);
-                            selTranscript.delete(k); }
+                        else {
+                            selVoice.delete(k);
+                            selTranscript.delete(k);
+                        }
                         renderModal();
                     });
                 });
@@ -9559,6 +11110,7 @@
                         }
                         previewResult = await generateServicePdfResult("siwes", {
                             diagramWeekIds: Array.from(selDiag),
+                            cloudDiagramIds: Array.from(selCloudDiag),
                             evidenceIds: Array.from(selEv),
                             voiceIds: Array.from(selVoice),
                             transcriptIds: Array.from(selTranscript),
@@ -9689,6 +11241,7 @@
                     state.academic.level = nextLevel;
                     state.academic.matricId = nextMatric;
                     state.services = [primaryKey];
+                    let emailHint = "";
                     if (authUser) {
                         const res = await syncProfileToServer(true);
                         if (!res.ok) {
@@ -9698,12 +11251,13 @@
                             toast(res.error || "Couldn't save academic setup. Try again.", "error");
                             return;
                         }
+                        emailHint = formatEmailNotifyHint(res.syncMeta);
                     }
                     writeState(state);
                     syncIdentity();
                     renderSidebar();
-                    setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
-                    toast(authUser ? "Academic setup saved." : "Academic setup saved locally.", "success");
+                    setSaveStatus(status, "saved", (authUser ? "Saved successfully" : "Saved locally in this browser") + emailHint);
+                    toast((authUser ? "Academic setup saved." : "Academic setup saved locally.") + emailHint, "success");
                 } finally {
                     window.KOLEVO_UI.setButtonLoading(btn, false);
                 }
@@ -9810,6 +11364,7 @@
                             state.serviceSetup[k].endTime = document.getElementById("pl-" + k + "-ctime").value;
                             state.serviceSetup[k].workingDays = normalizeDays(state.serviceSetup[k].workingDays);
                         }
+                        let emailHint = "";
                         if (authUser) {
                             const res = await syncProfileToServer(true);
                             if (!res.ok) {
@@ -9818,10 +11373,11 @@
                                 toast(res.error || "Couldn't save placement details. Try again.", "error");
                                 return;
                             }
+                            emailHint = formatEmailNotifyHint(res.syncMeta);
                         }
                         writeState(state);
-                        setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
-                        toast(authUser ? "Placement saved." : "Placement saved locally.", "success");
+                        setSaveStatus(status, "saved", (authUser ? "Saved successfully" : "Saved locally in this browser") + emailHint);
+                        toast((authUser ? "Placement saved." : "Placement saved locally.") + emailHint, "success");
                     } finally {
                         window.KOLEVO_UI.setButtonLoading(btn, false);
                     }
@@ -9843,7 +11399,7 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
-                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Personal details, academic setup, placement details, and reminder preferences sync to your KOLEVO account. Uploaded photos, logbook entries, evidence files, and voice notes are stored in this browser unless synced separately." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
+                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Your profile, academic setup, placement details, logbook records, saved diagrams, evidence files, voice notes, and profile photo sync securely to your private KOLEVO cloud workspace and storage." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
                 '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
                 // 0. Quick links to Academic & Placement Setup (no extra sidebar pages)
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Academic &amp; placement setup</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
@@ -9858,10 +11414,10 @@
                 '<div class="settings-avatar-lg" id="set-avatar-preview">' + avatarMarkup + "</div>" +
                 '<div style="display: grid; gap: 0.45rem;">' +
                 '<p class="field-label">Profile photo</p>' +
-                '<p class="field-hint">' + (state.account.avatarDataUrl ? "Using your custom uploaded photo." : (effectiveAvatar ? "Showing your Google account photo. Upload a custom image to override it." : "Choose an image to display beside your name and messages.")) + '</p>' +
+                '<p class="field-hint">' + ((state.account.hasCustomAvatar || state.account.avatarDataUrl) ? "Using your custom uploaded photo." : (effectiveAvatar ? "Showing your Google account photo. Upload a custom image to override it." : "Choose an image to display beside your name and messages.")) + '</p>' +
                 '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
-                '<label class="btn btn-secondary btn-sm" style="cursor: pointer;">Upload photo<input id="set-photo-input" type="file" hidden /></label>' +
-                (state.account.avatarDataUrl ? '<button class="btn btn-secondary btn-sm" type="button" id="set-photo-remove" style="color: var(--coral-700);">Remove custom photo</button>' : "") +
+                '<label class="btn btn-secondary btn-sm" style="cursor: pointer;">Upload photo<input id="set-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden /></label>' +
+                ((state.account.hasCustomAvatar || state.account.avatarDataUrl) ? '<button class="btn btn-secondary btn-sm" type="button" id="set-photo-remove" style="color: var(--coral-700);">Remove custom photo</button>' : "") +
                 "</div>" +
                 '<div class="upload-feedback" id="set-photo-feedback" hidden></div></div></div>' +
                 '<form class="auth-form" id="set-profile-form" novalidate>' +
@@ -9913,7 +11469,7 @@
 
             // Profile photo handlers
             renderSettingsNavBindings();
-            document.getElementById("set-photo-input").addEventListener("change", function(e) {
+            document.getElementById("set-photo-input").addEventListener("change", async function(e) {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
                 const fb = document.getElementById("set-photo-feedback");
@@ -9921,6 +11477,41 @@
                     showInlineUploadProgress(fb, 100, "Selected file is not a supported browser image format.", "is-error");
                     toast("Choose an image file that your browser can display.", "error");
                     e.target.value = "";
+                    return;
+                }
+                if (authUser && !state.isSample) {
+                    showInlineUploadProgress(fb, 12, "Uploading profile photo...");
+                    try {
+                        const oldAvatarFileId = state.account.avatarFileId || "";
+                        const upRes = await uploadFileToCloudStorage(file, {
+                            category: "avatar",
+                            service: "account",
+                            caption: "Profile photo",
+                        }, function(p) {
+                            showInlineUploadProgress(fb, p, p < 100 ? "Uploading photo (" + p + "%)..." : "Updating profile...", p === 100 ? "is-success" : "");
+                        });
+                        if (!upRes.ok || !upRes.file) {
+                            showInlineUploadProgress(fb, 100, upRes.error || "Could not upload profile photo.", "is-error");
+                            toast(upRes.error || "Could not upload profile photo.", "error");
+                            return;
+                        }
+                        if (oldAvatarFileId && oldAvatarFileId !== upRes.file.id) {
+                            deleteCloudFile(oldAvatarFileId).catch(function() { /* non-fatal */ });
+                        }
+                        state.account.avatarFileId = upRes.file.id;
+                        state.account.avatarUrl = upRes.file.signedUrl || "";
+                        state.account.avatarDataUrl = "";
+                        state.account.hasCustomAvatar = true;
+                        writeState(state);
+                        syncIdentity();
+                        renderSettings();
+                        toast("Profile photo updated and synced.", "success");
+                    } catch (err) {
+                        showInlineUploadProgress(fb, 100, (err && err.message) || "Upload failed.", "is-error");
+                        toast((err && err.message) || "Could not upload profile photo.", "error");
+                    } finally {
+                        e.target.value = "";
+                    }
                     return;
                 }
                 showInlineUploadProgress(fb, 15, "Reading " + file.name + "...");
@@ -9937,7 +11528,7 @@
                             toast("Profile photo updated.", "success");
                         } else {
                             state.account.avatarDataUrl = prev;
-                            showInlineUploadProgress(fb, 100, "Browser storage could not hold this image. Cloud storage will support larger uploads.", "is-error");
+                            showInlineUploadProgress(fb, 100, "Browser storage could not hold this image. Sign in for cloud storage.", "is-error");
                         }
                     },
                     onError: function() {
@@ -9950,8 +11541,29 @@
 
             const rmPhotoBtn = document.getElementById("set-photo-remove");
             if (rmPhotoBtn) {
-                rmPhotoBtn.addEventListener("click", function() {
+                rmPhotoBtn.addEventListener("click", async function() {
+                    if (authUser && state.account.avatarFileId) {
+                        const delRes = await deleteCloudFile(state.account.avatarFileId);
+                        if (!delRes.ok) {
+                            toast(delRes.error || "Could not remove profile photo from storage.", "error");
+                            return;
+                        }
+                    } else if (authUser && state.account.hasCustomAvatar) {
+                        const token = await getAuthBearerToken();
+                        if (token) {
+                            const fRes = await fetch("./api/files?category=avatar", { headers: { Authorization: "Bearer " + token } }).catch(function() { return null; });
+                            const fData = fRes && fRes.ok ? await fRes.json().catch(function() { return {}; }) : {};
+                            if (Array.isArray(fData.files)) {
+                                for (let i = 0; i < fData.files.length; i++) {
+                                    await deleteCloudFile(fData.files[i].id).catch(function() { /* ignore */ });
+                                }
+                            }
+                        }
+                    }
                     delete state.account.avatarDataUrl;
+                    delete state.account.avatarFileId;
+                    state.account.hasCustomAvatar = false;
+                    state.account.avatarUrl = authUser ? getSafeExternalAvatarUrl(authUser.imageUrl) : "";
                     writeState(state);
                     syncIdentity();
                     renderSettings();
@@ -9977,12 +11589,21 @@
                 const name = document.getElementById("set-name").value.trim();
                 const email = document.getElementById("set-email").value.trim();
                 const user = document.getElementById("set-user").value.trim();
-                if (name.length < 2) { err.textContent = "Enter your full name (at least 2 characters).";
-                    err.hidden = false; return; }
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = "Enter a valid email address.";
-                    err.hidden = false; return; }
-                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) { err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
-                    err.hidden = false; return; }
+                if (name.length < 2) {
+                    err.textContent = "Enter your full name (at least 2 characters).";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    err.textContent = "Enter a valid email address.";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) {
+                    err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
+                    err.hidden = false;
+                    return;
+                }
                 const btn = document.getElementById("set-profile-save");
                 const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
                 window.KOLEVO_UI.setButtonLoading(btn, true);
@@ -9991,6 +11612,7 @@
                     state.account.fullName = name;
                     if (!authUser) state.account.email = email;
                     state.account.username = user;
+                    let emailHint = "";
                     if (authUser) {
                         const res = await syncProfileToServer(true);
                         if (!res.ok) {
@@ -9999,11 +11621,12 @@
                             toast(res.error || "Couldn't save personal info. Try again.", "error");
                             return;
                         }
+                        emailHint = formatEmailNotifyHint(res.syncMeta);
                     }
                     writeState(state);
                     syncIdentity();
-                    setSaveStatus(status, "saved", authUser ? "Saved successfully" : "Saved locally in this browser");
-                    toast(authUser ? "Personal information saved." : "Personal information saved locally.", "success");
+                    setSaveStatus(status, "saved", (authUser ? "Saved successfully" : "Saved locally in this browser") + emailHint);
+                    toast((authUser ? "Personal information saved." : "Personal information saved locally.") + emailHint, "success");
                 } finally {
                     window.KOLEVO_UI.setButtonLoading(btn, false);
                 }
@@ -10030,14 +11653,26 @@
                 const np = pwNew.value;
                 const cf = document.getElementById("set-pw-confirm").value;
                 const requireCur = Boolean(curEl);
-                if (requireCur && !cur) { err.textContent = "Enter your current password.";
-                    err.hidden = false; return; }
-                if (np.length < 8) { err.textContent = "New password must be at least 8 characters.";
-                    err.hidden = false; return; }
-                if (np !== cf) { err.textContent = "New passwords do not match.";
-                    err.hidden = false; return; }
-                if (requireCur && np === cur) { err.textContent = "New password must differ from current password.";
-                    err.hidden = false; return; }
+                if (requireCur && !cur) {
+                    err.textContent = "Enter your current password.";
+                    err.hidden = false;
+                    return;
+                }
+                if (np.length < 8) {
+                    err.textContent = "New password must be at least 8 characters.";
+                    err.hidden = false;
+                    return;
+                }
+                if (np !== cf) {
+                    err.textContent = "New passwords do not match.";
+                    err.hidden = false;
+                    return;
+                }
+                if (requireCur && np === cur) {
+                    err.textContent = "New password must differ from current password.";
+                    err.hidden = false;
+                    return;
+                }
                 const btn = document.getElementById("set-pw-save");
                 window.KOLEVO_UI.setButtonLoading(btn, true);
                 if (auth && authUser) {

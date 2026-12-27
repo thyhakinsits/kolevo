@@ -1,26 +1,129 @@
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import express from 'express';
 import type {Request, Response, NextFunction} from 'express';
 import {createClient} from '@supabase/supabase-js';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {GoogleGenAI} from '@google/genai';
+import {
+  buildProfileUpdatedEmail,
+  buildSecurityEmail,
+  buildWelcomeEmail,
+  getEmailConfigStatus,
+  sendTransactionalEmail,
+} from './email.js';
 
 const ALLOWED_SERVICES = new Set(['siwes', 'swep', 'projects']);
-const AI_MODEL = 'gemini-helium';
+const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_AI_MODES = new Set([
   'logbook',
   'research',
   'diagram',
+  'diagram_suggest',
   'report',
   'progress',
   'academic',
   'dashboard_insight',
 ]);
-const AI_RATE_LIMIT_MAX = 20;
+const AI_RATE_LIMIT_MAX = 25;
 const AI_RATE_LIMIT_WINDOW_MS = 60_000;
+const AI_STREAM_TIMEOUT_MS = 38_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
   'user_id, email, full_name, username, avatar_url, role, institution, institution_type, department, level, matric_id, services, service_setup, settings, created_at, updated_at';
+
+const STORAGE_BUCKETS = {
+  avatar: 'kolevo-avatars',
+  evidence: 'kolevo-evidence',
+  attachment: 'kolevo-evidence',
+  voice_note: 'kolevo-voice-notes',
+  diagram: 'kolevo-diagrams',
+} as const;
+
+type FileCategory = keyof typeof STORAGE_BUCKETS;
+
+const CATEGORY_MAX_BYTES: Record<FileCategory, number> = {
+  avatar: 5 * 1024 * 1024,
+  evidence: 10 * 1024 * 1024,
+  attachment: 10 * 1024 * 1024,
+  voice_note: 15 * 1024 * 1024,
+  diagram: 2 * 1024 * 1024,
+};
+
+const CATEGORY_ALLOWED_MIMES: Record<FileCategory, Set<string>> = {
+  avatar: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
+  evidence: new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'application/pdf',
+    'text/plain',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ]),
+  attachment: new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'application/pdf',
+    'text/plain',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ]),
+  voice_note: new Set([
+    'audio/webm',
+    'audio/mp4',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/ogg',
+    'audio/aac',
+    'audio/x-m4a',
+    'audio/m4a',
+  ]),
+  diagram: new Set(['image/svg+xml', 'image/png']),
+};
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'audio/webm': 'webm',
+  'audio/mp4': 'm4a',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/aac': 'aac',
+  'audio/x-m4a': 'm4a',
+  'audio/m4a': 'm4a',
+};
+
+function getAiModel(): string {
+  const override = readEnv('GEMINI_MODEL');
+  return override || DEFAULT_AI_MODEL;
+}
 
 /* --------------------------------------------------------------------------
    Environment Variable Boundaries (Private keys stay strictly server-side)
@@ -81,7 +184,7 @@ export function getGeminiConfigStatus() {
     ok: true,
     configured: status === 'configured',
     status,
-    model: AI_MODEL,
+    model: getAiModel(),
     sdk: '@google/genai',
   };
 }
@@ -189,6 +292,8 @@ function buildAiSystemInstruction(mode: string, workspaceJson: string): string {
       'MODE: Technical Research. Use live web search grounding to answer technical, standards, workflow, safety, and terminology questions relevant to the student\'s SIWES placement. Distinguish clearly between researched reference facts and the student\'s own recorded logs.',
     diagram:
       'MODE: Diagram Studio. First briefly explain the technical workflow or system based on the student\'s description and grounded technical standards. Then ALWAYS include EXACTLY ONE valid fenced JSON block tagged ```diagram-json ... ``` matching this schema: {"title":"Short title","caption":"One-sentence caption","template":"flowchart"|"block"|"network"|"workshop","nodes":[{"id":"n1","label":"Step 1 (<=26 chars)","role":"input"|"process"|"decision"|"store"|"output"}],"edges":[{"from":"n1","to":"n2","label":"optional short label"}]}. Keep between 3 and 7 nodes, concise ITF-logbook-friendly black-and-white style labels, and NEVER invent personal equipment claims.',
+    diagram_suggest:
+      'MODE: Contextual Diagram Suggestions. Analyse ONLY the student\'s actual recorded activities for the selected week, their academic department/programme, and their placement organisation/unit. NEVER invent activities, tools, or systems that are not present in the provided records. Return ONLY ONE valid fenced JSON block tagged ```diagram-suggestions ... ``` containing an array of 1 to 4 genuinely relevant technical diagrams tailored to this week\'s activities. Schema: {"suggestions":[{"category":"e.g. System Architecture Diagram | Database ER Diagram | Data Flow Diagram | Process Flowchart | Network Topology Diagram | Use-Case Diagram | UML Activity Diagram | Sequence Diagram | Block Diagram | Workshop Layout","title":"Short specific title","relevantActivity":"Exact activity quoted/summarised from the student\'s week","whyRelevant":"1 concise sentence explaining why this diagram fits the student\'s department and activity","spec":{"title":"Short title","caption":"One-sentence figure caption","template":"flowchart"|"block"|"network"|"workshop","nodes":[{"id":"n1","label":"<=24 chars","role":"input"|"process"|"decision"|"store"|"output"}],"edges":[{"from":"n1","to":"n2","label":"optional"}]}}]}. Every node list must have 3 to 6 concise labels derived strictly from the recorded activities.',
     report:
       'MODE: Report Studio. Draft formal academic SIWES report chapters strictly grounded in the provided authenticated student records (academic profile, placement details, weekly logs, daily records, and referenced evidence). Insert clear [Student to confirm: ...] markers wherever required details are absent. Never fabricate metrics, results, or experiences.',
     progress:
@@ -607,7 +712,7 @@ export function createApiApp(): express.Express {
   });
 
   // Larger JSON body limit strictly for AI workspace context & cloud workspace sync
-  app.use(['/api/ai', '/api/workspace'], express.json({limit: '1mb'}));
+  app.use(['/api/ai', '/api/workspace', '/api/diagrams'], express.json({limit: '2mb'}));
   // Standard JSON parser for all other API routes
   app.use(express.json({limit: '256kb'}));
 
@@ -618,6 +723,31 @@ export function createApiApp(): express.Express {
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json(getPublicConfig());
   });
+
+  async function resolveProfileAvatarUrl(
+    supabaseAdmin: SupabaseClient,
+    profile: Record<string, unknown> | null,
+  ): Promise<Record<string, unknown> | null> {
+    if (!profile) return null;
+    const raw = typeof profile.avatar_url === 'string' ? profile.avatar_url.trim() : '';
+    const match = raw.match(/^storage:\/\/(kolevo-avatars)\/(.+)$/);
+    if (!match) return profile;
+    const bucket = match[1];
+    const objectPath = match[2];
+    const ownerId = String(profile.user_id || '');
+    if (!ownerId || !objectPath.startsWith(`${ownerId}/`)) return profile;
+    try {
+      const {data: signed} = await supabaseAdmin.storage
+        .from(bucket)
+        .createSignedUrl(objectPath, 3600);
+      if (signed?.signedUrl) {
+        return {...profile, avatar_url: signed.signedUrl, has_custom_avatar: true};
+      }
+    } catch {
+      // Fall back safely
+    }
+    return {...profile, avatar_url: null, has_custom_avatar: true};
+  }
 
   // ------------------------------------------------------------------------
   // 2. Authenticated User Profile Endpoints (Supabase Auth JWT verified)
@@ -654,6 +784,7 @@ export function createApiApp(): express.Express {
       if (!profile) {
         profile = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
       }
+      profile = await resolveProfileAvatarUrl(supabaseAdmin, profile);
 
       res.status(200).json({profile: profile || null});
     } catch {
@@ -728,9 +859,9 @@ export function createApiApp(): express.Express {
       }
 
       try {
-        let {data: existing, error: fetchErr} = await supabaseAdmin
+        const {data: existingData, error: fetchErr} = await supabaseAdmin
           .from('profiles')
-          .select('user_id, full_name, avatar_url, settings, service_setup, services')
+          .select(PROFILE_COLUMNS)
           .eq('user_id', authUser.id)
           .maybeSingle();
 
@@ -739,17 +870,14 @@ export function createApiApp(): express.Express {
           return;
         }
 
+        let existing: Record<string, unknown> | null = existingData
+          ? (existingData as unknown as Record<string, unknown>)
+          : null;
+
         if (!existing) {
           const linked = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
           if (linked) {
-            existing = {
-              user_id: String(linked.user_id || authUser.id),
-              full_name: typeof linked.full_name === 'string' ? linked.full_name : '',
-              avatar_url: typeof linked.avatar_url === 'string' ? linked.avatar_url : null,
-              settings: isPlainObject(linked.settings) ? linked.settings : {},
-              service_setup: isPlainObject(linked.service_setup) ? linked.service_setup : {},
-              services: Array.isArray(linked.services) ? linked.services : [],
-            };
+            existing = linked;
           }
         }
 
@@ -759,6 +887,7 @@ export function createApiApp(): express.Express {
             safeRow.full_name = authUser.fullName || 'Student';
           }
         } else {
+          // Preserve custom uploaded avatar stored in Supabase Storage or existing avatar_url
           if (existing.avatar_url && safeRow.avatar_url) {
             delete safeRow.avatar_url;
           }
@@ -796,7 +925,66 @@ export function createApiApp(): express.Express {
           return;
         }
 
-        res.status(200).json({profile: data});
+        // Compute which human-readable sections actually changed for confirmation email
+        const changedFields: string[] = [];
+        if (existing) {
+          const fieldLabels: Array<[string, string]> = [
+            ['full_name', 'Full name'],
+            ['username', 'Username'],
+            ['institution', 'Institution'],
+            ['institution_type', 'Institution type'],
+            ['department', 'Academic department'],
+            ['level', 'Academic level'],
+            ['matric_id', 'Matriculation / Student ID'],
+            ['services', 'Active workspace'],
+            ['service_setup', 'Placement details'],
+            ['settings', 'Preferences'],
+          ];
+          const prevRec = existing as Record<string, unknown>;
+          const nextRec = data as Record<string, unknown>;
+          for (const [col, label] of fieldLabels) {
+            if (col in safeRow) {
+              const prevNorm = JSON.stringify(prevRec[col] ?? null);
+              const nextNorm = JSON.stringify(nextRec[col] ?? null);
+              if (prevNorm !== nextNorm) {
+                changedFields.push(label);
+              }
+            }
+          }
+        }
+
+        // Send profile update confirmation ONLY after Supabase confirms the write AND fields actually changed
+        let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
+        const recipientEmail = String((data as Record<string, unknown>).email || authUser.email || '').trim();
+        if (existing && changedFields.length > 0 && recipientEmail) {
+          const minuteBucket = Math.floor(Date.now() / 60_000);
+          const diffHash = createHash('sha256')
+            .update(`${authUser.id}|${changedFields.join(',')}|${minuteBucket}`)
+            .digest('hex')
+            .slice(0, 24);
+          const tpl = buildProfileUpdatedEmail({
+            fullName: String((data as Record<string, unknown>).full_name || authUser.fullName || 'Student'),
+            changedFields,
+            updatedAt: new Date(),
+          });
+          const mailRes = await sendTransactionalEmail({
+            supabaseAdmin,
+            userId: authUser.id,
+            to: recipientEmail,
+            emailType: 'profile_updated',
+            idempotencyKey: `profile-upd:${diffHash}`,
+            subject: tpl.subject,
+            html: tpl.html,
+            text: tpl.text,
+          });
+          emailNotification = {sent: mailRes.sent, status: mailRes.status};
+        }
+
+        const resolvedProfile = await resolveProfileAvatarUrl(
+          supabaseAdmin,
+          data as Record<string, unknown>,
+        );
+        res.status(200).json({profile: resolvedProfile || data, changedFields, emailNotification});
       } catch {
         res.status(500).json({error: 'Could not save profile.'});
       }
@@ -824,6 +1012,31 @@ export function createApiApp(): express.Express {
       }
 
       try {
+        // Best-effort cleanup of user-owned objects in private Storage buckets
+        const {data: userFiles} = await supabaseAdmin
+          .from('workspace_files')
+          .select('bucket_name, storage_path')
+          .eq('user_id', authUser.id);
+        if (Array.isArray(userFiles) && userFiles.length > 0) {
+          const byBucket = new Map<string, string[]>();
+          for (const f of userFiles) {
+            const b = String(f.bucket_name || '');
+            const p = String(f.storage_path || '');
+            if (b && p.startsWith(`${authUser.id}/`)) {
+              const list = byBucket.get(b) || [];
+              list.push(p);
+              byBucket.set(b, list);
+            }
+          }
+          for (const [bucket, paths] of byBucket.entries()) {
+            try {
+              await supabaseAdmin.storage.from(bucket).remove(paths);
+            } catch {
+              // Non-fatal during account deletion
+            }
+          }
+        }
+
         const {error: dbErr} = await supabaseAdmin
           .from('profiles')
           .delete()
@@ -1123,7 +1336,8 @@ export function createApiApp(): express.Express {
         'Previous conversation context:\n' + transcript + '\n\nLatest student message:\n' + prompt;
     }
 
-    const useGoogleSearch = mode === 'research' || mode === 'diagram';
+    const activeModel = getAiModel();
+    const useGoogleSearch = mode === 'research';
     const systemInstruction = buildAiSystemInstruction(mode, workspaceJson);
 
     // Prepare SSE stream (no-transform prevents proxy compression/buffering)
@@ -1137,11 +1351,22 @@ export function createApiApp(): express.Express {
     }
 
     let clientAborted = false;
+    let timedOut = false;
     const upstreamAbort = new AbortController();
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      try {
+        upstreamAbort.abort();
+      } catch {
+        // ignore
+      }
+    }, AI_STREAM_TIMEOUT_MS);
+
     // Use res 'close' guarded by writableEnded so POST body consumption in Node 18+ never triggers a false abort.
     res.on('close', () => {
       if (!res.writableEnded) {
         clientAborted = true;
+        clearTimeout(timeoutId);
         try {
           upstreamAbort.abort();
         } catch {
@@ -1154,8 +1379,9 @@ export function createApiApp(): express.Express {
     let conversationId: string | null = incomingConvId;
     let persisted = false;
 
-    // Create/verify conversation row before streaming if persistence is available
-    if (supabaseAdmin && mode !== 'dashboard_insight') {
+    // Persist conversational modes only (not transient dashboard/diagram suggestion runs)
+    const shouldPersistConversation = mode !== 'dashboard_insight' && mode !== 'diagram_suggest';
+    if (supabaseAdmin && shouldPersistConversation) {
       try {
         if (conversationId) {
           const {data: owned, error: ownErr} = await supabaseAdmin
@@ -1203,7 +1429,7 @@ export function createApiApp(): express.Express {
     }
 
     writeSseEvent(res, 'meta', {
-      model: AI_MODEL,
+      model: activeModel,
       mode,
       conversationId,
       persisted,
@@ -1215,7 +1441,7 @@ export function createApiApp(): express.Express {
 
     try {
       const requestConfig: Record<string, unknown> = {
-        model: AI_MODEL,
+        model: activeModel,
         input: inputPayload,
         system_instruction: systemInstruction,
         stream: true,
@@ -1303,16 +1529,786 @@ export function createApiApp(): express.Express {
       });
     } catch (err) {
       if (!clientAborted) {
-        const mapped = extractGeminiError(err);
-        writeSseEvent(res, 'error', {
-          status: mapped.status,
-          code: mapped.code,
-          error: mapped.message,
-        });
+        if (timedOut) {
+          writeSseEvent(res, 'error', {
+            status: 504,
+            code: 'GEMINI_TIMEOUT',
+            error: 'KOLEVO AI timed out waiting for the model. Click Retry to try again.',
+          });
+        } else {
+          const mapped = extractGeminiError(err);
+          writeSseEvent(res, 'error', {
+            status: mapped.status,
+            code: mapped.code,
+            error: mapped.message,
+          });
+        }
       }
     } finally {
+      clearTimeout(timeoutId);
       if (!res.writableEnded) res.end();
     }
+  });
+
+  // ------------------------------------------------------------------------
+  // 5. Private Supabase Storage & File Metadata Endpoints
+  // ------------------------------------------------------------------------
+  app.post(
+    '/api/storage/upload-url',
+    requireSupabaseSession,
+    async (req: AuthenticatedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = req.authUser;
+      if (!authUser) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        res.status(503).json({error: 'Cloud storage is not configured on the server yet.'});
+        return;
+      }
+
+      const body = isPlainObject(req.body) ? req.body : {};
+      const rawCategory = cleanText(body.category, 32).toLowerCase() as FileCategory;
+      if (!(rawCategory in STORAGE_BUCKETS)) {
+        res.status(400).json({error: 'Unsupported file category.'});
+        return;
+      }
+      const bucket = STORAGE_BUCKETS[rawCategory];
+      const rawMime = cleanText(body.mimeType, 120).toLowerCase().split(';')[0].trim();
+      const mimeType = rawMime === 'audio/mp3' ? 'audio/mpeg' : rawMime;
+      if (!CATEGORY_ALLOWED_MIMES[rawCategory].has(mimeType) && !CATEGORY_ALLOWED_MIMES[rawCategory].has(rawMime)) {
+        res.status(400).json({error: `Unsupported file type (${rawMime || 'unknown'}) for ${rawCategory}.`});
+        return;
+      }
+      const fileSize = Number(body.fileSize) || 0;
+      const maxBytes = CATEGORY_MAX_BYTES[rawCategory];
+      if (fileSize <= 0 || fileSize > maxBytes) {
+        res.status(400).json({
+          error: `File size must be between 1 byte and ${Math.round(maxBytes / (1024 * 1024))} MB.`,
+        });
+        return;
+      }
+
+      const ext = MIME_TO_EXT[mimeType] || MIME_TO_EXT[rawMime] || 'bin';
+      const storagePath = `${authUser.id}/${rawCategory}/${randomUUID()}.${ext}`;
+
+      try {
+        const {data, error} = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUploadUrl(storagePath);
+        if (error || !data?.signedUrl) {
+          res.status(500).json({
+            error: 'Could not prepare secure upload URL. Ensure private Storage buckets migration has been run in Supabase.',
+          });
+          return;
+        }
+        res.status(200).json({
+          bucket,
+          storagePath,
+          signedUrl: data.signedUrl,
+          token: data.token,
+          mimeType,
+        });
+      } catch {
+        res.status(500).json({error: 'Could not prepare secure upload URL.'});
+      }
+    },
+  );
+
+  app.post(
+    '/api/files/confirm',
+    requireSupabaseSession,
+    async (req: AuthenticatedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = req.authUser;
+      if (!authUser) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        res.status(503).json({error: 'Cloud storage is not configured on the server yet.'});
+        return;
+      }
+
+      const body = isPlainObject(req.body) ? req.body : {};
+      const rawCategory = cleanText(body.category, 32).toLowerCase() as FileCategory;
+      if (!(rawCategory in STORAGE_BUCKETS)) {
+        res.status(400).json({error: 'Unsupported file category.'});
+        return;
+      }
+      const bucket = STORAGE_BUCKETS[rawCategory];
+      const storagePath = cleanText(body.storagePath, 400);
+      if (!storagePath.startsWith(`${authUser.id}/${rawCategory}/`) || storagePath.includes('..')) {
+        res.status(403).json({error: 'Invalid storage path for this user.'});
+        return;
+      }
+
+      const originalFilename = cleanText(body.originalFilename, 240) || 'file';
+      const mimeType = cleanText(body.mimeType, 120).toLowerCase().split(';')[0].trim() || 'application/octet-stream';
+      const fileSize = Math.max(0, Math.min(CATEGORY_MAX_BYTES[rawCategory], Math.round(Number(body.fileSize) || 0)));
+      const rawService = cleanText(body.service, 20).toLowerCase();
+      const service =
+        rawService === 'account' || ALLOWED_SERVICES.has(rawService) ? rawService : 'siwes';
+      const weekNumber =
+        body.weekNumber !== undefined && body.weekNumber !== null && Number(body.weekNumber) >= 1
+          ? Math.floor(Number(body.weekNumber))
+          : null;
+      const activityRef = cleanText(body.activityRef, 120) || null;
+      const caption = cleanText(body.caption, 400) || null;
+      const durationSec =
+        body.durationSec !== undefined && body.durationSec !== null && Number(body.durationSec) >= 0
+          ? Math.floor(Number(body.durationSec))
+          : null;
+
+      try {
+        // Confirm object exists under the authenticated user's folder
+        const parts = storagePath.split('/');
+        const fileName = parts.pop() || '';
+        const folder = parts.join('/');
+        const {data: listed, error: listErr} = await supabaseAdmin.storage
+          .from(bucket)
+          .list(folder, {limit: 100, search: fileName});
+        if (listErr || !Array.isArray(listed) || !listed.some((item) => item.name === fileName)) {
+          res.status(400).json({error: 'Uploaded file could not be verified in Storage.'});
+          return;
+        }
+
+        const {data: row, error: insertErr} = await supabaseAdmin
+          .from('workspace_files')
+          .insert({
+            user_id: authUser.id,
+            original_filename: originalFilename,
+            bucket_name: bucket,
+            storage_path: storagePath,
+            mime_type: mimeType,
+            file_size: fileSize,
+            category: rawCategory,
+            service,
+            week_number: weekNumber,
+            activity_ref: activityRef,
+            caption,
+            duration_sec: durationSec,
+          })
+          .select('*')
+          .single();
+
+        if (insertErr) {
+          if (isMissingTableError(insertErr)) {
+            res.status(503).json({
+              error: 'File metadata table is missing. Run the latest Supabase migration first.',
+            });
+            return;
+          }
+          res.status(500).json({error: 'Could not save file metadata.'});
+          return;
+        }
+
+        const {data: signed} = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUrl(storagePath, 3600);
+
+        if (rawCategory === 'avatar') {
+          await supabaseAdmin
+            .from('profiles')
+            .update({
+              avatar_url: `storage://${bucket}/${storagePath}`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', authUser.id);
+        }
+
+        res.status(200).json({
+          file: {
+            ...row,
+            signedUrl: signed?.signedUrl || '',
+          },
+        });
+      } catch {
+        res.status(500).json({error: 'Could not confirm uploaded file.'});
+      }
+    },
+  );
+
+  app.get('/api/files', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(200).json({files: [], persistence: 'local'});
+      return;
+    }
+
+    try {
+      let query = supabaseAdmin
+        .from('workspace_files')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('created_at', {ascending: false})
+        .limit(250);
+
+      const category = cleanText(req.query.category, 32).toLowerCase();
+      if (category && category in STORAGE_BUCKETS) {
+        query = query.eq('category', category);
+      }
+      const service = cleanText(req.query.service, 20).toLowerCase();
+      if (service && (service === 'account' || ALLOWED_SERVICES.has(service))) {
+        query = query.eq('service', service);
+      }
+      if (req.query.week && Number(req.query.week) >= 1) {
+        query = query.eq('week_number', Math.floor(Number(req.query.week)));
+      }
+
+      const {data: rows, error} = await query;
+      if (error) {
+        if (isMissingTableError(error)) {
+          res.status(200).json({files: [], persistence: 'local'});
+          return;
+        }
+        res.status(500).json({error: 'Could not load files.'});
+        return;
+      }
+
+      const list = Array.isArray(rows) ? rows : [];
+      const urlByPath = new Map<string, string>();
+      const pathsByBucket = new Map<string, string[]>();
+      for (const r of list) {
+        const b = String(r.bucket_name || '');
+        const p = String(r.storage_path || '');
+        if (b && p.startsWith(`${authUser.id}/`)) {
+          const arr = pathsByBucket.get(b) || [];
+          arr.push(p);
+          pathsByBucket.set(b, arr);
+        }
+      }
+      for (const [b, paths] of pathsByBucket.entries()) {
+        try {
+          const {data: signedArr} = await supabaseAdmin.storage.from(b).createSignedUrls(paths, 3600);
+          if (Array.isArray(signedArr)) {
+            for (const s of signedArr) {
+              if (s.path && s.signedUrl) urlByPath.set(`${b}:${s.path}`, s.signedUrl);
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      const files = list.map((r) => ({
+        ...r,
+        signedUrl: urlByPath.get(`${r.bucket_name}:${r.storage_path}`) || '',
+      }));
+
+      res.status(200).json({files, persistence: 'supabase'});
+    } catch {
+      res.status(500).json({error: 'Could not load files.'});
+    }
+  });
+
+  app.get(
+    '/api/files/:id/url',
+    requireSupabaseSession,
+    async (req: AuthenticatedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = req.authUser;
+      const fileId = String(req.params.id || '').trim();
+      if (!authUser) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      if (!UUID_RE.test(fileId)) {
+        res.status(400).json({error: 'Invalid file ID.'});
+        return;
+      }
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        res.status(503).json({error: 'Cloud storage is not configured.'});
+        return;
+      }
+      try {
+        const {data: row, error} = await supabaseAdmin
+          .from('workspace_files')
+          .select('id, bucket_name, storage_path, original_filename, mime_type')
+          .eq('id', fileId)
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({error: 'Could not retrieve file.'});
+          return;
+        }
+        if (!row) {
+          res.status(404).json({error: 'File not found.'});
+          return;
+        }
+        const {data: signed, error: signErr} = await supabaseAdmin.storage
+          .from(String(row.bucket_name))
+          .createSignedUrl(String(row.storage_path), 3600);
+        if (signErr || !signed?.signedUrl) {
+          res.status(500).json({error: 'Could not generate download URL.'});
+          return;
+        }
+        res.status(200).json({
+          signedUrl: signed.signedUrl,
+          originalFilename: row.original_filename,
+          mimeType: row.mime_type,
+        });
+      } catch {
+        res.status(500).json({error: 'Could not generate download URL.'});
+      }
+    },
+  );
+
+  app.patch(
+    '/api/files/:id',
+    requireSupabaseSession,
+    async (req: AuthenticatedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = req.authUser;
+      const fileId = String(req.params.id || '').trim();
+      if (!authUser) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      if (!UUID_RE.test(fileId)) {
+        res.status(400).json({error: 'Invalid file ID.'});
+        return;
+      }
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        res.status(503).json({error: 'Cloud storage is not configured.'});
+        return;
+      }
+      const body = isPlainObject(req.body) ? req.body : {};
+      const patch: Record<string, unknown> = {updated_at: new Date().toISOString()};
+      if (typeof body.caption === 'string') patch.caption = cleanText(body.caption, 400) || null;
+      if (typeof body.activityRef === 'string') patch.activity_ref = cleanText(body.activityRef, 120) || null;
+      if (body.weekNumber === null) {
+        patch.week_number = null;
+      } else if (body.weekNumber !== undefined && Number(body.weekNumber) >= 1) {
+        patch.week_number = Math.floor(Number(body.weekNumber));
+      }
+      if (typeof body.originalFilename === 'string') {
+        const cleanName = cleanText(body.originalFilename, 240);
+        if (cleanName) patch.original_filename = cleanName;
+      }
+
+      try {
+        const {data, error} = await supabaseAdmin
+          .from('workspace_files')
+          .update(patch)
+          .eq('id', fileId)
+          .eq('user_id', authUser.id)
+          .select('*')
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({error: 'Could not update file metadata.'});
+          return;
+        }
+        if (!data) {
+          res.status(404).json({error: 'File not found.'});
+          return;
+        }
+        res.status(200).json({file: data});
+      } catch {
+        res.status(500).json({error: 'Could not update file metadata.'});
+      }
+    },
+  );
+
+  app.delete(
+    '/api/files/:id',
+    requireSupabaseSession,
+    async (req: AuthenticatedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const authUser = req.authUser;
+      const fileId = String(req.params.id || '').trim();
+      if (!authUser) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      if (!UUID_RE.test(fileId)) {
+        res.status(400).json({error: 'Invalid file ID.'});
+        return;
+      }
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        res.status(503).json({error: 'Cloud storage is not configured.'});
+        return;
+      }
+
+      try {
+        const {data: existing, error: fetchErr} = await supabaseAdmin
+          .from('workspace_files')
+          .select('id, bucket_name, storage_path, category')
+          .eq('id', fileId)
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+        if (fetchErr) {
+          res.status(500).json({error: 'Could not verify file ownership.'});
+          return;
+        }
+        if (!existing) {
+          res.status(404).json({error: 'File not found.'});
+          return;
+        }
+
+        const bucket = String(existing.bucket_name || '');
+        const storagePath = String(existing.storage_path || '');
+        if (bucket && storagePath.startsWith(`${authUser.id}/`)) {
+          const {error: rmErr} = await supabaseAdmin.storage.from(bucket).remove([storagePath]);
+          if (rmErr) {
+            res.status(500).json({error: 'Could not remove file from cloud storage.'});
+            return;
+          }
+        }
+
+        const {error: delErr} = await supabaseAdmin
+          .from('workspace_files')
+          .delete()
+          .eq('id', fileId)
+          .eq('user_id', authUser.id);
+        if (delErr) {
+          res.status(500).json({error: 'Could not remove file record.'});
+          return;
+        }
+
+        if (existing.category === 'avatar') {
+          await supabaseAdmin
+            .from('profiles')
+            .update({avatar_url: authUser.avatarUrl || null, updated_at: new Date().toISOString()})
+            .eq('user_id', authUser.id);
+        }
+
+        res.status(200).json({deleted: true, id: fileId});
+      } catch {
+        res.status(500).json({error: 'Could not delete file.'});
+      }
+    },
+  );
+
+  // ------------------------------------------------------------------------
+  // 6. Saved Technical Diagrams Endpoints
+  // ------------------------------------------------------------------------
+  app.get('/api/diagrams', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(200).json({diagrams: [], persistence: 'local'});
+      return;
+    }
+    try {
+      let q = supabaseAdmin
+        .from('saved_diagrams')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('created_at', {ascending: false})
+        .limit(120);
+      if (req.query.week && Number(req.query.week) >= 1) {
+        q = q.eq('week_number', Math.floor(Number(req.query.week)));
+      }
+      const {data, error} = await q;
+      if (error) {
+        if (isMissingTableError(error)) {
+          res.status(200).json({diagrams: [], persistence: 'local'});
+          return;
+        }
+        res.status(500).json({error: 'Could not load saved diagrams.'});
+        return;
+      }
+      res.status(200).json({diagrams: data || [], persistence: 'supabase'});
+    } catch {
+      res.status(500).json({error: 'Could not load saved diagrams.'});
+    }
+  });
+
+  app.post('/api/diagrams', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      return;
+    }
+
+    const body = isPlainObject(req.body) ? req.body : {};
+    const title = cleanText(body.title, 140);
+    if (!title) {
+      res.status(400).json({error: 'Diagram title is required.'});
+      return;
+    }
+    const serviceRaw = cleanText(body.service, 20).toLowerCase();
+    const service = ALLOWED_SERVICES.has(serviceRaw) ? serviceRaw : 'siwes';
+    const weekNumber =
+      body.weekNumber !== undefined && body.weekNumber !== null && Number(body.weekNumber) >= 1
+        ? Math.floor(Number(body.weekNumber))
+        : null;
+    const svgContent = typeof body.svgContent === 'string' ? body.svgContent.trim() : '';
+    if (svgContent.length > 1_500_000) {
+      res.status(400).json({error: 'Diagram SVG exceeds size limit.'});
+      return;
+    }
+
+    let fileId: string | null = null;
+    try {
+      // Upload SVG directly to private Storage bucket server-side (SVGs are small text payloads)
+      if (svgContent && svgContent.startsWith('<svg')) {
+        const storagePath = `${authUser.id}/diagram/${randomUUID()}.svg`;
+        const svgBuffer = Buffer.from(svgContent, 'utf8');
+        const {error: upErr} = await supabaseAdmin.storage
+          .from(STORAGE_BUCKETS.diagram)
+          .upload(storagePath, svgBuffer, {
+            contentType: 'image/svg+xml',
+            upsert: false,
+          });
+        if (!upErr) {
+          const safeName = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || 'diagram'}.svg`;
+          const {data: fileRow} = await supabaseAdmin
+            .from('workspace_files')
+            .insert({
+              user_id: authUser.id,
+              original_filename: safeName,
+              bucket_name: STORAGE_BUCKETS.diagram,
+              storage_path: storagePath,
+              mime_type: 'image/svg+xml',
+              file_size: svgBuffer.length,
+              category: 'diagram',
+              service,
+              week_number: weekNumber,
+              caption: cleanText(body.caption, 400) || null,
+            })
+            .select('id')
+            .single();
+          if (fileRow && typeof fileRow.id === 'string') {
+            fileId = fileRow.id;
+          }
+        }
+      }
+
+      const {data: diagram, error: diagErr} = await supabaseAdmin
+        .from('saved_diagrams')
+        .insert({
+          user_id: authUser.id,
+          file_id: fileId,
+          service,
+          week_number: weekNumber,
+          week_ref: cleanText(body.weekRef, 80) || null,
+          diagram_type: cleanText(body.diagramType, 60) || 'flowchart',
+          title,
+          caption: cleanText(body.caption, 400) || null,
+          relevant_activity: cleanText(body.relevantActivity, 500) || null,
+          rationale: cleanText(body.rationale, 500) || null,
+          department_context: cleanText(body.departmentContext, 200) || null,
+          spec: isPlainObject(body.spec) ? body.spec : {},
+          include_in_pdf: body.includeInPdf !== false,
+        })
+        .select('*')
+        .single();
+
+      if (diagErr) {
+        if (isMissingTableError(diagErr)) {
+          res.status(503).json({
+            error: 'Saved diagrams table is missing. Run the latest Supabase migration first.',
+          });
+          return;
+        }
+        res.status(500).json({error: 'Could not save diagram.'});
+        return;
+      }
+
+      res.status(200).json({diagram});
+    } catch {
+      res.status(500).json({error: 'Could not save diagram.'});
+    }
+  });
+
+  app.patch('/api/diagrams/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    const diagId = String(req.params.id || '').trim();
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    if (!UUID_RE.test(diagId)) {
+      res.status(400).json({error: 'Invalid diagram ID.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      return;
+    }
+    const body = isPlainObject(req.body) ? req.body : {};
+    const patch: Record<string, unknown> = {updated_at: new Date().toISOString()};
+    if (typeof body.title === 'string' && body.title.trim()) patch.title = cleanText(body.title, 140);
+    if (typeof body.caption === 'string') patch.caption = cleanText(body.caption, 400) || null;
+    if (typeof body.includeInPdf === 'boolean') patch.include_in_pdf = body.includeInPdf;
+    if (isPlainObject(body.spec)) patch.spec = body.spec;
+
+    try {
+      const {data, error} = await supabaseAdmin
+        .from('saved_diagrams')
+        .update(patch)
+        .eq('id', diagId)
+        .eq('user_id', authUser.id)
+        .select('*')
+        .maybeSingle();
+      if (error) {
+        res.status(500).json({error: 'Could not update diagram.'});
+        return;
+      }
+      if (!data) {
+        res.status(404).json({error: 'Diagram not found.'});
+        return;
+      }
+      res.status(200).json({diagram: data});
+    } catch {
+      res.status(500).json({error: 'Could not update diagram.'});
+    }
+  });
+
+  app.delete('/api/diagrams/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    const diagId = String(req.params.id || '').trim();
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    if (!UUID_RE.test(diagId)) {
+      res.status(400).json({error: 'Invalid diagram ID.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      return;
+    }
+    try {
+      const {data: existing, error: fetchErr} = await supabaseAdmin
+        .from('saved_diagrams')
+        .select('id, file_id')
+        .eq('id', diagId)
+        .eq('user_id', authUser.id)
+        .maybeSingle();
+      if (fetchErr) {
+        res.status(500).json({error: 'Could not verify diagram ownership.'});
+        return;
+      }
+      if (!existing) {
+        res.status(404).json({error: 'Diagram not found.'});
+        return;
+      }
+
+      if (existing.file_id && typeof existing.file_id === 'string') {
+        const {data: fileRow} = await supabaseAdmin
+          .from('workspace_files')
+          .select('id, bucket_name, storage_path')
+          .eq('id', existing.file_id)
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+        if (fileRow && String(fileRow.storage_path || '').startsWith(`${authUser.id}/`)) {
+          await supabaseAdmin.storage
+            .from(String(fileRow.bucket_name))
+            .remove([String(fileRow.storage_path)]);
+          await supabaseAdmin
+            .from('workspace_files')
+            .delete()
+            .eq('id', String(fileRow.id))
+            .eq('user_id', authUser.id);
+        }
+      }
+
+      const {error: delErr} = await supabaseAdmin
+        .from('saved_diagrams')
+        .delete()
+        .eq('id', diagId)
+        .eq('user_id', authUser.id);
+      if (delErr) {
+        res.status(500).json({error: 'Could not delete diagram.'});
+        return;
+      }
+      res.status(200).json({deleted: true, id: diagId});
+    } catch {
+      res.status(500).json({error: 'Could not delete diagram.'});
+    }
+  });
+
+  // ------------------------------------------------------------------------
+  // 7. Transactional Email Endpoints (Resend — server-only, idempotent)
+  // ------------------------------------------------------------------------
+  app.get('/api/emails/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json(getEmailConfigStatus());
+  });
+
+  app.post('/api/emails/welcome', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser || !authUser.email) {
+      res.status(401).json({error: 'Authenticated email required.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    const tpl = buildWelcomeEmail({fullName: authUser.fullName || 'Student'});
+    const result = await sendTransactionalEmail({
+      supabaseAdmin,
+      userId: authUser.id,
+      to: authUser.email,
+      emailType: 'welcome',
+      idempotencyKey: `welcome:${authUser.id}`,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+    });
+    res.status(result.status === 'failed' ? 502 : 200).json(result);
+  });
+
+  app.post('/api/emails/security', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser || !authUser.email) {
+      res.status(401).json({error: 'Authenticated email required.'});
+      return;
+    }
+    const body = isPlainObject(req.body) ? req.body : {};
+    const event = cleanText(body.event, 40);
+    if (event !== 'password_changed' && event !== 'email_change_requested') {
+      res.status(400).json({error: 'Unsupported security email event.'});
+      return;
+    }
+    const bucket = Math.floor(Date.now() / 60_000);
+    const tpl = buildSecurityEmail({
+      fullName: authUser.fullName || 'Student',
+      event,
+      updatedAt: new Date(),
+    });
+    const result = await sendTransactionalEmail({
+      supabaseAdmin: getSupabaseAdmin(),
+      userId: authUser.id,
+      to: authUser.email,
+      emailType: event,
+      idempotencyKey: `${event}:${authUser.id}:${bucket}`,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+    });
+    res.status(result.status === 'failed' ? 502 : 200).json(result);
   });
 
   // Reject unknown API routes with JSON 404 (never fall through to HTML)
