@@ -604,6 +604,107 @@
         }
     }
 
+    /* ------------------------------------------------------------------------
+       Shared Onboarding & Single-Service Helpers
+       ------------------------------------------------------------------------ */
+    function getPrimaryServiceKey(services) {
+        if (!Array.isArray(services)) return "";
+        for (let i = 0; i < services.length; i++) {
+            const k = String(services[i] || "").trim().toLowerCase();
+            if (SERVICE_META[k]) return k;
+        }
+        return "";
+    }
+
+    function isAcademicComplete(acad) {
+        if (!acad || typeof acad !== "object") return false;
+        return Boolean(
+            String(acad.institution || "").trim() &&
+            String(acad.institutionType || acad.institution_type || "").trim() &&
+            String(acad.department || "").trim() &&
+            String(acad.level || "").trim() &&
+            String(acad.matricId || acad.matric_id || "").trim()
+        );
+    }
+
+    function isPlacementComplete(svcKey, serviceSetup) {
+        if (!svcKey || !SERVICE_META[svcKey]) return false;
+        if (svcKey === "projects") return true;
+        const s = serviceSetup && typeof serviceSetup === "object" ? serviceSetup[svcKey] : null;
+        if (!s || typeof s !== "object") return false;
+        const days = normalizeDays(s.workingDays);
+        return Boolean(
+            String(s.orgName || "").trim() &&
+            String(s.unit || "").trim() &&
+            String(s.orgAddress || "").trim() &&
+            String(s.startDate || "").trim() &&
+            String(s.endDate || "").trim() &&
+            days.length > 0 &&
+            String(s.startTime || "").trim() &&
+            String(s.endTime || "").trim()
+        );
+    }
+
+    function isLegacyProfileComplete(profile) {
+        if (!profile || typeof profile !== "object") return false;
+        const acad = {
+            institution: profile.institution,
+            institutionType: profile.institution_type,
+            department: profile.department,
+            level: profile.level,
+            matricId: profile.matric_id,
+        };
+        const primary = getPrimaryServiceKey(profile.services);
+        if (!primary || !isAcademicComplete(acad)) return false;
+        return isPlacementComplete(primary, profile.service_setup);
+    }
+
+    /**
+     * Returns 0 when onboarding is complete (user may enter dashboard).
+     * Otherwise returns the wizard step (2..5) where the user should resume.
+     */
+    function getOnboardingResumeStep(profile) {
+        if (!profile || typeof profile !== "object") return 2;
+        const settings = profile.settings && typeof profile.settings === "object" ? profile.settings : {};
+        if (settings.onboardingCompleted === true) return 0;
+        if (settings.onboardingCompleted !== false && isLegacyProfileComplete(profile)) return 0;
+
+        const primary = getPrimaryServiceKey(profile.services);
+        const hasServiceSelected = Boolean(primary && (settings.serviceSelected === true || String(profile.institution || "").trim()));
+        if (!hasServiceSelected) return 2;
+
+        const acad = {
+            institution: profile.institution,
+            institutionType: profile.institution_type,
+            department: profile.department,
+            level: profile.level,
+            matricId: profile.matric_id,
+        };
+        if (!isAcademicComplete(acad)) return 3;
+        if (!isPlacementComplete(primary, profile.service_setup)) return 4;
+        return 5;
+    }
+
+    async function routeAuthenticatedUser(auth, remember) {
+        setSessionActive(false, remember !== false);
+        if (!auth || typeof auth.fetchProfile !== "function") {
+            window.location.replace("./register.html?onboarding=1");
+            return;
+        }
+        try {
+            const profile = await auth.fetchProfile();
+            const resumeStep = getOnboardingResumeStep(profile);
+            if (resumeStep === 0) {
+                window.location.replace("./app.html");
+            } else {
+                window.location.replace("./register.html?onboarding=1");
+            }
+        } catch (_err) {
+            // Fall back to dashboard where auth/profile check runs cleanly.
+            window.location.replace("./app.html");
+        }
+    }
+
     function createEmptyWorkspaceData() {
         return {
             siwes: {
@@ -1033,9 +1134,8 @@
                 onPending: function(busy) {
                     googleSlot.classList.toggle("is-busy", Boolean(busy));
                 },
-                onSuccess: function() {
-                    setSessionActive(false, true);
-                    window.location.replace("./app.html");
+                onSuccess: async function() {
+                    await routeAuthenticatedUser(auth, true);
                 },
                 onError: function(err) {
                     showLoginError(auth.formatAuthError(err));
@@ -1077,8 +1177,7 @@
                         return;
                     }
                     if (cb.handled && cb.authenticated) {
-                        setSessionActive(false, true);
-                        window.location.replace("./app.html");
+                        await routeAuthenticatedUser(auth, true);
                         return;
                     }
                 } catch (err) {
@@ -1090,8 +1189,7 @@
                     return;
                 }
                 if (auth.isAuthenticated()) {
-                    setSessionActive(false, true);
-                    window.location.replace("./app.html");
+                    await routeAuthenticatedUser(auth, true);
                     return;
                 }
                 await mountLoginGoogleButton();
@@ -1163,8 +1261,7 @@
             try {
                 const result = await auth.signIn({ email: email, password: password });
                 if (result.status === "complete") {
-                    setSessionActive(false, rememberInput && rememberInput.checked);
-                    window.location.replace("./app.html");
+                    await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked);
                     return;
                 }
                 window.KOLEVO_UI.setButtonLoading(submitBtn, false);
@@ -1239,9 +1336,8 @@
                         const res = await auth.completePasswordReset({ email: resetEmail, code: code, password: newPw });
                         modal.close();
                         if (res.status === "complete") {
-                            toast("Password updated. Redirecting to your workspace.", "success");
-                            setSessionActive(false, true);
-                            window.location.replace("./app.html");
+                            toast("Password updated. Continuing to KOLEVO.", "success");
+                            await routeAuthenticatedUser(auth, true);
                             return;
                         }
                         toast("Password updated. Please sign in with your new password.", "success");
@@ -1283,212 +1379,27 @@
         const resendBtn = document.getElementById("resend-email-btn");
         const continueLoginBtn = document.getElementById("continue-to-login-btn");
         const createdHeading = document.getElementById("account-created-heading");
-        let registeredEmail = "";
-
-        async function mountRegisterGoogleButton() {
-            if (!auth || !googleSignupSlot || typeof auth.renderGoogleSignInButton !== "function") {
-                return { rendered: false, reason: "stale_auth_script" };
-            }
-            const gisResult = await auth.renderGoogleSignInButton({
-                container: googleSignupSlot,
-                context: "signup",
-                text: "continue_with",
-                getProfileDraft: function() {
-                    return {
-                        full_name: (draft && draft.account && draft.account.fullName) || "",
-                        username: (draft && draft.account && draft.account.username) || "",
-                        institution: (draft && draft.academic && draft.academic.institution) || "",
-                        institution_type: (draft && draft.academic && draft.academic.institutionType) || "",
-                        department: (draft && draft.academic && draft.academic.department) || "",
-                        level: (draft && draft.academic && draft.academic.level) || "",
-                        matric_id: (draft && draft.academic && draft.academic.matricId) || "",
-                        services: draft && Array.isArray(draft.services) ? draft.services.slice() : [],
-                        service_setup: draft && draft.serviceSetup ? draft.serviceSetup : null,
-                    };
-                },
-                onPending: function(busy) {
-                    googleSignupSlot.classList.toggle("is-busy", Boolean(busy));
-                },
-                onSuccess: function() {
-                    setSessionActive(false, true);
-                    window.location.replace("./app.html");
-                },
-                onError: function(err) {
-                    if (regAlertBox) {
-                        regAlertBox.textContent = auth.formatAuthError(err);
-                        regAlertBox.hidden = false;
-                    }
-                },
-                onCancel: function() {
-                    if (regAlertBox) {
-                        regAlertBox.textContent = "Google sign-in was cancelled. Click the button again to continue.";
-                        regAlertBox.hidden = false;
-                    }
-                },
-            });
-            if (gisResult && gisResult.rendered) {
-                googleSignupSlot.hidden = false;
-                if (googleSignupBtn) googleSignupBtn.hidden = true;
-            } else {
-                googleSignupSlot.hidden = true;
-                if (googleSignupBtn) googleSignupBtn.hidden = false;
-            }
-            return gisResult;
-        }
-
-        if (auth) {
-            auth.init().then(async function(status) {
-                if (!status.supabaseConfigured) {
-                    if (regConfigNotice) {
-                        regConfigNotice.textContent =
-                            "Authentication setup pending: configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY before creating real accounts.";
-                        regConfigNotice.hidden = false;
-                    }
-                    return;
-                }
-                if (!status.supabaseReady) {
-                    if (regAlertBox) {
-                        regAlertBox.textContent = status.error || "Could not initialize Supabase Auth.";
-                        regAlertBox.hidden = false;
-                    }
-                    return;
-                }
-                try {
-                    const cb = await auth.handleRedirectCallbackIfPresent();
-                    if (cb.handled && cb.authenticated) {
-                        setSessionActive(false, true);
-                        window.location.replace("./app.html");
-                        return;
-                    }
-                } catch (err) {
-                    if (regAlertBox) {
-                        regAlertBox.textContent = auth.formatAuthError(err);
-                        regAlertBox.hidden = false;
-                    }
-                    return;
-                }
-                if (auth.isAuthenticated()) {
-                    setSessionActive(false, true);
-                    window.location.replace("./app.html");
-                    return;
-                }
-                await mountRegisterGoogleButton();
-            });
-        }
-
-        if (googleSignupBtn) {
-            googleSignupBtn.addEventListener("click", async function() {
-                if (regAlertBox) regAlertBox.hidden = true;
-                if (!auth ||
-                    typeof auth.isGoogleConfigured !== "function" ||
-                    typeof auth.renderGoogleSignInButton !== "function"
-                ) {
-                    if (regAlertBox) {
-                        regAlertBox.textContent = "Your browser loaded an outdated authentication script. Please hard-refresh the page and try again.";
-                        regAlertBox.hidden = false;
-                    }
-                    return;
-                }
-                window.KOLEVO_UI.setButtonLoading(googleSignupBtn, true);
-                try {
-                    await auth.init();
-                    const result = await mountRegisterGoogleButton();
-                    if (result && result.rendered) {
-                        return;
-                    }
-                    if (regAlertBox) {
-                        if (result && result.reason === "missing_supabase") {
-                            regAlertBox.textContent = "Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to be configured.";
-                        } else if (result && result.reason === "supabase_error") {
-                            regAlertBox.textContent = result.error || "Could not initialize Supabase Auth.";
-                        } else if (result && result.reason === "missing_google_client_id") {
-                            regAlertBox.textContent = "Google sign-in is unavailable because /api/config did not return a valid googleClientId.";
-                        } else if (result && result.error && !/Could not load script|Timed out loading script/i.test(result.error)) {
-                            regAlertBox.textContent = result.error;
-                        } else {
-                            regAlertBox.textContent = "Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.";
-                        }
-                        regAlertBox.hidden = false;
-                    }
-                } finally {
-                    window.KOLEVO_UI.setButtonLoading(googleSignupBtn, false);
-                }
-            });
-        }
-
-        if (verifyBtn && verifyInput) {
-            verifyBtn.addEventListener("click", async function() {
-                if (verifyErr) verifyErr.hidden = true;
-                const emailForVerify = registeredEmail || (draft && draft.account && draft.account.email) || "";
-                window.KOLEVO_UI.setButtonLoading(verifyBtn, true);
-                try {
-                    const result = await auth.verifyEmailCode({
-                        email: emailForVerify,
-                        code: verifyInput.value,
-                    });
-                    if (result.status === "complete") {
-                        const localState = readState();
-                        if (localState) {
-                            try {
-                                await auth.syncProfile({
-                                    full_name: localState.account && localState.account.fullName,
-                                    username: localState.account && localState.account.username,
-                                    institution: localState.academic && localState.academic.institution,
-                                    institution_type: localState.academic && localState.academic.institutionType,
-                                    department: localState.academic && localState.academic.department,
-                                    level: localState.academic && localState.academic.level,
-                                    matric_id: localState.academic && localState.academic.matricId,
-                                    services: localState.services,
-                                    service_setup: localState.serviceSetup,
-                                    settings: localState.settings,
-                                });
-                            } catch (_syncErr) {
-                                // Dashboard bootstrap retries profile sync if server is momentarily unavailable.
-                            }
-                        }
-                        setSessionActive(false, true);
-                        toast("Email verified. Opening your workspace.", "success");
-                        window.location.replace("./app.html");
-                        return;
-                    }
-                    toast("Email verified. Please sign in to open your workspace.", "success");
-                    window.location.replace("./login.html");
-                } catch (err) {
-                    if (verifyErr) {
-                        verifyErr.textContent = auth.formatAuthError(err);
-                        verifyErr.hidden = false;
-                    }
-                } finally {
-                    window.KOLEVO_UI.setButtonLoading(verifyBtn, false);
-                }
-            });
-        }
-
-        if (resendBtn) {
-            resendBtn.addEventListener("click", async function() {
-                if (verifyErr) verifyErr.hidden = true;
-                const emailForResend = registeredEmail || (draft && draft.account && draft.account.email) || "";
-                try {
-                    await auth.resendEmailVerification(emailForResend);
-                    toast("A new verification email has been sent to " + emailForResend + ".", "success");
-                } catch (err) {
-                    if (verifyErr) {
-                        verifyErr.textContent = auth.formatAuthError(err);
-                        verifyErr.hidden = false;
-                    }
-                }
-            });
-        }
+        const onboardingSignoutNote = document.getElementById("onboarding-signout-note");
+        const onboardingUserEmail = document.getElementById("onboarding-user-email");
+        const onboardingSignoutBtn = document.getElementById("onboarding-signout-btn");
 
         const params = new URLSearchParams(window.location.search);
         const preselect = params.get("service");
+        const initialService = preselect && SERVICE_META[preselect] ? preselect : "";
+
+        let registeredEmail = "";
+        let authenticatedMode = false;
+        let activeUser = null;
+        let existingSettings = {};
+        let existingServiceSetup = {};
 
         const draft = {
             step: 1,
             maxReached: 1,
             account: { fullName: "", email: "", username: "", password: "", confirmPassword: "" },
+            selectedService: initialService,
+            serviceSelected: Boolean(initialService),
             academic: { institution: "", institutionType: "", department: "", level: "", matricId: "" },
-            services: preselect && SERVICE_META[preselect] ? [preselect] : [],
             // Empty workingDays initially so we NEVER assume Monday–Friday!
             serviceSetup: {
                 siwes: {
@@ -1530,21 +1441,22 @@
         const summaryContainer = document.getElementById("registration-summary");
         const stepButtons = Array.from(document.querySelectorAll("[data-step-nav]"));
         const stepSections = Array.from(document.querySelectorAll("[data-wizard-step]"));
-        const serviceButtons = Array.from(document.querySelectorAll(".service-option[data-service]"));
+        const serviceRadios = Array.from(document.querySelectorAll('input[name="selectedService"]'));
+        const serviceCards = Array.from(document.querySelectorAll(".service-option[data-service]"));
         const pwInput = document.getElementById("reg-password");
         const strengthMeter = document.getElementById("password-strength");
 
         const STEP_COPY = {
-            1: { label: "Step 1 of 4 · Account information", title: "Create your account", sub: "Fill in your details below to get started." },
-            2: { label: "Step 2 of 4 · Academic information", title: "Your academic profile", sub: "Select your institution or type it manually if not listed." },
-            3: { label: "Step 3 of 4 · Service selection", title: "Choose your active services", sub: "Select one or more workflows for your workspace." },
-            4: { label: "Step 4 of 4 · Service-specific setup", title: "Set up placement & working days", sub: "Choose the exact weekdays and hours you actually attend." },
-            5: { label: "Final review", title: "Review your details", sub: "Edit any section before submitting your registration." },
-            6: { label: "Complete", title: "Registration complete", sub: "Your demo account is ready. Please sign in to continue." },
+            1: { label: "Step 1 of 5 · Authentication", title: "Create your account", sub: "Continue with Google or register with your email and password." },
+            2: { label: "Step 2 of 5 · Service selection", title: "Choose your service", sub: "Select the single KOLEVO workflow for this account." },
+            3: { label: "Step 3 of 5 · Academic information", title: "Your academic profile", sub: "Search for your institution or type it manually." },
+            4: { label: "Step 4 of 5 · Placement information", title: "Placement & working schedule", sub: "Add your workplace details and actual working days." },
+            5: { label: "Step 5 of 5 · Confirm setup", title: "Review and confirm", sub: "Check your details before opening your dashboard." },
+            6: { label: "Email verification", title: "Verify your email", sub: "Confirm your email address to continue your setup." },
         };
 
         function clearErrors() {
-            alertBox.hidden = true;
+            if (alertBox) alertBox.hidden = true;
             document.querySelectorAll("[data-error-for]").forEach(function(el) {
                 el.hidden = true;
                 el.textContent = "";
@@ -1564,6 +1476,35 @@
             }
         }
 
+        function showOnboardingError(msg) {
+            if (regAlertBox) {
+                regAlertBox.textContent = msg;
+                regAlertBox.hidden = false;
+            }
+        }
+
+        function syncServiceSelectionUI() {
+            serviceRadios.forEach(function(radio) {
+                radio.checked = radio.value === draft.selectedService;
+            });
+            serviceCards.forEach(function(card) {
+                const key = card.getAttribute("data-service");
+                card.classList.toggle("is-selected", key === draft.selectedService);
+            });
+        }
+
+        serviceRadios.forEach(function(radio) {
+            radio.addEventListener("change", function() {
+                if (!radio.checked) return;
+                draft.selectedService = radio.value;
+                draft.serviceSelected = true;
+                syncServiceSelectionUI();
+                const sErr = document.getElementById("services-error");
+                if (sErr) sErr.hidden = true;
+            });
+        });
+        syncServiceSelectionUI();
+
         if (pwInput && strengthMeter) {
             pwInput.addEventListener("input", function() {
                 const pw = pwInput.value;
@@ -1581,32 +1522,164 @@
             document.getElementById("reg-inst-type")
         );
 
-        function syncServiceButtons() {
-            serviceButtons.forEach(function(btn) {
-                const sel = draft.services.includes(btn.getAttribute("data-service"));
-                btn.classList.toggle("is-selected", sel);
-                btn.setAttribute("aria-pressed", String(sel));
+        function hydrateDraftFromProfile(user, profile) {
+            activeUser = user || activeUser;
+            const p = profile && typeof profile === "object" ? profile : {};
+            const st = p.settings && typeof p.settings === "object" ? p.settings : {};
+            existingSettings = Object.assign({}, existingSettings, st);
+            existingServiceSetup = p.service_setup && typeof p.service_setup === "object" ? p.service_setup : {};
+
+            draft.account.fullName = p.full_name || (activeUser && activeUser.fullName) || draft.account.fullName || "";
+            draft.account.email = p.email || (activeUser && activeUser.email) || draft.account.email || "";
+            draft.account.username = p.username || (activeUser && activeUser.username) || draft.account.username || "";
+
+            const primary = getPrimaryServiceKey(p.services);
+            const profileHasExplicitService = Boolean(primary && (st.serviceSelected === true || String(p.institution || "").trim()));
+            if (profileHasExplicitService) {
+                draft.selectedService = primary;
+                draft.serviceSelected = true;
+            } else if (initialService && !draft.selectedService) {
+                draft.selectedService = initialService;
+            }
+
+            draft.academic.institution = p.institution || draft.academic.institution || "";
+            draft.academic.institutionType = p.institution_type || draft.academic.institutionType || "";
+            draft.academic.department = p.department || draft.academic.department || "";
+            draft.academic.level = p.level || draft.academic.level || "";
+            draft.academic.matricId = p.matric_id || draft.academic.matricId || "";
+
+            ["siwes", "swep"].forEach(function(k) {
+                const s = existingServiceSetup[k];
+                if (s && typeof s === "object") {
+                    draft.serviceSetup[k] = Object.assign({}, draft.serviceSetup[k], s, {
+                        workingDays: normalizeDays(s.workingDays),
+                    });
+                }
             });
+
+            const instInput = document.getElementById("reg-institution");
+            const instTypeInput = document.getElementById("reg-inst-type");
+            const deptInput = document.getElementById("reg-department");
+            const levelInput = document.getElementById("reg-level");
+            const matricInput = document.getElementById("reg-matric");
+            if (instInput) instInput.value = draft.academic.institution;
+            if (instTypeInput) instTypeInput.value = draft.academic.institutionType;
+            if (deptInput) deptInput.value = draft.academic.department;
+            if (levelInput) levelInput.value = draft.academic.level;
+            if (matricInput) matricInput.value = draft.academic.matricId;
+
+            syncServiceSelectionUI();
         }
 
-        serviceButtons.forEach(function(btn) {
-            btn.addEventListener("click", function() {
-                const key = btn.getAttribute("data-service");
-                if (draft.services.includes(key)) {
-                    draft.services = draft.services.filter(function(s) { return s !== key; });
-                } else {
-                    draft.services.push(key);
+        function buildOnboardingProfilePayload(extraSettings) {
+            const mergedSettings = Object.assign({
+                    reminderDigest: true,
+                    reminderLeadDays: "2",
+                },
+                existingSettings,
+                extraSettings || {}
+            );
+            const payload = {
+                full_name: draft.account.fullName || (activeUser && activeUser.fullName) || "",
+                username: draft.account.username || (activeUser && activeUser.username) || "",
+                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
+                settings: mergedSettings,
+            };
+            if (draft.academic.institution) payload.institution = draft.academic.institution;
+            if (draft.academic.institutionType) payload.institution_type = draft.academic.institutionType;
+            if (draft.academic.department) payload.department = draft.academic.department;
+            if (draft.academic.level) payload.level = draft.academic.level;
+            if (draft.academic.matricId) payload.matric_id = draft.academic.matricId;
+
+            const setupOut = Object.assign({}, existingServiceSetup);
+            if (draft.selectedService === "siwes" || draft.selectedService === "swep") {
+                const k = draft.selectedService;
+                const cur = draft.serviceSetup[k] || {};
+                setupOut[k] = Object.assign({}, existingServiceSetup[k] || {}, {
+                    orgName: cur.orgName || "",
+                    orgAddress: cur.orgAddress || "",
+                    unit: cur.unit || "",
+                    supervisor: cur.supervisor || "",
+                    startDate: cur.startDate || "",
+                    endDate: cur.endDate || "",
+                    startTime: cur.startTime || "",
+                    endTime: cur.endTime || "",
+                    workingDays: normalizeDays(cur.workingDays),
+                });
+            }
+            payload.service_setup = setupOut;
+            return payload;
+        }
+
+        function persistLocalOnboardingState(completed) {
+            const prev = readState();
+            const baseData = prev && prev.account && activeUser && prev.account.userId === activeUser.id && prev.data ?
+                prev.data :
+                createEmptyWorkspaceData();
+            const nextState = {
+                account: {
+                    userId: (activeUser && activeUser.id) || "",
+                    fullName: draft.account.fullName || (activeUser && activeUser.fullName) || "",
+                    email: draft.account.email || (activeUser && activeUser.email) || "",
+                    username: draft.account.username || (activeUser && activeUser.username) || "",
+                    avatarDataUrl: (prev && prev.account && activeUser && prev.account.userId === activeUser.id && prev.account.avatarDataUrl) || "",
+                    createdAt: (activeUser && activeUser.createdAt ? String(activeUser.createdAt).slice(0, 10) : todayIso()),
+                },
+                academic: Object.assign({}, (prev && prev.academic) || {}, draft.academic),
+                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
+                serviceSetup: Object.assign({}, existingServiceSetup, {
+                    siwes: Object.assign({}, existingServiceSetup.siwes || {}, draft.serviceSetup.siwes, { workingDays: normalizeDays(draft.serviceSetup.siwes.workingDays) }),
+                    swep: Object.assign({}, existingServiceSetup.swep || {}, draft.serviceSetup.swep, { workingDays: normalizeDays(draft.serviceSetup.swep.workingDays) }),
+                }),
+                settings: Object.assign({ reminderDigest: true, reminderLeadDays: "2" },
+                    existingSettings, {
+                        onboardingCompleted: Boolean(completed),
+                        serviceSelected: Boolean(draft.selectedService),
+                    }
+                ),
+                isSample: false,
+                data: baseData,
+            };
+            writeState(nextState);
+            return nextState;
+        }
+
+        async function enterAuthenticatedOnboarding(user) {
+            activeUser = user || (auth ? auth.getUser() : null);
+            let profile = null;
+            if (auth && typeof auth.fetchProfile === "function") {
+                try {
+                    profile = await auth.fetchProfile();
+                } catch (_err) {
+                    profile = null;
                 }
-                syncServiceButtons();
-                const sErr = document.getElementById("services-error");
-                if (sErr && draft.services.length) sErr.hidden = true;
-            });
-        });
-        syncServiceButtons();
+            }
+
+            const resumeStep = getOnboardingResumeStep(profile);
+            if (resumeStep === 0) {
+                setSessionActive(false, true);
+                window.location.replace("./app.html");
+                return;
+            }
+
+            authenticatedMode = true;
+            hydrateDraftFromProfile(activeUser, profile);
+            draft.maxReached = Math.max(draft.maxReached, resumeStep);
+
+            if (onboardingSignoutNote && onboardingUserEmail) {
+                onboardingUserEmail.textContent = draft.account.email || (activeUser && activeUser.email) || "";
+                onboardingSignoutNote.hidden = false;
+            }
+            if (footerNote) footerNote.hidden = true;
+            if (googleSignupSlot) googleSignupSlot.hidden = true;
+            if (googleSignupBtn) googleSignupBtn.hidden = true;
+
+            goToStep(resumeStep);
+        }
 
         function buildWorkplaceForm(key) {
             const d = draft.serviceSetup[key];
-            const title = key === "siwes" ? "SIWES / Industrial Training Schedule" : "SWEP Programme Schedule";
+            const title = key === "siwes" ? "SIWES / Industrial Training Placement" : "SWEP Placement & Schedule";
             const daysHtml = FULL_WEEKDAYS.map(function(day) {
                 const active = d.workingDays.includes(day);
                 return (
@@ -1623,13 +1696,13 @@
                 '<span class="field-hint">' + (d.workingDays.length ? d.workingDays.length + " day(s) selected" : "Select your actual working days") + "</span>" +
                 "</div>" +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="' + key + '-org">Organization name</label><input class="input" id="' + key + '-org" type="text" value="' + esc(d.orgName) + '" placeholder="e.g. Lagos Power Services" required /><span class="field-error" data-error-for="' + key + '-org" hidden></span></div>' +
-                '<div class="field"><label class="field-label" for="' + key + '-unit">Assigned department or unit</label><input class="input" id="' + key + '-unit" type="text" value="' + esc(d.unit) + '" placeholder="e.g. Maintenance & Operations" required /><span class="field-error" data-error-for="' + key + '-unit" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-org">Organisation name</label><input class="input" id="' + key + '-org" type="text" value="' + esc(d.orgName) + '" placeholder="e.g. Lagos Power Services" required /><span class="field-error" data-error-for="' + key + '-org" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-unit">Assigned department / unit</label><input class="input" id="' + key + '-unit" type="text" value="' + esc(d.unit) + '" placeholder="e.g. Maintenance & Operations" required /><span class="field-error" data-error-for="' + key + '-unit" hidden></span></div>' +
                 "</div>" +
-                '<div class="field"><label class="field-label" for="' + key + '-addr">Organization address</label><input class="input" id="' + key + '-addr" type="text" value="' + esc(d.orgAddress) + '" placeholder="Street, city, state" required /><span class="field-error" data-error-for="' + key + '-addr" hidden></span></div>' +
-                '<div class="field"><label class="field-label" for="' + key + '-sup">Workplace supervisor <span class="field-hint">(optional)</span></label><input class="input" id="' + key + '-sup" type="text" value="' + esc(d.supervisor) + '" placeholder="Name if assigned" /></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-addr">Organisation address</label><input class="input" id="' + key + '-addr" type="text" value="' + esc(d.orgAddress) + '" placeholder="Street, city, state" required /><span class="field-error" data-error-for="' + key + '-addr" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-sup">Workplace supervisor name <span class="field-hint">(optional)</span></label><input class="input" id="' + key + '-sup" type="text" value="' + esc(d.supervisor) + '" placeholder="Name if assigned" /></div>' +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="' + key + '-start">Resumption date</label><input class="input" id="' + key + '-start" type="date" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-start">Placement start date</label><input class="input" id="' + key + '-start" type="date" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
                 '<div class="field"><label class="field-label" for="' + key + '-end">Expected completion date</label><input class="input" id="' + key + '-end" type="date" value="' + esc(d.endDate) + '" required /><span class="field-error" data-error-for="' + key + '-end" hidden></span></div>' +
                 "</div>" +
                 '<div class="field">' +
@@ -1645,16 +1718,14 @@
         }
 
         function renderSetupStep() {
-            let html = "";
-            if (draft.services.includes("siwes")) html += buildWorkplaceForm("siwes");
-            if (draft.services.includes("swep")) html += buildWorkplaceForm("swep");
-            if (draft.services.includes("projects")) {
-                html +=
+            if (draft.selectedService === "siwes" || draft.selectedService === "swep") {
+                setupContainer.innerHTML = buildWorkplaceForm(draft.selectedService);
+            } else {
+                setupContainer.innerHTML =
                     '<div class="setup-block">' +
-                    '<div class="setup-block-head"><span class="setup-block-title">Project Collaboration</span><span class="field-hint">No workplace info needed</span></div>' +
-                    '<p style="font-size: 0.9rem; color: var(--ink-body);">After creating your account and signing in, you can immediately create projects, invite teammates, and track shared tasks.</p></div>';
+                    '<div class="setup-block-head"><span class="setup-block-title">Project Collaboration</span><span class="field-hint">Ready to go</span></div>' +
+                    '<p style="font-size: 0.92rem; color: var(--ink-body);">No workplace placement details are required for Project Collaboration. Continue to review and finish your setup.</p></div>';
             }
-            setupContainer.innerHTML = html;
 
             setupContainer.querySelectorAll("[data-day-toggle]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
@@ -1665,7 +1736,6 @@
                     const idx = arr.indexOf(day);
                     if (idx >= 0) arr.splice(idx, 1);
                     else arr.push(day);
-                    // Keep chronological Monday–Sunday order
                     arr.sort(function(a, b) { return FULL_WEEKDAYS.indexOf(a) - FULL_WEEKDAYS.indexOf(b); });
                     const active = arr.includes(day);
                     btn.classList.toggle("is-active", active);
@@ -1679,57 +1749,58 @@
         }
 
         function captureSetup() {
-            ["siwes", "swep"].forEach(function(key) {
-                if (!draft.services.includes(key)) return;
-                const org = document.getElementById(key + "-org");
-                if (!org) return;
-                draft.serviceSetup[key].orgName = org.value.trim();
-                draft.serviceSetup[key].unit = document.getElementById(key + "-unit").value.trim();
-                draft.serviceSetup[key].orgAddress = document.getElementById(key + "-addr").value.trim();
-                draft.serviceSetup[key].supervisor = document.getElementById(key + "-sup").value.trim();
-                draft.serviceSetup[key].startDate = document.getElementById(key + "-start").value;
-                draft.serviceSetup[key].endDate = document.getElementById(key + "-end").value;
-                draft.serviceSetup[key].startTime = document.getElementById(key + "-stime").value;
-                draft.serviceSetup[key].endTime = document.getElementById(key + "-etime").value;
-            });
+            const key = draft.selectedService;
+            if (key !== "siwes" && key !== "swep") return;
+            const org = document.getElementById(key + "-org");
+            if (!org) return;
+            draft.serviceSetup[key].orgName = org.value.trim();
+            draft.serviceSetup[key].unit = document.getElementById(key + "-unit").value.trim();
+            draft.serviceSetup[key].orgAddress = document.getElementById(key + "-addr").value.trim();
+            draft.serviceSetup[key].supervisor = document.getElementById(key + "-sup").value.trim();
+            draft.serviceSetup[key].startDate = document.getElementById(key + "-start").value;
+            draft.serviceSetup[key].endDate = document.getElementById(key + "-end").value;
+            draft.serviceSetup[key].startTime = document.getElementById(key + "-stime").value;
+            draft.serviceSetup[key].endTime = document.getElementById(key + "-etime").value;
         }
 
         function renderSummary() {
+            const svcMeta = SERVICE_META[draft.selectedService] || { label: "Not selected", short: "Service" };
             let html =
                 '<div class="summary-section">' +
-                '<div class="summary-section-head"><span class="summary-section-title">Account</span><button class="auth-link-btn" type="button" data-edit-step="1">Edit</button></div>' +
+                '<div class="summary-section-head"><span class="summary-section-title">Account</span></div>' +
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Full name</span><span class="summary-value">' + esc(draft.account.fullName) + "</span></div>" +
                 '<div><span class="summary-label">Email</span><span class="summary-value">' + esc(draft.account.email) + "</span></div>" +
-                '<div><span class="summary-label">Username</span><span class="summary-value">' + esc(draft.account.username) + "</span></div>" +
+                (draft.account.username ? '<div><span class="summary-label">Username</span><span class="summary-value">' + esc(draft.account.username) + "</span></div>" : "") +
                 "</div></div>" +
                 '<div class="summary-section">' +
-                '<div class="summary-section-head"><span class="summary-section-title">Academic profile</span><button class="auth-link-btn" type="button" data-edit-step="2">Edit</button></div>' +
+                '<div class="summary-section-head"><span class="summary-section-title">Selected service</span><button class="auth-link-btn" type="button" data-edit-step="2">Edit</button></div>' +
+                '<p class="summary-value">' + esc(svcMeta.label) + "</p></div>" +
+                '<div class="summary-section">' +
+                '<div class="summary-section-head"><span class="summary-section-title">Academic profile</span><button class="auth-link-btn" type="button" data-edit-step="3">Edit</button></div>' +
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Institution</span><span class="summary-value">' + esc(draft.academic.institution) + "</span></div>" +
                 '<div><span class="summary-label">Type</span><span class="summary-value">' + esc(draft.academic.institutionType) + "</span></div>" +
-                '<div><span class="summary-label">Department</span><span class="summary-value">' + esc(draft.academic.department) + "</span></div>" +
+                '<div><span class="summary-label">Academic department</span><span class="summary-value">' + esc(draft.academic.department) + "</span></div>" +
                 '<div><span class="summary-label">Level</span><span class="summary-value">' + esc(draft.academic.level) + "</span></div>" +
                 '<div><span class="summary-label">Student ID</span><span class="summary-value mono">' + esc(draft.academic.matricId) + "</span></div>" +
-                "</div></div>" +
-                '<div class="summary-section">' +
-                '<div class="summary-section-head"><span class="summary-section-title">Selected services</span><button class="auth-link-btn" type="button" data-edit-step="3">Edit</button></div>' +
-                '<p class="summary-value">' + esc(draft.services.map(function(s) { return SERVICE_META[s].label; }).join(" · ")) + "</p></div>";
+                "</div></div>";
 
-            ["siwes", "swep"].forEach(function(key) {
-                if (!draft.services.includes(key)) return;
-                const s = draft.serviceSetup[key];
+            if (draft.selectedService === "siwes" || draft.selectedService === "swep") {
+                const s = draft.serviceSetup[draft.selectedService];
                 html +=
                     '<div class="summary-section">' +
-                    '<div class="summary-section-head"><span class="summary-section-title">' + esc(SERVICE_META[key].short) + ' placement & schedule</span><button class="auth-link-btn" type="button" data-edit-step="4">Edit</button></div>' +
+                    '<div class="summary-section-head"><span class="summary-section-title">' + esc(svcMeta.short) + ' placement &amp; schedule</span><button class="auth-link-btn" type="button" data-edit-step="4">Edit</button></div>' +
                     '<div class="summary-rows">' +
-                    '<div><span class="summary-label">Organization</span><span class="summary-value">' + esc(s.orgName) + "</span></div>" +
+                    '<div><span class="summary-label">Organisation</span><span class="summary-value">' + esc(s.orgName) + "</span></div>" +
                     '<div><span class="summary-label">Department / unit</span><span class="summary-value">' + esc(s.unit) + "</span></div>" +
+                    '<div><span class="summary-label">Address</span><span class="summary-value">' + esc(s.orgAddress) + "</span></div>" +
+                    (s.supervisor ? '<div><span class="summary-label">Supervisor</span><span class="summary-value">' + esc(s.supervisor) + "</span></div>" : "") +
+                    '<div><span class="summary-label">Dates</span><span class="summary-value">' + esc(formatDate(s.startDate)) + " – " + esc(formatDate(s.endDate)) + "</span></div>" +
                     '<div><span class="summary-label">Working days</span><span class="summary-value">' + esc(s.workingDays.join(", ")) + "</span></div>" +
                     '<div><span class="summary-label">Daily hours</span><span class="summary-value">' + esc(s.startTime) + " – " + esc(s.endTime) + "</span></div>" +
-                    '<div><span class="summary-label">Dates</span><span class="summary-value">' + esc(formatDate(s.startDate)) + " – " + esc(formatDate(s.endDate)) + "</span></div>" +
                     "</div></div>";
-            });
+            }
 
             summaryContainer.innerHTML = html;
             summaryContainer.querySelectorAll("[data-edit-step]").forEach(function(btn) {
@@ -1743,7 +1814,7 @@
             clearErrors();
             const direction = target >= draft.step ? "next" : "prev";
             draft.step = target;
-            if (target > draft.maxReached && target <= 4) draft.maxReached = target;
+            if (target > draft.maxReached && target <= 5) draft.maxReached = target;
 
             if (target === 4) renderSetupStep();
             if (target === 5) renderSummary();
@@ -1760,7 +1831,6 @@
                 sec.classList.remove("slide-in-next", "slide-in-prev");
                 if (idx === target) {
                     sec.hidden = false;
-                    // Trigger horizontal slide reflow
                     void sec.offsetWidth;
                     sec.classList.add(direction === "next" ? "slide-in-next" : "slide-in-prev");
                 } else {
@@ -1771,8 +1841,9 @@
             stepButtons.forEach(function(btn) {
                 const idx = Number(btn.getAttribute("data-step-nav"));
                 btn.classList.toggle("is-active", idx === target);
-                btn.classList.toggle("is-complete", idx < target || target >= 5);
-                btn.disabled = idx > draft.maxReached || target === 6;
+                btn.classList.toggle("is-complete", idx < target || (authenticatedMode && idx === 1));
+                const blockedAuthBack = authenticatedMode && idx === 1;
+                btn.disabled = blockedAuthBack || idx > draft.maxReached || target === 6;
                 if (idx === target) btn.setAttribute("aria-current", "step");
                 else btn.removeAttribute("aria-current");
             });
@@ -1780,15 +1851,19 @@
             if (target === 6) {
                 stepper.hidden = true;
                 actionsBar.hidden = true;
-                footerNote.hidden = true;
+                if (footerNote) footerNote.hidden = true;
             } else {
                 stepper.hidden = false;
                 actionsBar.hidden = false;
-                footerNote.hidden = false;
-                backBtn.hidden = target === 1;
+                if (footerNote) footerNote.hidden = authenticatedMode;
+                if (onboardingSignoutNote) onboardingSignoutNote.hidden = !authenticatedMode;
+                const minStep = authenticatedMode ? 2 : 1;
+                backBtn.hidden = target <= minStep;
                 nextBtn.hidden = target === 5;
                 finishBtn.hidden = target !== 5;
-                nextBtn.textContent = target === 4 ? "Review details" : "Continue";
+                if (target === 1) nextBtn.textContent = "Create account & continue";
+                else if (target === 4) nextBtn.textContent = "Review setup";
+                else nextBtn.textContent = "Continue";
             }
         }
 
@@ -1824,6 +1899,16 @@
                 }
             }
             if (step === 2) {
+                if (!draft.selectedService || !SERVICE_META[draft.selectedService]) {
+                    const sErr = document.getElementById("services-error");
+                    if (sErr) {
+                        sErr.textContent = "Please select one service to continue.";
+                        sErr.hidden = false;
+                    }
+                    ok = false;
+                }
+            }
+            if (step === 3) {
                 draft.academic.institution = document.getElementById("reg-institution").value.trim();
                 draft.academic.institutionType = document.getElementById("reg-inst-type").value;
                 draft.academic.department = document.getElementById("reg-department").value.trim();
@@ -1839,7 +1924,7 @@
                     ok = false;
                 }
                 if (!draft.academic.department) {
-                    setError("reg-department", "Enter your department.");
+                    setError("reg-department", "Enter your academic department.");
                     ok = false;
                 }
                 if (!draft.academic.level) {
@@ -1851,19 +1936,13 @@
                     ok = false;
                 }
             }
-            if (step === 3 && !draft.services.length) {
-                const sErr = document.getElementById("services-error");
-                sErr.textContent = "Please select at least one service to continue.";
-                sErr.hidden = false;
-                ok = false;
-            }
             if (step === 4) {
                 captureSetup();
-                ["siwes", "swep"].forEach(function(k) {
-                    if (!draft.services.includes(k)) return;
+                const k = draft.selectedService;
+                if (k === "siwes" || k === "swep") {
                     const s = draft.serviceSetup[k];
                     if (!s.orgName) {
-                        setError(k + "-org", "Organization name is required.");
+                        setError(k + "-org", "Organisation name is required.");
                         ok = false;
                     }
                     if (!s.unit) {
@@ -1871,18 +1950,18 @@
                         ok = false;
                     }
                     if (!s.orgAddress) {
-                        setError(k + "-addr", "Organization address is required.");
+                        setError(k + "-addr", "Organisation address is required.");
                         ok = false;
                     }
                     if (!s.startDate) {
-                        setError(k + "-start", "Select a resumption date.");
+                        setError(k + "-start", "Select a start date.");
                         ok = false;
                     }
                     if (!s.endDate) {
                         setError(k + "-end", "Select an expected completion date.");
                         ok = false;
                     } else if (s.startDate && s.endDate < s.startDate) {
-                        setError(k + "-end", "Completion date must be after resumption date.");
+                        setError(k + "-end", "Completion date must be after start date.");
                         ok = false;
                     }
                     if (!s.workingDays.length) {
@@ -1897,158 +1976,333 @@
                         setError(k + "-etime", "Select a closing time.");
                         ok = false;
                     }
-                });
+                }
             }
             if (!ok) {
-                alertBox.textContent = "Please complete the highlighted fields before continuing.";
-                alertBox.hidden = false;
+                showOnboardingError("Please complete the highlighted fields before continuing.");
             }
             return ok;
+        }
+
+        async function mountRegisterGoogleButton() {
+            if (!auth || !googleSignupSlot || typeof auth.renderGoogleSignInButton !== "function") {
+                return { rendered: false, reason: "stale_auth_script" };
+            }
+            const gisResult = await auth.renderGoogleSignInButton({
+                container: googleSignupSlot,
+                context: "signup",
+                text: "continue_with",
+                getProfileDraft: function() {
+                    return {
+                        full_name: (draft && draft.account && draft.account.fullName) || "",
+                        username: (draft && draft.account && draft.account.username) || "",
+                        services: draft.selectedService ? [draft.selectedService] : [],
+                    };
+                },
+                onPending: function(busy) {
+                    googleSignupSlot.classList.toggle("is-busy", Boolean(busy));
+                },
+                onSuccess: async function(user) {
+                    setSessionActive(false, true);
+                    await enterAuthenticatedOnboarding(user);
+                },
+                onError: function(err) {
+                    showOnboardingError(auth.formatAuthError(err));
+                },
+                onCancel: function() {
+                    showOnboardingError("Google sign-in was cancelled. Click the button again to continue.");
+                },
+            });
+            if (gisResult && gisResult.rendered) {
+                googleSignupSlot.hidden = false;
+                if (googleSignupBtn) googleSignupBtn.hidden = true;
+            } else {
+                googleSignupSlot.hidden = true;
+                if (googleSignupBtn) googleSignupBtn.hidden = false;
+            }
+            return gisResult;
+        }
+
+        if (onboardingSignoutBtn) {
+            onboardingSignoutBtn.addEventListener("click", async function() {
+                setSessionActive(false, true);
+                if (auth) {
+                    try {
+                        await auth.signOut({ redirectUrl: "./login.html" });
+                        return;
+                    } catch (err) {
+                        showOnboardingError(auth.formatAuthError(err));
+                        return;
+                    }
+                }
+                window.location.replace("./login.html");
+            });
+        }
+
+        if (auth) {
+            auth.init().then(async function(status) {
+                if (!status.supabaseConfigured) {
+                    if (regConfigNotice) {
+                        regConfigNotice.textContent =
+                            "Authentication setup pending: configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY before creating real accounts.";
+                        regConfigNotice.hidden = false;
+                    }
+                    return;
+                }
+                if (!status.supabaseReady) {
+                    showOnboardingError(status.error || "Could not initialize Supabase Auth.");
+                    return;
+                }
+                try {
+                    const cb = await auth.handleRedirectCallbackIfPresent();
+                    if (cb.handled && cb.authenticated) {
+                        setSessionActive(false, true);
+                        await enterAuthenticatedOnboarding(auth.getUser());
+                        return;
+                    }
+                } catch (err) {
+                    showOnboardingError(auth.formatAuthError(err));
+                    return;
+                }
+                if (auth.isAuthenticated()) {
+                    setSessionActive(false, true);
+                    await enterAuthenticatedOnboarding(auth.getUser());
+                    return;
+                }
+                await mountRegisterGoogleButton();
+            });
+        }
+
+        if (googleSignupBtn) {
+            googleSignupBtn.addEventListener("click", async function() {
+                if (regAlertBox) regAlertBox.hidden = true;
+                if (!auth ||
+                    typeof auth.isGoogleConfigured !== "function" ||
+                    typeof auth.renderGoogleSignInButton !== "function"
+                ) {
+                    showOnboardingError("Your browser loaded an outdated authentication script. Please hard-refresh the page and try again.");
+                    return;
+                }
+                window.KOLEVO_UI.setButtonLoading(googleSignupBtn, true);
+                try {
+                    await auth.init();
+                    const result = await mountRegisterGoogleButton();
+                    if (result && result.rendered) return;
+                    if (result && result.reason === "missing_supabase") {
+                        showOnboardingError("Google sign-in requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to be configured.");
+                    } else if (result && result.reason === "supabase_error") {
+                        showOnboardingError(result.error || "Could not initialize Supabase Auth.");
+                    } else if (result && result.reason === "missing_google_client_id") {
+                        showOnboardingError("Google sign-in is unavailable because /api/config did not return a valid googleClientId.");
+                    } else if (result && result.error && !/Could not load script|Timed out loading script/i.test(result.error)) {
+                        showOnboardingError(result.error);
+                    } else {
+                        showOnboardingError("Google Sign-In could not load. Check your connection or disable script blockers, then refresh the page.");
+                    }
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(googleSignupBtn, false);
+                }
+            });
+        }
+
+        if (verifyBtn && verifyInput) {
+            verifyBtn.addEventListener("click", async function() {
+                if (verifyErr) verifyErr.hidden = true;
+                const emailForVerify = registeredEmail || (draft && draft.account && draft.account.email) || "";
+                window.KOLEVO_UI.setButtonLoading(verifyBtn, true);
+                try {
+                    const result = await auth.verifyEmailCode({
+                        email: emailForVerify,
+                        code: verifyInput.value,
+                    });
+                    if (result.status === "complete") {
+                        setSessionActive(false, true);
+                        toast("Email verified. Let's complete your setup.", "success");
+                        await enterAuthenticatedOnboarding(auth.getUser());
+                        return;
+                    }
+                    toast("Email verified. Please sign in to continue your setup.", "success");
+                    window.location.replace("./login.html");
+                } catch (err) {
+                    if (verifyErr) {
+                        verifyErr.textContent = auth.formatAuthError(err);
+                        verifyErr.hidden = false;
+                    }
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(verifyBtn, false);
+                }
+            });
+        }
+
+        if (resendBtn) {
+            resendBtn.addEventListener("click", async function() {
+                if (verifyErr) verifyErr.hidden = true;
+                const emailForResend = registeredEmail || (draft && draft.account && draft.account.email) || "";
+                try {
+                    await auth.resendEmailVerification(emailForResend);
+                    toast("A new verification email has been sent to " + emailForResend + ".", "success");
+                } catch (err) {
+                    if (verifyErr) {
+                        verifyErr.textContent = auth.formatAuthError(err);
+                        verifyErr.hidden = false;
+                    }
+                }
+            });
         }
 
         stepButtons.forEach(function(btn) {
             btn.addEventListener("click", function() {
                 if (draft.step === 4) captureSetup();
                 const target = Number(btn.getAttribute("data-step-nav"));
-                if (target <= draft.maxReached && draft.step !== 6) goToStep(target);
+                const minStep = authenticatedMode ? 2 : 1;
+                if (target >= minStep && target <= draft.maxReached && draft.step !== 6) goToStep(target);
             });
         });
 
         backBtn.addEventListener("click", function() {
             if (draft.step === 4) captureSetup();
-            if (draft.step > 1) goToStep(draft.step - 1);
+            const minStep = authenticatedMode ? 2 : 1;
+            if (draft.step > minStep) goToStep(draft.step - 1);
         });
 
-        nextBtn.addEventListener("click", function() {
+        nextBtn.addEventListener("click", async function() {
             if (!validate(draft.step)) return;
+
+            // Step 1: Create account with Supabase Auth (email/password)
+            if (draft.step === 1) {
+                if (!auth || !auth.isSupabaseConfigured()) {
+                    showOnboardingError("Supabase Auth is not configured yet. Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to create real accounts.");
+                    return;
+                }
+                window.KOLEVO_UI.setButtonLoading(nextBtn, true);
+                try {
+                    const res = await auth.signUp({
+                        fullName: draft.account.fullName,
+                        email: draft.account.email,
+                        username: draft.account.username,
+                        password: draft.account.password,
+                        metadata: {
+                            full_name: draft.account.fullName,
+                            username: draft.account.username,
+                        },
+                    });
+                    registeredEmail = draft.account.email;
+                    const msg = document.getElementById("account-created-msg");
+                    if (res.requiresVerification) {
+                        setSessionActive(false, true);
+                        if (createdHeading) createdHeading.textContent = "Verify your email";
+                        if (msg) {
+                            msg.textContent =
+                                "We sent a verification email to " +
+                                draft.account.email +
+                                ". Click the link in your email or enter the 6-digit code below to continue your setup.";
+                        }
+                        if (verifyWrap) verifyWrap.hidden = false;
+                        if (continueLoginBtn) continueLoginBtn.hidden = false;
+                        goToStep(6);
+                        return;
+                    }
+                    if (res.status === "complete") {
+                        setSessionActive(false, true);
+                        activeUser = auth.getUser();
+                        authenticatedMode = true;
+                        // Create initial incomplete profile row so onboarding resumes reliably
+                        try {
+                            await auth.syncProfile({
+                                full_name: draft.account.fullName,
+                                username: draft.account.username,
+                                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
+                                settings: {
+                                    onboardingCompleted: false,
+                                    serviceSelected: false,
+                                    onboardingStep: 2,
+                                },
+                            });
+                        } catch (_syncErr) {
+                            // Step 2 save will retry syncing cleanly.
+                        }
+                        if (onboardingSignoutNote && onboardingUserEmail) {
+                            onboardingUserEmail.textContent = draft.account.email;
+                            onboardingSignoutNote.hidden = false;
+                        }
+                        if (googleSignupSlot) googleSignupSlot.hidden = true;
+                        if (googleSignupBtn) googleSignupBtn.hidden = true;
+                        draft.maxReached = Math.max(draft.maxReached, 2);
+                        toast("Account created. Next, choose your service.", "success");
+                        goToStep(2);
+                        return;
+                    }
+                    showOnboardingError("Registration needs additional verification (" + res.status + "). Check your Supabase Auth settings.");
+                } catch (err) {
+                    showOnboardingError(auth.formatAuthError(err));
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(nextBtn, false);
+                }
+                return;
+            }
+
+            // Steps 2, 3, 4: Save progress to Supabase before advancing so interrupted onboarding resumes cleanly.
+            if (authenticatedMode && auth && auth.isAuthenticated()) {
+                const nextStep = draft.step + 1;
+                window.KOLEVO_UI.setButtonLoading(nextBtn, true);
+                try {
+                    const stepSettings = {
+                        onboardingCompleted: false,
+                        serviceSelected: draft.step >= 2 && Boolean(draft.selectedService),
+                        onboardingStep: nextStep,
+                    };
+                    const synced = await auth.syncProfile(buildOnboardingProfilePayload(stepSettings));
+                    existingSettings = Object.assign({}, existingSettings, stepSettings, synced && synced.settings ? synced.settings : {});
+                    if (synced && synced.service_setup && typeof synced.service_setup === "object") {
+                        existingServiceSetup = synced.service_setup;
+                    }
+                    persistLocalOnboardingState(false);
+                    goToStep(nextStep);
+                } catch (err) {
+                    showOnboardingError(auth.formatAuthError(err));
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(nextBtn, false);
+                }
+                return;
+            }
+
             goToStep(draft.step + 1);
         });
 
         finishBtn.addEventListener("click", async function() {
-            if (regAlertBox) regAlertBox.hidden = true;
-            if (!draft.services.length) {
-                goToStep(3);
+            clearErrors();
+            if (!draft.selectedService || !SERVICE_META[draft.selectedService]) {
+                goToStep(2);
                 const sErr = document.getElementById("services-error");
                 if (sErr) {
-                    sErr.textContent = "Please select at least one service before creating your account.";
+                    sErr.textContent = "Please select one service before completing setup.";
                     sErr.hidden = false;
                 }
                 return;
             }
-
-            if (!auth || !auth.isSupabaseConfigured()) {
-                if (regAlertBox) {
-                    regAlertBox.textContent =
-                        "Supabase Auth is not configured yet. Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to create real accounts.";
-                    regAlertBox.hidden = false;
-                }
-                toast("Configure Supabase Auth first.", "error");
+            if (!auth || !auth.isAuthenticated()) {
+                showOnboardingError("Please sign in again to save your setup.");
                 return;
             }
 
             window.KOLEVO_UI.setButtonLoading(finishBtn, true);
-
-            const savedLocalProfile = {
-                account: {
-                    fullName: draft.account.fullName,
-                    email: draft.account.email,
-                    username: draft.account.username,
-                    createdAt: todayIso(),
-                },
-                academic: Object.assign({}, draft.academic),
-                services: draft.services.slice(),
-                serviceSetup: {
-                    siwes: Object.assign({}, draft.serviceSetup.siwes, { workingDays: draft.serviceSetup.siwes.workingDays.slice() }),
-                    swep: Object.assign({}, draft.serviceSetup.swep, { workingDays: draft.serviceSetup.swep.workingDays.slice() }),
-                },
-                settings: {
-                    reminderDigest: true,
-                    reminderLeadDays: "2",
-                    notifyEmail: true,
-                    notifyWeeklySummary: true,
-                    notifyProjectUpdates: true,
-                },
-                isSample: false,
-                data: createEmptyWorkspaceData(),
-            };
-
             try {
-                const res = await auth.signUp({
-                    fullName: draft.account.fullName,
-                    email: draft.account.email,
-                    username: draft.account.username,
-                    password: draft.account.password,
-                    metadata: {
-                        academic: savedLocalProfile.academic,
-                        services: savedLocalProfile.services,
-                        serviceSetup: savedLocalProfile.serviceSetup,
-                    },
-                });
-
-                registeredEmail = draft.account.email;
-                // Save non-sensitive academic/service onboarding preferences locally (NO password stored!)
-                writeState(savedLocalProfile);
-
-                const msg = document.getElementById("account-created-msg");
-                if (res.requiresVerification) {
-                    setSessionActive(false, true);
-                    if (createdHeading) createdHeading.textContent = "Verify your email";
-                    if (msg) {
-                        msg.textContent =
-                            "We sent a verification email to " +
-                            draft.account.email +
-                            ". Click the link in that email—or enter the 6-digit code below if included—to activate your account.";
-                    }
-                    if (verifyWrap) verifyWrap.hidden = false;
-                    if (continueLoginBtn) continueLoginBtn.hidden = false;
-                    goToStep(6);
-                } else if (res.status === "complete") {
-                    try {
-                        await auth.syncProfile({
-                            full_name: savedLocalProfile.account.fullName,
-                            username: savedLocalProfile.account.username,
-                            institution: savedLocalProfile.academic.institution,
-                            institution_type: savedLocalProfile.academic.institutionType,
-                            department: savedLocalProfile.academic.department,
-                            level: savedLocalProfile.academic.level,
-                            matric_id: savedLocalProfile.academic.matricId,
-                            services: savedLocalProfile.services,
-                            service_setup: savedLocalProfile.serviceSetup,
-                            settings: savedLocalProfile.settings,
-                        });
-                    } catch (_syncErr) {
-                        // Dashboard bootstrap retries profile sync if server is momentarily unavailable.
-                    }
-                    setSessionActive(false, true);
-                    if (createdHeading) createdHeading.textContent = "Account created";
-                    if (msg) {
-                        msg.textContent =
-                            "Account created for " +
-                            draft.account.email +
-                            ". Opening your workspace.";
-                    }
-                    if (verifyWrap) verifyWrap.hidden = true;
-                    if (continueLoginBtn) {
-                        continueLoginBtn.href = "./app.html";
-                        continueLoginBtn.textContent = "Open workspace";
-                        continueLoginBtn.hidden = false;
-                    }
-                    goToStep(6);
-                } else {
-                    if (regAlertBox) {
-                        regAlertBox.textContent =
-                            "Registration needs additional details (" +
-                            res.status +
-                            "). Check your Supabase Auth configuration.";
-                        regAlertBox.hidden = false;
-                    }
+                const doneSettings = {
+                    onboardingCompleted: true,
+                    serviceSelected: true,
+                    onboardingStep: 5,
+                };
+                const synced = await auth.syncProfile(buildOnboardingProfilePayload(doneSettings));
+                existingSettings = Object.assign({}, existingSettings, doneSettings, synced && synced.settings ? synced.settings : {});
+                if (synced && synced.service_setup && typeof synced.service_setup === "object") {
+                    existingServiceSetup = synced.service_setup;
                 }
+                persistLocalOnboardingState(true);
+                setSessionActive(false, true);
+                toast("Setup complete. Opening your workspace.", "success");
+                window.location.replace("./app.html");
             } catch (err) {
-                if (regAlertBox) {
-                    regAlertBox.textContent = auth.formatAuthError(err);
-                    regAlertBox.hidden = false;
-                }
-            } finally {
+                showOnboardingError(auth.formatAuthError(err));
                 window.KOLEVO_UI.setButtonLoading(finishBtn, false);
             }
         });
@@ -2084,6 +2338,7 @@
         let authUser = null;
 
         function buildProfileSyncPayload(curState) {
+            const primary = getPrimaryServiceKey(curState.services) || "siwes";
             return {
                 full_name: curState.account && curState.account.fullName ? curState.account.fullName : "",
                 username: curState.account && curState.account.username ? curState.account.username : "",
@@ -2092,7 +2347,7 @@
                 department: curState.academic && curState.academic.department ? curState.academic.department : "",
                 level: curState.academic && curState.academic.level ? curState.academic.level : "",
                 matric_id: curState.academic && curState.academic.matricId ? curState.academic.matricId : "",
-                services: Array.isArray(curState.services) && curState.services.length ? curState.services.slice() : ["siwes"],
+                services: [primary],
                 service_setup: curState.serviceSetup && typeof curState.serviceSetup === "object" ? curState.serviceSetup : {},
                 settings: curState.settings && typeof curState.settings === "object" ? curState.settings : {},
             };
@@ -2146,15 +2401,12 @@
                         },
                         academic: meta.academic && typeof meta.academic === "object" ?
                             meta.academic : { institution: "", institutionType: "", department: "", level: "", matricId: "" },
-                        services: Array.isArray(meta.services) && meta.services.length ? meta.services.slice() : ["siwes"],
+                        services: Array.isArray(meta.services) && meta.services.length ? [meta.services[0]] : ["siwes"],
                         serviceSetup: meta.serviceSetup && typeof meta.serviceSetup === "object" ?
-                            meta.serviceSetup : { siwes: { workingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] }, swep: { workingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] } },
+                            meta.serviceSetup : { siwes: { workingDays: [] }, swep: { workingDays: [] } },
                         settings: {
                             reminderDigest: true,
                             reminderLeadDays: "2",
-                            notifyEmail: true,
-                            notifyWeeklySummary: true,
-                            notifyProjectUpdates: true,
                         },
                         isSample: false,
                         data: createEmptyWorkspaceData(),
@@ -2168,43 +2420,44 @@
                     });
                 }
 
-                // Load authoritative profile from Supabase (preserves existing records & settings)
+                // Load authoritative profile from Supabase (preserves existing records & enforces mandatory onboarding)
+                let serverProfile = null;
                 try {
-                    const serverProfile = await auth.fetchProfile();
-                    if (serverProfile && typeof serverProfile === "object") {
-                        state.account = Object.assign({}, state.account, {
-                            userId: serverProfile.user_id || authUser.id,
-                            fullName: serverProfile.full_name || state.account.fullName || authUser.fullName,
-                            email: serverProfile.email || authUser.email || state.account.email || "",
-                            username: serverProfile.username || state.account.username || authUser.username || "",
-                            createdAt: serverProfile.created_at ?
-                                String(serverProfile.created_at).slice(0, 10) : state.account.createdAt || todayIso(),
-                        });
-                        state.academic = Object.assign({}, state.academic, {
-                            institution: serverProfile.institution || state.academic.institution || "",
-                            institutionType: serverProfile.institution_type || state.academic.institutionType || "",
-                            department: serverProfile.department || state.academic.department || "",
-                            level: serverProfile.level || state.academic.level || "",
-                            matricId: serverProfile.matric_id || state.academic.matricId || "",
-                        });
-                        if (Array.isArray(serverProfile.services) && serverProfile.services.length) {
-                            state.services = serverProfile.services.slice();
-                        }
-                        if (serverProfile.service_setup && typeof serverProfile.service_setup === "object" && Object.keys(serverProfile.service_setup).length) {
-                            state.serviceSetup = serverProfile.service_setup;
-                        }
-                        if (serverProfile.settings && typeof serverProfile.settings === "object" && Object.keys(serverProfile.settings).length) {
-                            state.settings = Object.assign({}, state.settings, serverProfile.settings);
-                        }
-                        // If onboarding captured academic details before email verification, sync them up once
-                        if (!serverProfile.institution && state.academic && state.academic.institution) {
-                            await syncProfileToServer(true);
-                        }
-                    } else {
-                        await syncProfileToServer(true);
-                    }
+                    serverProfile = await auth.fetchProfile();
                 } catch (_profileErr) {
-                    // Keep workspace accessible even if server profile endpoint is temporarily unreachable.
+                    serverProfile = null;
+                }
+
+                const resumeStep = getOnboardingResumeStep(serverProfile);
+                if (resumeStep !== 0) {
+                    window.location.replace("./register.html?onboarding=1");
+                    return;
+                }
+
+                if (serverProfile && typeof serverProfile === "object") {
+                    state.account = Object.assign({}, state.account, {
+                        userId: serverProfile.user_id || authUser.id,
+                        fullName: serverProfile.full_name || state.account.fullName || authUser.fullName,
+                        email: serverProfile.email || authUser.email || state.account.email || "",
+                        username: serverProfile.username || state.account.username || authUser.username || "",
+                        createdAt: serverProfile.created_at ?
+                            String(serverProfile.created_at).slice(0, 10) : state.account.createdAt || todayIso(),
+                    });
+                    state.academic = Object.assign({}, state.academic, {
+                        institution: serverProfile.institution || state.academic.institution || "",
+                        institutionType: serverProfile.institution_type || state.academic.institutionType || "",
+                        department: serverProfile.department || state.academic.department || "",
+                        level: serverProfile.level || state.academic.level || "",
+                        matricId: serverProfile.matric_id || state.academic.matricId || "",
+                    });
+                    const primarySvc = getPrimaryServiceKey(serverProfile.services) || getPrimaryServiceKey(state.services) || "siwes";
+                    state.services = [primarySvc];
+                    if (serverProfile.service_setup && typeof serverProfile.service_setup === "object" && Object.keys(serverProfile.service_setup).length) {
+                        state.serviceSetup = serverProfile.service_setup;
+                    }
+                    if (serverProfile.settings && typeof serverProfile.settings === "object" && Object.keys(serverProfile.settings).length) {
+                        state.settings = Object.assign({}, state.settings, serverProfile.settings);
+                    }
                 }
                 writeState(state);
             }
@@ -2394,16 +2647,16 @@
         }
 
         function buildNavGroups() {
-            const services = Array.isArray(state.services) ? state.services : [];
+            const primary = getPrimaryServiceKey(state.services) || "siwes";
             const activeGroups = [];
 
-            if (services.includes("siwes")) {
+            if (primary === "siwes") {
                 activeGroups.push({
                     id: "siwes",
                     label: "SIWES",
                     accent: "siwes",
                     items: [
-                        { view: "siwes-overview", label: "SIWES Overview", icon: ICONS.grid, accent: "siwes" },
+                        { view: "siwes-overview", label: "Overview", icon: ICONS.grid, accent: "siwes" },
                         { view: "siwes-logbook", label: "Logbook", icon: ICONS.book, accent: "siwes" },
                         { view: "siwes-daily", label: "Quick Daily Record", icon: ICONS.calendar, accent: "siwes" },
                         { view: "siwes-evidence", label: "Evidence", icon: ICONS.image, accent: "siwes" },
@@ -2411,15 +2664,13 @@
                         { view: "siwes-reminders", label: "Reminders", icon: ICONS.bell, accent: "siwes" },
                     ],
                 });
-            }
-
-            if (services.includes("swep")) {
+            } else if (primary === "swep") {
                 activeGroups.push({
                     id: "swep",
                     label: "SWEP",
                     accent: "swep",
                     items: [
-                        { view: "swep-overview", label: "SWEP Overview", icon: ICONS.grid, accent: "swep" },
+                        { view: "swep-overview", label: "Overview", icon: ICONS.grid, accent: "swep" },
                         { view: "swep-records", label: "Programme Records", icon: ICONS.wrench, accent: "swep" },
                         { view: "swep-activities", label: "Activities", icon: ICONS.calendar, accent: "swep" },
                         { view: "swep-evidence", label: "Evidence", icon: ICONS.image, accent: "swep" },
@@ -2427,16 +2678,14 @@
                         { view: "swep-reminders", label: "Reminders", icon: ICONS.bell, accent: "swep" },
                     ],
                 });
-            }
-
-            if (services.includes("projects")) {
+            } else if (primary === "projects") {
                 const unreadTotal = getTotalUnreadRooms();
                 activeGroups.push({
                     id: "projects",
                     label: "Project Collaboration",
                     accent: "projects",
                     items: [
-                        { view: "projects-overview", label: "Project Overview", icon: ICONS.grid, accent: "projects" },
+                        { view: "projects-overview", label: "Overview", icon: ICONS.grid, accent: "projects" },
                         { view: "projects-list", label: "My Projects", icon: ICONS.folder, accent: "projects" },
                         { view: "projects-tasks", label: "Tasks", icon: ICONS.check, accent: "projects" },
                         { view: "projects-brainstorm", label: "Brainstorming Room", icon: ICONS.chat, accent: "projects", badge: unreadTotal },
@@ -2461,43 +2710,22 @@
 
             const activeGroups = buildNavGroups();
             if (activeGroups.length) {
-                html += '<div class="sidebar-group"><p class="sidebar-section-heading">Active Services</p>';
-                activeGroups.forEach(function(g) {
-                    const containsCurrent = g.items.some(function(it) { return it.view === currentView; });
-                    if (containsCurrent) expandedNavGroups.add(g.id);
-                    const isOpen = expandedNavGroups.has(g.id);
+                const g = activeGroups[0];
+                html +=
+                    '<div class="sidebar-group">' +
+                    '<p class="sidebar-service-label"><span class="sidebar-service-dot sidebar-service-dot--' + g.accent + '" aria-hidden="true"></span><span>' + esc(g.label) + "</span></p>";
+                g.items.forEach(function(it) {
+                    const active = it.view === currentView;
                     html +=
-                        '<div class="sidebar-service-group' + (isOpen ? " is-expanded" : "") + '" data-svc-group="' + g.id + '">' +
-                        '<button class="sidebar-service-toggle" type="button" data-toggle-group="' + g.id + '" aria-expanded="' + String(isOpen) + '" aria-controls="svc-nav-' + g.id + '">' +
-                        '<span class="sidebar-service-toggle-left"><span class="sidebar-service-dot sidebar-service-dot--' + g.accent + '" aria-hidden="true"></span><span>' + esc(g.label) + "</span></span>" +
-                        ICONS.chevronRight +
-                        "</button>" +
-                        '<div class="sidebar-service-items-wrap" id="svc-nav-' + g.id + '"><div class="sidebar-service-items">';
-                    g.items.forEach(function(it) {
-                        const active = it.view === currentView;
-                        html +=
-                            '<button class="sidebar-link' + (active ? " is-active" : "") + '" type="button" data-view="' + it.view + '" data-accent="' + it.accent + '"' + (active ? ' aria-current="page"' : "") + ">" +
-                            it.icon + "<span>" + esc(it.label) + "</span>" +
-                            (it.badge ? '<span class="sidebar-link-badge" aria-label="' + it.badge + ' unread">' + it.badge + "</span>" : "") +
-                            "</button>";
-                    });
-                    html += "</div></div></div>";
+                        '<button class="sidebar-link' + (active ? " is-active" : "") + '" type="button" data-view="' + it.view + '" data-accent="' + it.accent + '"' + (active ? ' aria-current="page"' : "") + ">" +
+                        it.icon + "<span>" + esc(it.label) + "</span>" +
+                        (it.badge ? '<span class="sidebar-link-badge" aria-label="' + it.badge + ' unread">' + it.badge + "</span>" : "") +
+                        "</button>";
                 });
                 html += "</div>";
             }
 
             sidebarNav.innerHTML = html;
-            sidebarNav.querySelectorAll("[data-toggle-group]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const gid = btn.getAttribute("data-toggle-group");
-                    const wrap = sidebarNav.querySelector('[data-svc-group="' + gid + '"]');
-                    const willOpen = !expandedNavGroups.has(gid);
-                    if (willOpen) expandedNavGroups.add(gid);
-                    else expandedNavGroups.delete(gid);
-                    if (wrap) wrap.classList.toggle("is-expanded", willOpen);
-                    btn.setAttribute("aria-expanded", String(willOpen));
-                });
-            });
             sidebarNav.querySelectorAll("[data-view]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
                     setSidebarOpen(false);
@@ -3035,7 +3263,7 @@
                 (emptyWorkspace ? '<div class="module-actions"><button class="btn btn-secondary btn-sm" type="button" id="dash-load-sample">Load sample entries</button></div>' : "") +
                 "</div>" +
                 '<div class="panel" style="margin-bottom: 1.25rem;"><div class="panel-body progress-summary-card">' +
-                '<div class="progress-summary-top"><div><p class="field-label">Overall workspace progress</p><p class="field-hint">' + (totalItems ? doneItems + " of " + totalItems + " tracked items marked complete across your active services." : "Start adding daily records, logbook entries, or tasks to track your progress.") + '</p></div><span class="progress-summary-pct tabular">' + overallPct + '%</span></div>' +
+                '<div class="progress-summary-top"><div><p class="field-label">Overall workspace progress</p><p class="field-hint">' + (totalItems ? doneItems + " of " + totalItems + " tracked items marked complete in your workspace." : "Start adding daily records, logbook entries, or tasks to track your progress.") + '</p></div><span class="progress-summary-pct tabular">' + overallPct + '%</span></div>' +
                 '<div class="progress-track"><div class="progress-fill progress-fill--blue" style="--progress:' + (overallPct / 100).toFixed(2) + '"></div></div>' +
                 "</div></div>" +
                 '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">' +
@@ -3047,7 +3275,7 @@
                     '<div class="entry-list">' + recentActivity.map(function(a) {
                         return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(a.title) + '</p><p class="field-hint">' + esc(a.service) + " · " + esc(a.meta) + '</p></div><button class="inline-action" type="button" data-go="' + a.go + '">Open</button></div>';
                     }).join("") + "</div>" :
-                    '<div class="panel-body"><p class="field-hint">No activity recorded yet. Open any selected service above to add your first entry.</p></div>') +
+                    '<div class="panel-body"><p class="field-hint">No activity recorded yet. Open your workspace modules to add your first entry.</p></div>') +
                 "</div>" +
                 '<div class="panel"><div class="panel-head"><h2 class="panel-title">Upcoming reminders</h2>' + (showReminders ? "" : '<button class="inline-action" type="button" data-go="settings">Enable in Settings</button>') + "</div>" +
                 (!showReminders ?
@@ -3056,7 +3284,7 @@
                     '<div class="entry-list">' + upcomingReminders.slice(0, 5).map(function(r) {
                         return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(r.title) + '</p><p class="field-hint">' + esc(r.service) + " · Due " + esc(formatDate(r.due)) + '</p></div><button class="inline-action" type="button" data-go="' + r.go + '">View</button></div>';
                     }).join("") + "</div>" :
-                    '<div class="panel-body"><p class="field-hint">No pending reminders across your active services.</p></div>') +
+                    '<div class="panel-body"><p class="field-hint">No pending reminders right now.</p></div>') +
                 "</div></div></div>";
 
             main.querySelectorAll("[data-go]").forEach(function(b) {
@@ -3133,10 +3361,6 @@
                 '<div class="overview-status-list">' +
                 '<div class="overview-status-item"><div><strong>' + donePrimary + " completed · " + draftPrimary + ' in draft</strong><br/><span>' + (isSiwes ? "Weekly logbook status" : "Workshop station status") + '</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">Open</button></div>' +
                 '<div class="overview-status-item"><div><strong>' + voiceCount + ' voice recording' + (voiceCount === 1 ? "" : "s") + '</strong><br/><span>Saved locally with your entries</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-activities") + '">Manage</button></div>' +
-                (isSiwes ? (function() {
-                    const aiStatus = getSiwesAiStatus();
-                    return '<div class="overview-status-item"><div><strong>' + (aiStatus.active ? ("Free AI access · " + aiStatus.daysRemaining + " day" + (aiStatus.daysRemaining === 1 ? "" : "s") + " left") : "Free AI access ended") + '</strong><br/><span>' + (aiStatus.active ? "Planner, note expander, voice-to-log, diagrams &amp; report drafts" : "Manual logging, voice recording &amp; PDF export stay free") + '</span></div><button class="inline-action" type="button" data-go="siwes-logbook">Open</button></div>';
-                })() : "") +
                 "</div>" +
                 (recentWeeks.length ?
                     '<div class="entry-list" style="border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);">' + recentWeeks.map(function(w) {
@@ -3267,92 +3491,30 @@
         }
 
         function getSiwesAiStatus() {
-            const siwes = ensureSiwesMeta();
-            const meta = siwes.aiMeta;
-            const startParts = String(meta.trialStartedAt || todayIso()).split("-").map(Number);
-            const todayParts = todayIso().split("-").map(Number);
-            let elapsedDays = 0;
-            if (startParts.length === 3 && todayParts.length === 3 && !startParts.some(isNaN)) {
-                const startMs = Date.UTC(startParts[0], startParts[1] - 1, startParts[2]);
-                const todayMs = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
-                elapsedDays = Math.max(0, Math.floor((todayMs - startMs) / 86400000));
-            }
-            const daysRemaining = Math.max(0, SIWES_TRIAL_DAYS - elapsedDays);
-            const active = !meta.previewExpired && daysRemaining > 0;
+            // KOLEVO is free for now: all tools remain unlocked with no trial or payment gates.
             return {
-                active: active,
-                trialStartedAt: meta.trialStartedAt,
-                elapsedDays: elapsedDays,
-                daysRemaining: daysRemaining,
-                previewExpired: Boolean(meta.previewExpired),
+                active: true,
+                trialStartedAt: todayIso(),
+                elapsedDays: 0,
+                daysRemaining: 0,
+                previewExpired: false,
             };
         }
 
-        function renderSiwesAiAccessBanner(idPrefix) {
-            const st = getSiwesAiStatus();
-            const pfx = idPrefix || "siwes-ai";
-            if (st.active) {
-                return (
-                    '<div class="siwes-ai-bar" role="region" aria-label="SIWES AI free access status">' +
-                    '<div class="siwes-ai-bar-main">' +
-                    '<span class="siwes-ai-pill">Free AI Access</span>' +
-                    '<span><strong>' + st.daysRemaining + ' of ' + SIWES_TRIAL_DAYS + ' days remaining</strong> · Preview state only (backend enforcement comes later). All planned SIWES AI assistants are unlocked during your first two weeks.</span>' +
-                    '</div>' +
-                    '<div class="siwes-ai-bar-actions">' +
-                    '<button class="btn btn-secondary btn-sm" type="button" id="' + esc(pfx) + '-toggle-trial">Preview post-trial view</button>' +
-                    '</div></div>'
-                );
-            }
-            return (
-                '<div class="siwes-ai-bar siwes-ai-bar--expired" role="region" aria-label="SIWES AI access status">' +
-                '<div class="siwes-ai-bar-main">' +
-                '<span class="siwes-ai-pill siwes-ai-pill--muted">Free AI Period Ended</span>' +
-                '<span>SIWES AI assistance requires a package after the 2-week free period. Manual logbook entries, voice recordings, attachments, diagrams, and PDF exports remain fully free.</span>' +
-                '</div>' +
-                '<div class="siwes-ai-bar-actions">' +
-                '<button class="btn btn-secondary btn-sm" type="button" id="' + esc(pfx) + '-toggle-trial">Return to trial preview</button>' +
-                '</div></div>'
-            );
+        function renderSiwesAiAccessBanner() {
+            return "";
         }
 
-        function bindSiwesAiAccessBanner(idPrefix, onChange) {
-            const btn = document.getElementById((idPrefix || "siwes-ai") + "-toggle-trial");
-            if (!btn) return;
-            btn.addEventListener("click", function() {
-                const siwes = ensureSiwesMeta();
-                siwes.aiMeta.previewExpired = !siwes.aiMeta.previewExpired;
-                writeState(state);
-                if (typeof onChange === "function") onChange();
-            });
+        function bindSiwesAiAccessBanner() {
+            // No-op: trial/payment UI removed while KOLEVO is free.
         }
 
-        function renderSiwesPackageAccessCard(featureName) {
-            return (
-                '<div class="siwes-package-gate" role="note">' +
-                '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
-                '<h3>SIWES AI Access Package</h3>' +
-                '<span class="siwes-ai-pill siwes-ai-pill--warn">2-week free period ended</span>' +
-                '</div>' +
-                '<p>' + esc(featureName || "This AI-assisted tool") + ' is part of KOLEVO’s optional SIWES AI package after your first two weeks. Payment checkout and live access activation will be connected securely through the backend—no charges happen here.</p>' +
-                '<ul class="siwes-package-list">' +
-                '<li><strong>Always free without AI:</strong> manual daily records, weekly logbook entries, voice recording, file attachments, B&amp;W diagram templates, and PDF export.</li>' +
-                '<li><strong>No credit system:</strong> simple time-based access with no credit balances, wallets, or per-prompt deductions.</li>' +
-                '</ul>' +
-                '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-siwes-trial-restore>Preview active 2-week access</button>' +
-                '</div></div>'
-            );
+        function renderSiwesPackageAccessCard() {
+            return "";
         }
 
-        function bindSiwesTrialRestoreButtons(root, onChange) {
-            root.querySelectorAll("[data-siwes-trial-restore]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const siwes = ensureSiwesMeta();
-                    siwes.aiMeta.previewExpired = false;
-                    writeState(state);
-                    if (typeof onChange === "function") onChange();
-                });
-            });
+        function bindSiwesTrialRestoreButtons() {
+            // No-op: trial/payment UI removed while KOLEVO is free.
         }
 
         function countWords(text) {
@@ -3636,7 +3798,7 @@
             return (
                 '<details class="siwes-ai-details" style="margin-top: 0.75rem; margin-bottom: 0;">' +
                 '<summary class="siwes-ai-summary">' +
-                '<span class="siwes-ai-summary-left"><span>Voice-to-Log Assistance</span><span class="siwes-ai-pill ' + (st.active ? "siwes-ai-pill--draft" : "siwes-ai-pill--warn") + '">' + (st.active ? "Optional AI preview" : "Package required") + '</span></span>' +
+                '<span class="siwes-ai-summary-left"><span>Voice-to-Log Helper</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span>' +
                 '<span class="siwes-ai-summary-right">Toggle</span>' +
                 '</summary>' +
                 '<div class="siwes-ai-panel-body">' +
@@ -4354,6 +4516,13 @@
             const setup = state.serviceSetup.siwes || {};
             const configuredDays = normalizeDays(setup.workingDays);
 
+            function getWeekStartForNumber(weekNum) {
+                const wn = Math.max(1, Number(weekNum) || 1);
+                return setup.startDate ?
+                    getMondayIso(addDaysIso(setup.startDate, (wn - 1) * 7)) :
+                    getMondayIso(addDaysIso(todayIso(), (wn - 1) * 7));
+            }
+
             setQuickAction(showLogbookForm ? "Back to logbook" : "New weekly entry", function() {
                 if (showLogbookForm) {
                     showLogbookForm = false;
@@ -4373,29 +4542,31 @@
                     state.data.siwes.logbook.find(function(x) { return x.id === editingLogbookId; }) :
                     null;
 
-                const nextWeekNum = existing ? existing.week : (state.data.siwes.logbook.reduce(function(m, x) { return Math.max(m, Number(x.week) || 0); }, 0) + 1);
+                const nextWeekNum = existing ?
+                    existing.week :
+                    (state.data.siwes.logbook.reduce(function(m, x) { return Math.max(m, Number(x.week) || 0); }, 0) + 1);
                 let weekStartIso = existing && existing.weekStart ?
                     existing.weekStart :
-                    (setup.startDate ? getMondayIso(addDaysIso(setup.startDate, (nextWeekNum - 1) * 7)) : getMondayIso(todayIso()));
+                    getWeekStartForNumber(nextWeekNum);
 
                 // Seed per-day drafts from existing.dayEntries OR matching saved daily records by date
                 const draftDayEntries = {};
-                const draftDayVoices = {};
+                const preservedDayVoices = {};
                 configuredDays.forEach(function(dayName) {
                     const prev = existing && existing.dayEntries && existing.dayEntries[dayName];
                     draftDayEntries[dayName] = prev ? String(prev.text || "") : "";
-                    draftDayVoices[dayName] = prev && Array.isArray(prev.voiceNoteIds) ? prev.voiceNoteIds.slice() : [];
+                    preservedDayVoices[dayName] = prev && Array.isArray(prev.voiceNoteIds) ? prev.voiceNoteIds.slice() : [];
                 });
 
-                // Helper to auto-fill missing day text from dailyRecords matching that week's exact dates
-                function mergeMatchingDailyRecords(slots) {
+                // Helper to auto-fill blank day slots from saved dailyRecords matching that week's dates
+                function seedMatchingDailyRecords(slots) {
                     slots.forEach(function(sl) {
                         if (!draftDayEntries[sl.day]) {
                             const dr = state.data.siwes.dailyRecords.find(function(d) { return d.date === sl.date; });
                             if (dr) {
                                 draftDayEntries[sl.day] = [dr.title, dr.description].filter(Boolean).join(" — ");
-                                if (Array.isArray(dr.voiceNoteIds) && dr.voiceNoteIds.length && !draftDayVoices[sl.day].length) {
-                                    draftDayVoices[sl.day] = dr.voiceNoteIds.slice();
+                                if (Array.isArray(dr.voiceNoteIds) && dr.voiceNoteIds.length && !preservedDayVoices[sl.day].length) {
+                                    preservedDayVoices[sl.day] = dr.voiceNoteIds.slice();
                                 }
                             }
                         }
@@ -4403,41 +4574,34 @@
                 }
 
                 let currentSlots = computeWeekWorkingSlots(weekStartIso, configuredDays);
-                if (!existing) mergeMatchingDailyRecords(currentSlots);
+                if (!existing) seedMatchingDailyRecords(currentSlots);
 
-                const aiStatus = getSiwesAiStatus();
-                const siwesMeta = ensureSiwesMeta();
                 let draftDiagram = existing && existing.diagram && typeof existing.diagram === "object" ?
                     Object.assign({}, existing.diagram, { labels: Array.isArray(existing.diagram.labels) ? existing.diagram.labels.slice() : SIWES_DIAGRAM_TEMPLATES[existing.diagram.type || "flowchart"].defaultLabels.slice() }) : { enabled: false, includeInPdf: true, type: "flowchart", title: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultTitle, caption: "", labels: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultLabels.slice() };
-                const linkedVoices = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
+
+                const initialRange = existing && existing.dateRange && !currentSlots.length ?
+                    existing.dateRange :
+                    formatWeekRangeLabel(currentSlots);
 
                 main.innerHTML =
                     '<div class="view-stage">' +
-                    '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES Logbook</span><h1 class="view-title">' + (existing ? "Edit Week " + existing.week : "New weekly logbook entry") + '</h1><p class="view-subtitle">Record activities for each of your configured working days, attach voice notes, and prepare your weekly summary.</p></div></div>' +
-                    renderSiwesAiAccessBanner("lb-edit-ai") +
+                    '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES Logbook</span><h1 class="view-title">' + (existing ? "Edit Week " + existing.week : "New weekly logbook entry") + '</h1><p class="view-subtitle">Record activities for each of your configured working days and prepare your weekly summary.</p></div></div>' +
                     (!configuredDays.length ?
                         '<div class="notice notice--info" style="margin-bottom: 1.25rem;"><span>No working days are selected in Placement yet. Choose your actual working days so this weekly logbook shows the exact days you work.</span><button class="btn btn-secondary btn-sm" type="button" id="lb-go-placement" style="margin-left: auto;">Open Placement</button></div>' :
                         "") +
                     '<form class="editor-card" id="lb-full-form">' +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">1. Week schedule &amp; status</p>' +
-                    '<div class="form-grid-3">' +
+                    '<div class="form-grid-2">' +
                     '<div class="field"><label class="field-label" for="lb-week">Week number</label><input class="input tabular" id="lb-week" type="number" min="1" value="' + esc(nextWeekNum) + '" required /></div>' +
-                    '<div class="field"><label class="field-label" for="lb-week-start">Week start date (Monday)</label><input class="input" id="lb-week-start" type="date" value="' + esc(weekStartIso) + '" required /></div>' +
                     '<div class="field"><label class="field-label" for="lb-status">Status</label><select class="select" id="lb-status"><option value="Draft"' + (existing && existing.status === "Draft" ? " selected" : "") + '>Draft</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div>" +
                     "</div>" +
-                    '<div class="field"><label class="field-label" for="lb-range">Calculated date range</label><input class="input" id="lb-range" type="text" value="' + esc(existing && existing.dateRange && !currentSlots.length ? existing.dateRange : formatWeekRangeLabel(currentSlots)) + '" placeholder="e.g. Mon 16 Mar – Thu 19 Mar 2026" required />' +
-                    '<span class="field-hint">Showing ' + (configuredDays.length ? configuredDays.length + " configured working day(s): " + esc(configuredDays.join(", ")) : "no working days configured") + '.</span></div>' +
+                    '<div class="field"><label class="field-label" for="lb-range">Calculated date range</label><input class="input" id="lb-range" type="text" value="' + esc(initialRange) + '" placeholder="Calculated from your placement start date" readonly required />' +
+                    '<span class="field-hint">' + (setup.startDate ? "Automatically calculated from your placement start date (" + esc(formatDate(setup.startDate)) + "). " : "Set your placement start date in Placement for exact weekly dates. ") + 'Showing ' + (configuredDays.length ? configuredDays.length + " configured working day(s): " + esc(configuredDays.join(", ")) : "no working days configured") + '.</span></div>' +
                     "</div>" +
                     '<div class="editor-section">' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
                     '<p class="editor-section-title">2. Daily working-day entries</p>' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;">' +
-                    '<label class="siwes-switch"><input type="checkbox" id="lb-edit-hw-toggle"' + (siwesMeta.handwritingFit ? " checked" : "") + ' /><span>Handwriting-fit (40–55 words)</span></label>' +
-                    '<button class="btn btn-secondary btn-sm" type="button" id="lb-sync-days-btn">Pull matching Daily Records</button>' +
-                    '</div></div>' +
                     '<div class="week-days-list" id="lb-days-container"></div>' +
-                    '<div id="lb-missing-assistant" style="margin-top: 0.85rem;"></div>' +
                     "</div>" +
                     '<div class="editor-section">' +
                     '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
@@ -4445,26 +4609,23 @@
                     '<button class="btn btn-secondary btn-sm" type="button" id="lb-gen-summary-btn">Generate summary from daily entries</button>' +
                     "</div>" +
                     '<details class="siwes-ai-details" style="margin-top: 0.4rem;">' +
-                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>AI Weekly Note Expander</span><span class="siwes-ai-pill ' + (aiStatus.active ? "siwes-ai-pill--draft" : "siwes-ai-pill--warn") + '">' + (aiStatus.active ? "Optional AI preview" : "Package required") + '</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
+                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Weekly Note Formatter</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
                     '<div class="siwes-ai-panel-body">' +
-                    (aiStatus.active ?
-                        '<p class="siwes-ai-note">Paste rough notes or bullet points below. This frontend preview organises <strong>your exact points</strong> into formal past-tense logbook sections without adding invented tasks. Live AI refinement connects via the backend later.</p>' +
-                        '<div class="field"><label class="field-label" for="lb-exp-raw">Rough notes or bullet points</label><textarea class="textarea" id="lb-exp-raw" style="min-height: 84px;" placeholder="- Observed substation panel checks&#10;- Recorded feeder load readings every 2 hours"></textarea></div>' +
-                        '<div class="form-grid-2">' +
-                        '<div class="field"><label class="field-label" for="lb-exp-tools">Tools / technologies (optional)</label><input class="input" id="lb-exp-tools" type="text" placeholder="e.g. Digital multimeter, Excel log sheet" /></div>' +
-                        '<div class="field"><label class="field-label" for="lb-exp-skills">Skills applied (optional)</label><input class="input" id="lb-exp-skills" type="text" placeholder="e.g. Load monitoring, HSE compliance" /></div>' +
-                        '</div>' +
-                        '<div class="field"><label class="field-label" for="lb-exp-chal">Challenges / lessons (optional)</label><input class="input" id="lb-exp-chal" type="text" placeholder="e.g. Faded cable tags resolved with supervisor" /></div>' +
-                        '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
-                        '<button class="btn btn-secondary btn-sm" type="button" id="lb-exp-btn">Prepare structured draft</button>' +
-                        '<span class="siwes-ai-loading" id="lb-exp-loading" hidden>Organising draft...</span>' +
-                        '</div>' +
-                        '<div class="siwes-ai-output" id="lb-exp-out" hidden>' +
-                        '<div class="siwes-ai-output-head"><span class="siwes-ai-pill siwes-ai-pill--draft">Draft · Edit before saving</span></div>' +
-                        '<textarea class="textarea" id="lb-exp-preview" style="min-height: 120px;"></textarea>' +
-                        '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-exp-apply">Copy into Weekly Summary</button></div>' +
-                        '</div>' :
-                        renderSiwesPackageAccessCard("AI Weekly Note Expander")) +
+                    '<p class="siwes-ai-note">Paste rough notes or bullet points below. This formatter organises <strong>your exact points</strong> into structured past-tense logbook sections without adding invented tasks.</p>' +
+                    '<div class="field"><label class="field-label" for="lb-exp-raw">Rough notes or bullet points</label><textarea class="textarea" id="lb-exp-raw" style="min-height: 84px;" placeholder="- Observed substation panel checks&#10;- Recorded feeder load readings every 2 hours"></textarea></div>' +
+                    '<div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="lb-exp-tools">Tools / technologies (optional)</label><input class="input" id="lb-exp-tools" type="text" placeholder="e.g. Digital multimeter, Excel log sheet" /></div>' +
+                    '<div class="field"><label class="field-label" for="lb-exp-skills">Skills applied (optional)</label><input class="input" id="lb-exp-skills" type="text" placeholder="e.g. Load monitoring, HSE compliance" /></div>' +
+                    '</div>' +
+                    '<div class="field"><label class="field-label" for="lb-exp-chal">Challenges / lessons (optional)</label><input class="input" id="lb-exp-chal" type="text" placeholder="e.g. Faded cable tags resolved with supervisor" /></div>' +
+                    '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
+                    '<button class="btn btn-secondary btn-sm" type="button" id="lb-exp-btn">Prepare structured draft</button>' +
+                    '</div>' +
+                    '<div class="siwes-ai-output" id="lb-exp-out" hidden>' +
+                    '<div class="siwes-ai-output-head"><span class="siwes-ai-pill siwes-ai-pill--draft">Draft · Edit before saving</span></div>' +
+                    '<textarea class="textarea" id="lb-exp-preview" style="min-height: 120px;"></textarea>' +
+                    '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-exp-apply">Copy into Weekly Summary</button></div>' +
+                    '</div>' +
                     '</div></details>' +
                     '<div class="field"><label class="field-label" for="lb-sum">Summary of weekly activities</label><textarea class="textarea" id="lb-sum" placeholder="Click Generate summary above, or write a concise overview of the week">' + esc(existing ? existing.summary : "") + "</textarea></div>" +
                     '<div class="form-grid-2">' +
@@ -4472,17 +4633,7 @@
                     '<div class="field"><label class="field-label" for="lb-chal">Challenges and lessons</label><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
                     "</div></div>" +
                     '<div class="editor-section">' +
-                    '<p class="editor-section-title">4. Weekly voice notes</p>' +
-                    '<p class="field-hint">Record or attach voice memos for this week. Audio stays in this browser and is excluded from PDF exports.</p>' +
-                    '<div id="lb-voice-recorder"></div>' +
-                    '<div id="lb-voice-list" class="audio-list">' +
-                    linkedVoices.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("") +
-                    "</div>" +
-                    '<div id="lb-voice-picker"></div>' +
-                    renderSiwesVoiceToLogDrawer("lb", "lb-sum", renderSiwesLogbook) +
-                    "</div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">5. Supporting images &amp; documents</p>' +
+                    '<p class="editor-section-title">4. Supporting images &amp; documents</p>' +
                     '<input class="input" id="lb-file-input" type="file" multiple /><div class="upload-feedback" id="lb-upload-feedback" hidden></div>' +
                     '<div class="attach-list" id="lb-attach-list">' +
                     draftAttachments.map(function(a, i) {
@@ -4490,7 +4641,7 @@
                     }).join("") +
                     "</div></div>" +
                     '<div class="editor-section">' +
-                    '<p class="editor-section-title">6. Technical Diagram (Black &amp; White ITF Logbook Style)</p>' +
+                    '<p class="editor-section-title">5. Technical Diagram (Black &amp; White ITF Logbook Style)</p>' +
                     '<p class="field-hint">Optional clean monochrome schematic you can copy into your physical ITF logbook and include in PDF exports.</p>' +
                     '<label class="siwes-switch" style="margin-bottom: 0.75rem;"><input type="checkbox" id="lb-diag-enabled"' + (draftDiagram.enabled ? " checked" : "") + ' /><span>Attach a black-and-white technical diagram to Week ' + esc(nextWeekNum) + '</span></label>' +
                     '<div id="lb-diag-editor"' + (draftDiagram.enabled ? "" : " hidden") + ' style="display: grid; gap: 0.75rem;">' +
@@ -4506,12 +4657,10 @@
                     '<div class="form-grid-3" id="lb-diag-labels-wrap"></div>' +
                     '<label class="siwes-switch"><input type="checkbox" id="lb-diag-pdf"' + (draftDiagram.includeInPdf !== false ? " checked" : "") + ' /><span>Include this diagram in SIWES PDF export</span></label>' +
                     '<details class="siwes-ai-details" style="margin-bottom: 0;">' +
-                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>AI Diagram Suggestions</span><span class="siwes-ai-pill ' + (aiStatus.active ? "siwes-ai-pill--draft" : "siwes-ai-pill--warn") + '">' + (aiStatus.active ? "Optional AI preview" : "Package required") + '</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
+                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Diagram Template Matcher</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
                     '<div class="siwes-ai-panel-body">' +
-                    (aiStatus.active ?
-                        '<p class="siwes-ai-note">Describe your week’s process below to match a recommended monochrome template (rule-based preview until live AI diagram generation connects).</p>' +
-                        '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;"><input class="input" id="lb-diag-prompt" type="text" placeholder="e.g. server API database request flow" style="flex: 1 1 240px;" /><button class="btn btn-secondary btn-sm" type="button" id="lb-diag-suggest-btn">Suggest template</button></div>' :
-                        renderSiwesPackageAccessCard("AI diagram suggestions")) +
+                    '<p class="siwes-ai-note">Describe your week’s process below to match a recommended monochrome template.</p>' +
+                    '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;"><input class="input" id="lb-diag-prompt" type="text" placeholder="e.g. server API database request flow" style="flex: 1 1 240px;" /><button class="btn btn-secondary btn-sm" type="button" id="lb-diag-suggest-btn">Suggest template</button></div>' +
                     '</div></details>' +
                     '<div class="siwes-diagram-card">' +
                     '<div class="siwes-diagram-canvas" id="lb-diag-preview"></div>' +
@@ -4527,125 +4676,26 @@
                 const goPlace = document.getElementById("lb-go-placement");
                 if (goPlace) goPlace.addEventListener("click", function() { navigate("placement"); });
 
-                function renderMissingDayAssistant() {
-                    const box = document.getElementById("lb-missing-assistant");
-                    if (!box) return;
-                    const missing = currentSlots.filter(function(sl) {
-                        const hasText = String(draftDayEntries[sl.day] || "").trim().length > 0;
-                        const hasExc = Boolean(getSiwesDayException(sl.date));
-                        return !hasText && !hasExc;
-                    });
-                    if (!missing.length) {
-                        box.innerHTML = "";
-                        return;
-                    }
-                    const stNow = getSiwesAiStatus();
-                    box.innerHTML =
-                        '<details class="siwes-ai-details" style="margin-bottom: 0;">' +
-                        '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Missing-Day Assistance (' + missing.length + ' day' + (missing.length === 1 ? "" : "s") + ' empty)</span><span class="siwes-ai-pill ' + (stNow.active ? "siwes-ai-pill--warn" : "siwes-ai-pill--muted") + '">' + (stNow.active ? "Optional" : "Package required") + '</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
-                        '<div class="siwes-ai-panel-body">' +
-                        (stNow.active ?
-                            '<p class="siwes-ai-note"><strong>No invented entries:</strong> KOLEVO will never make up workplace activities or mark unperformed tasks as completed. Provide what actually happened (or select a legitimate exception) and confirm accuracy before creating drafts.</p>' +
-                            '<div class="siwes-missing-list">' +
-                            missing.map(function(sl) {
-                                const hol = getNigerianHoliday(sl.date);
-                                return '<div class="siwes-missing-row" data-md-row="' + esc(sl.day) + '">' +
-                                    '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem;">' +
-                                    '<strong>' + esc(sl.day) + ' · ' + esc(formatDate(sl.date)) + '</strong>' +
-                                    (hol ? '<span class="siwes-ai-pill siwes-ai-pill--warn">NG Holiday: ' + esc(hol.name) + '</span>' : "") +
-                                    '</div>' +
-                                    '<input class="input" type="text" data-md-fact="' + esc(sl.day) + '" placeholder="Briefly state what actually occurred on ' + esc(sl.day) + '..." />' +
-                                    '<select class="select" data-md-exc="' + esc(sl.day) + '">' +
-                                    SIWES_EXCEPTION_TYPES.map(function(et) {
-                                        const sel = hol && et.value === "Public holiday" ? " selected" : "";
-                                        return '<option value="' + esc(et.value) + '"' + sel + '>' + esc(et.label) + '</option>';
-                                    }).join("") +
-                                    '</select></div>';
-                            }).join("") +
-                            '</div>' +
-                            '<label class="siwes-ev-check"><input type="checkbox" id="lb-md-confirm" /><span>I confirm these details accurately reflect what occurred on the listed date(s).</span></label>' +
-                            '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-md-generate" disabled>Create drafts for review</button></div>' :
-                            renderSiwesPackageAccessCard("Missing-day draft assistance")) +
-                        '</div></details>';
-
-                    bindSiwesTrialRestoreButtons(box, renderSiwesLogbook);
-                    const chk = document.getElementById("lb-md-confirm");
-                    const genBtn = document.getElementById("lb-md-generate");
-                    if (chk && genBtn) {
-                        chk.addEventListener("change", function() { genBtn.disabled = !chk.checked; });
-                        genBtn.addEventListener("click", function() {
-                            let applied = 0;
-                            missing.forEach(function(sl) {
-                                const factEl = box.querySelector('[data-md-fact="' + sl.day + '"]');
-                                const excEl = box.querySelector('[data-md-exc="' + sl.day + '"]');
-                                const fact = factEl ? factEl.value.trim() : "";
-                                const excVal = excEl ? excEl.value : "";
-                                if (excVal) {
-                                    setSiwesDayException(sl.date, excVal, fact);
-                                    applied++;
-                                } else if (fact) {
-                                    draftDayEntries[sl.day] = "[Draft · Requires student review] " + formatNotesIntoPastTenseDraft({ notes: fact }).replace(/^Activities Performed:\n/, "");
-                                    applied++;
-                                }
-                            });
-                            if (!applied) {
-                                toast("Enter actual details or choose a valid exception for at least one day.", "error");
-                                return;
-                            }
-                            renderDayEntryRows();
-                            toast(applied + " item(s) updated. Review carefully before saving.", "success");
-                        });
-                    }
-                }
-
                 function renderDayEntryRows() {
                     const container = document.getElementById("lb-days-container");
                     if (!container) return;
                     if (!currentSlots.length) {
                         container.innerHTML = '<p class="field-hint">Configure your working days in Placement to unlock individual daily slots for this week.</p>';
-                        renderMissingDayAssistant();
                         return;
                     }
-                    const allVoices = state.data.siwes.voiceNotes;
-                    const hwOn = Boolean(ensureSiwesMeta().handwritingFit);
                     container.innerHTML = currentSlots.map(function(sl) {
                         const val = draftDayEntries[sl.day] || "";
                         const hasSaved = val.trim().length > 0;
-                        const vIds = draftDayVoices[sl.day] || [];
-                        const dayVoiceLabel = vIds.length ? vIds.length + " voice note(s) attached" : "No voice note attached";
                         const holBadge = renderHolidayBadgeHtml(sl.date);
-                        const exc = getSiwesDayException(sl.date);
-                        const wcMeta = getHandwritingFitMeta(countWords(val));
                         return (
                             '<div class="week-day-row' + (hasSaved ? " is-saved" : "") + '" data-day-row="' + esc(sl.day) + '">' +
                             '<div class="week-day-head">' +
                             '<span class="week-day-title">' + esc(sl.day) + ' <span class="week-day-date">' + esc(formatDate(sl.date)) + "</span></span>" +
-                            '<span class="week-day-state ' + (hasSaved ? "week-day-state--saved" : "week-day-state--empty") + '" data-day-badge="' + esc(sl.day) + '">' + (hasSaved ? "Saved" : (exc ? esc(exc.type) : "No record yet")) + "</span>" +
+                            '<span class="week-day-state ' + (hasSaved ? "week-day-state--saved" : "week-day-state--empty") + '" data-day-badge="' + esc(sl.day) + '">' + (hasSaved ? "Filled" : "Empty") + "</span>" +
                             "</div>" +
-                            (holBadge ? '<div class="siwes-holiday-row" data-day-hol="' + esc(sl.day) + '">' + holBadge + "</div>" : '<div class="siwes-holiday-row" data-day-hol="' + esc(sl.day) + '"></div>') +
-                            '<textarea class="textarea' + (hwOn && wcMeta.over ? " siwes-hw-over" : "") + '" data-day-text="' + esc(sl.day) + '" style="min-height: 72px;" placeholder="Describe what you worked on ' + esc(sl.day) + ' (' + esc(formatDate(sl.date)) + ')">' + esc(val) + "</textarea>" +
-                            '<div class="siwes-wc-row ' + (hwOn ? wcMeta.cls : "") + '" data-day-wc="' + esc(sl.day) + '"' + (hwOn ? "" : " hidden") + '>' + esc(wcMeta.label) + '</div>' +
-                            '<div class="siwes-exception-grid">' +
-                            '<select class="select" data-day-exc="' + esc(sl.day) + '" style="min-height: 36px; font-size: 0.8rem;">' +
-                            SIWES_EXCEPTION_TYPES.map(function(et) {
-                                return '<option value="' + esc(et.value) + '"' + (exc && exc.type === et.value ? " selected" : "") + '>' + esc(et.label) + '</option>';
-                            }).join("") +
-                            '</select>' +
-                            '<input class="input" type="text" data-day-exc-note="' + esc(sl.day) + '" value="' + esc(exc ? (exc.note || "") : "") + '" placeholder="Optional exception note (holiday, downtime, sick leave...)" style="min-height: 36px; font-size: 0.8rem;" />' +
-                            '</div>' +
-                            '<div class="week-day-tools">' +
-                            '<span data-day-vn-count="' + esc(sl.day) + '">' + esc(dayVoiceLabel) + "</span>" +
-                            (allVoices.length ?
-                                '<div style="display: flex; align-items: center; gap: 0.4rem;">' +
-                                '<select class="select" data-day-vn-sel="' + esc(sl.day) + '" style="min-height: 34px; padding: 0.25rem 0.55rem; font-size: 0.78rem; width: auto; max-width: 210px;">' +
-                                '<option value="">Attach voice note...</option>' +
-                                allVoices.map(function(v) { return '<option value="' + v.id + '">' + esc(v.title) + "</option>"; }).join("") +
-                                "</select>" +
-                                '<button class="inline-action" type="button" data-day-vn-add="' + esc(sl.day) + '">Attach</button>' +
-                                (vIds.length ? '<button class="inline-action inline-action--danger" type="button" data-day-vn-clr="' + esc(sl.day) + '">Clear</button>' : "") +
-                                "</div>" :
-                                '<span>Record a voice note below to attach to ' + esc(sl.day) + ".</span>") +
-                            "</div></div>"
+                            (holBadge ? '<div class="siwes-holiday-row">' + holBadge + "</div>" : "") +
+                            '<textarea class="textarea" data-day-text="' + esc(sl.day) + '" style="min-height: 76px;" placeholder="Describe what you worked on ' + esc(sl.day) + ' (' + esc(formatDate(sl.date)) + ')">' + esc(val) + "</textarea>" +
+                            "</div>"
                         );
                     }).join("");
 
@@ -4656,111 +4706,13 @@
                             const filled = ta.value.trim().length > 0;
                             const row = container.querySelector('[data-day-row="' + d + '"]');
                             const badge = container.querySelector('[data-day-badge="' + d + '"]');
-                            const wcEl = container.querySelector('[data-day-wc="' + d + '"]');
                             if (row) row.classList.toggle("is-saved", filled);
                             if (badge) {
-                                badge.textContent = filled ? "Saved" : "No record yet";
+                                badge.textContent = filled ? "Filled" : "Empty";
                                 badge.className = "week-day-state " + (filled ? "week-day-state--saved" : "week-day-state--empty");
                             }
-                            if (wcEl && ensureSiwesMeta().handwritingFit) {
-                                const m = getHandwritingFitMeta(countWords(ta.value));
-                                wcEl.hidden = false;
-                                wcEl.className = "siwes-wc-row " + m.cls;
-                                wcEl.textContent = m.label;
-                                ta.classList.toggle("siwes-hw-over", m.over);
-                            }
                         });
                     });
-                    container.querySelectorAll("[data-day-exc]").forEach(function(sel) {
-                        sel.addEventListener("change", function() {
-                            const d = sel.getAttribute("data-day-exc");
-                            const slot = currentSlots.find(function(s) { return s.day === d; });
-                            const noteEl = container.querySelector('[data-day-exc-note="' + d + '"]');
-                            if (!slot) return;
-                            setSiwesDayException(slot.date, sel.value, noteEl ? noteEl.value : "");
-                            const holWrap = container.querySelector('[data-day-hol="' + d + '"]');
-                            if (holWrap) holWrap.innerHTML = renderHolidayBadgeHtml(slot.date);
-                            renderMissingDayAssistant();
-                        });
-                    });
-                    container.querySelectorAll("[data-day-exc-note]").forEach(function(inp) {
-                        inp.addEventListener("change", function() {
-                            const d = inp.getAttribute("data-day-exc-note");
-                            const slot = currentSlots.find(function(s) { return s.day === d; });
-                            const sel = container.querySelector('[data-day-exc="' + d + '"]');
-                            if (!slot || !sel) return;
-                            setSiwesDayException(slot.date, sel.value, inp.value);
-                        });
-                    });
-                    container.querySelectorAll("[data-day-vn-add]").forEach(function(btn) {
-                        btn.addEventListener("click", function() {
-                            const d = btn.getAttribute("data-day-vn-add");
-                            const sel = container.querySelector('[data-day-vn-sel="' + d + '"]');
-                            if (!sel || !sel.value) return;
-                            if (!draftDayVoices[d].includes(sel.value)) draftDayVoices[d].push(sel.value);
-                            if (!draftVoiceIds.includes(sel.value)) draftVoiceIds.push(sel.value);
-                            renderDayEntryRows();
-                            refreshLbVoiceUI();
-                        });
-                    });
-                    container.querySelectorAll("[data-day-vn-clr]").forEach(function(btn) {
-                        btn.addEventListener("click", function() {
-                            const d = btn.getAttribute("data-day-vn-clr");
-                            draftDayVoices[d] = [];
-                            renderDayEntryRows();
-                        });
-                    });
-                    renderMissingDayAssistant();
-                }
-
-                function refreshLbVoiceUI() {
-                    if (activeAudioEl) {
-                        try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
-                        activeAudioEl = null;
-                        activeAudioBtn = null;
-                    }
-                    const vList = document.getElementById("lb-voice-list");
-                    const vPicker = document.getElementById("lb-voice-picker");
-                    const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
-                    const unlinked = state.data.siwes.voiceNotes.filter(function(v) { return !draftVoiceIds.includes(v.id); });
-                    if (vList) {
-                        vList.innerHTML = linked.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("");
-                        bindAudioCards(vList, "siwes", {
-                            onDetach: function(id) {
-                                draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; });
-                                refreshLbVoiceUI();
-                            },
-                            onChanged: function() {
-                                refreshLbVoiceUI();
-                                renderDayEntryRows();
-                            },
-                        });
-                    }
-                    if (vPicker) {
-                        vPicker.innerHTML = unlinked.length ?
-                            '<details class="recording-history-details"><summary class="recording-history-summary"><span>Previous recordings history (' + unlinked.length + ' available to play or attach)</span><span>Toggle</span></summary>' +
-                            '<div class="recording-history-body"><div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">' +
-                            '<select class="select" id="lb-attach-vn-select" style="max-width: 300px;"><option value="">Attach an existing voice note...</option>' +
-                            unlinked.map(function(v) { return '<option value="' + v.id + '">' + esc(v.title) + "</option>"; }).join("") +
-                            '</select><button class="btn btn-secondary btn-sm" type="button" id="lb-attach-vn-btn">Attach</button></div>' +
-                            '<div class="audio-list" id="lb-history-list">' + unlinked.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div></div></details>" :
-                            "";
-                        const attachBtn = document.getElementById("lb-attach-vn-btn");
-                        if (attachBtn) {
-                            attachBtn.addEventListener("click", function() {
-                                const sel = document.getElementById("lb-attach-vn-select").value;
-                                if (sel && !draftVoiceIds.includes(sel)) draftVoiceIds.push(sel);
-                                refreshLbVoiceUI();
-                            });
-                        }
-                        const hList = document.getElementById("lb-history-list");
-                        if (hList) bindAudioCards(hList, "siwes", {
-                            onChanged: function() {
-                                refreshLbVoiceUI();
-                                renderDayEntryRows();
-                            }
-                        });
-                    }
                 }
 
                 function refreshLbAttachUI() {
@@ -4778,20 +4730,9 @@
                 }
 
                 renderDayEntryRows();
-                bindSiwesAiAccessBanner("lb-edit-ai", renderSiwesLogbook);
-                bindSiwesTrialRestoreButtons(main, renderSiwesLogbook);
-                bindSiwesVoiceToLogDrawer("lb", "lb-sum", renderSiwesLogbook);
+                refreshLbAttachUI();
 
-                const editHwToggle = document.getElementById("lb-edit-hw-toggle");
-                if (editHwToggle) {
-                    editHwToggle.addEventListener("change", function() {
-                        ensureSiwesMeta().handwritingFit = editHwToggle.checked;
-                        writeState(state);
-                        renderDayEntryRows();
-                    });
-                }
-
-                // Weekly Note Expander binding
+                // Weekly Note Formatter binding
                 const expBtn = document.getElementById("lb-exp-btn");
                 if (expBtn) {
                     expBtn.addEventListener("click", function() {
@@ -4805,23 +4746,18 @@
                             if (rawEl) rawEl.focus();
                             return;
                         }
-                        const loadingEl = document.getElementById("lb-exp-loading");
                         const outEl = document.getElementById("lb-exp-out");
                         const previewEl = document.getElementById("lb-exp-preview");
-                        if (loadingEl) loadingEl.hidden = false;
-                        window.setTimeout(function() {
-                            if (loadingEl) loadingEl.hidden = true;
-                            if (previewEl) {
-                                previewEl.value = formatNotesIntoPastTenseDraft({
-                                    notes: notesVal,
-                                    tools: toolsVal.trim(),
-                                    skills: skillsVal.trim(),
-                                    challenges: chalVal.trim(),
-                                });
-                            }
-                            if (outEl) outEl.hidden = false;
-                            toast("Structured draft ready for review.", "success");
-                        }, 180);
+                        if (previewEl) {
+                            previewEl.value = formatNotesIntoPastTenseDraft({
+                                notes: notesVal,
+                                tools: toolsVal.trim(),
+                                skills: skillsVal.trim(),
+                                challenges: chalVal.trim(),
+                            });
+                        }
+                        if (outEl) outEl.hidden = false;
+                        toast("Structured draft ready for review.", "success");
                     });
                 }
                 const expApply = document.getElementById("lb-exp-apply");
@@ -4928,39 +4864,18 @@
                 }
                 if (draftDiagram.enabled) renderDiagramLabelsAndPreview();
 
-                mountVoiceRecorder(document.getElementById("lb-voice-recorder"), "siwes", {
-                    defaultPrefix: "Logbook week note",
-                    onSaved: function(entry) {
-                        draftVoiceIds.push(entry.id);
-                        refreshLbVoiceUI();
-                        renderDayEntryRows();
-                    },
-                });
-                refreshLbVoiceUI();
-                refreshLbAttachUI();
-
-                document.getElementById("lb-week-start").addEventListener("change", function(e) {
-                    weekStartIso = e.target.value || todayIso();
-                    currentSlots = computeWeekWorkingSlots(weekStartIso, configuredDays);
-                    if (currentSlots.length) {
-                        document.getElementById("lb-range").value = formatWeekRangeLabel(currentSlots);
-                    }
-                    renderDayEntryRows();
-                });
                 document.getElementById("lb-week").addEventListener("change", function(e) {
-                    if (!existing && setup.startDate) {
-                        const wn = Math.max(1, Number(e.target.value) || 1);
-                        weekStartIso = getMondayIso(addDaysIso(setup.startDate, (wn - 1) * 7));
-                        document.getElementById("lb-week-start").value = weekStartIso;
+                    const wn = Math.max(1, Number(e.target.value) || 1);
+                    e.target.value = String(wn);
+                    if (setup.startDate || !existing) {
+                        weekStartIso = getWeekStartForNumber(wn);
                         currentSlots = computeWeekWorkingSlots(weekStartIso, configuredDays);
-                        if (currentSlots.length) document.getElementById("lb-range").value = formatWeekRangeLabel(currentSlots);
+                        if (currentSlots.length) {
+                            document.getElementById("lb-range").value = formatWeekRangeLabel(currentSlots);
+                        }
+                        if (!existing) seedMatchingDailyRecords(currentSlots);
                         renderDayEntryRows();
                     }
-                });
-                document.getElementById("lb-sync-days-btn").addEventListener("click", function() {
-                    mergeMatchingDailyRecords(currentSlots);
-                    renderDayEntryRows();
-                    toast("Matching daily records pulled into this week.", "success");
                 });
                 document.getElementById("lb-gen-summary-btn").addEventListener("click", function() {
                     const obj = {};
@@ -5004,7 +4919,8 @@
                         dayEntriesPayload[sl.day] = {
                             date: sl.date,
                             text: String(draftDayEntries[sl.day] || "").trim(),
-                            voiceNoteIds: (draftDayVoices[sl.day] || []).slice(),
+                            // Silently preserve any previously linked voice note IDs without exposing editor controls
+                            voiceNoteIds: (preservedDayVoices[sl.day] || []).slice(),
                         };
                     });
                     let summaryVal = document.getElementById("lb-sum").value.trim();
@@ -5013,20 +4929,22 @@
                         toast("Enter at least one daily activity or write a weekly summary.", "error");
                         return;
                     }
+                    const preservedWeekVoices = existing && Array.isArray(existing.voiceNoteIds) ?
+                        existing.voiceNoteIds.slice() :
+                        draftVoiceIds.slice();
                     const payload = {
                         id: existing ? existing.id : uid("lb"),
-                        week: Number(document.getElementById("lb-week").value) || 1,
+                        week: Math.max(1, Number(document.getElementById("lb-week").value) || 1),
                         weekStart: weekStartIso,
                         dateRange: document.getElementById("lb-range").value.trim(),
                         status: document.getElementById("lb-status").value,
                         summary: summaryVal,
                         tools: document.getElementById("lb-tools").value.trim(),
-                        // Preserve existing underlying skills & dailyRecordIds silently without exposing them in the form
                         skills: existing ? (existing.skills || "") : "",
                         dailyRecordIds: existing && Array.isArray(existing.dailyRecordIds) ? existing.dailyRecordIds.slice() : [],
                         challenges: document.getElementById("lb-chal").value.trim(),
                         dayEntries: dayEntriesPayload,
-                        voiceNoteIds: draftVoiceIds.slice(),
+                        voiceNoteIds: preservedWeekVoices,
                         attachments: draftAttachments.slice(),
                         diagram: draftDiagram.enabled ? {
                             enabled: true,
@@ -5051,7 +4969,6 @@
 
             const q = searchFilter.toLowerCase();
             const siwesState = ensureSiwesMeta();
-            const aiListStatus = getSiwesAiStatus();
             const inferredWeeks = inferPlacementDurationWeeks(setup);
             const selectedPlanDuration = [12, 16, 24].indexOf(Number(siwesState.curriculumPlan.durationWeeks)) !== -1 ?
                 Number(siwesState.curriculumPlan.durationWeeks) :
@@ -5063,46 +4980,42 @@
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES / Industrial Training</span><h1 class="view-title">SIWES Logbook</h1><p class="view-subtitle">Expand any week to inspect your configured working days' + (configuredDays.length ? " (" + esc(configuredDays.map(function(d) { return DAY_SHORT_MAP[d]; }).join(", ")) + ")" : "") + ', exceptions, diagrams, attachments, and voice notes.</p></div>' +
+                '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES / Industrial Training</span><h1 class="view-title">SIWES Logbook</h1><p class="view-subtitle">Expand any week to inspect your configured working days' + (configuredDays.length ? " (" + esc(configuredDays.map(function(d) { return DAY_SHORT_MAP[d]; }).join(", ")) + ")" : "") + ', diagrams, and attachments.</p></div>' +
                 '<div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="lb-download-pdf">Download PDF</button></div></div>' +
-                renderSiwesAiAccessBanner("lb-list-ai") +
                 '<details class="siwes-ai-details">' +
-                '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Placement-Aware Weekly Planner</span><span class="siwes-ai-pill ' + (aiListStatus.active ? "siwes-ai-pill--draft" : "siwes-ai-pill--warn") + '">' + (aiListStatus.active ? (planWeeks.length ? planWeeks.length + "-week outline" : "12 / 16 / 24 weeks") : "Package required") + '</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
+                '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Placement-Aware Weekly Planner</span><span class="siwes-ai-pill siwes-ai-pill--draft">' + (planWeeks.length ? planWeeks.length + "-week outline" : "12 / 16 / 24 weeks") + '</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
                 '<div class="siwes-ai-panel-body">' +
-                (aiListStatus.active ?
-                    '<p class="siwes-ai-note">Builds an editable weekly curriculum outline from your actual placement dates and configured working days (never assuming Monday–Friday). Daily entries are prepared <strong>one week at a time</strong> when you choose a week below. Live AI tailoring connects via the backend later.</p>' +
-                    '<div class="form-grid-3">' +
-                    '<div class="field"><label class="field-label" for="pl-plan-duration">Placement duration</label><select class="select" id="pl-plan-duration">' + [12, 16, 24].map(function(dw) { return '<option value="' + dw + '"' + (dw === selectedPlanDuration ? " selected" : "") + '>' + dw + ' weeks</option>'; }).join("") +
-                    '</select></div>' +
-                    '<div class="field"><span class="field-label">Configured dates</span><p class="field-hint" style="padding-top: 0.45rem;">' + (setup.startDate ? esc(formatDate(setup.startDate) + " – " + (setup.endDate ? formatDate(setup.endDate) : "End date unset")) : "Not set yet in Placement") + '</p></div>' +
-                    '<div class="field"><span class="field-label">Configured working days</span><p class="field-hint" style="padding-top: 0.45rem;">' + (configuredDays.length ? esc(configuredDays.join(", ")) : "Not configured yet") + '</p></div>' +
-                    '</div>' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
-                    '<button class="btn btn-primary btn-sm" type="button" id="lb-build-plan-btn">' + (planWeeks.length ? "Rebuild weekly outline" : "Generate weekly outline") + '</button>' +
-                    (!setup.startDate || !configuredDays.length ? '<button class="btn btn-secondary btn-sm" type="button" id="lb-plan-go-placement">Complete Placement setup</button>' : "") +
-                    '</div>' +
-                    (planWeeks.length ?
-                        '<div class="siwes-plan-list">' +
-                        planWeeks.map(function(pw) {
-                            const existsWeek = state.data.siwes.logbook.some(function(lw) { return Number(lw.week) === Number(pw.week); });
-                            return '<div class="siwes-plan-item">' +
-                                '<div class="siwes-plan-head">' +
-                                '<div><span class="siwes-plan-title">Week ' + esc(pw.week) + ' · ' + esc(pw.dateRange) + '</span>' +
-                                (pw.beyondEnd ? ' <span class="siwes-ai-pill siwes-ai-pill--warn">Past end date</span>' : "") +
-                                (existsWeek ? ' <span class="siwes-ai-pill siwes-ai-pill--ok">In logbook</span>' : "") +
-                                '<div class="siwes-plan-meta">' + esc(pw.focus) + '</div>' +
-                                (pw.holidayNotes && pw.holidayNotes.length ? '<div class="siwes-plan-meta" style="color: var(--status-warning);">NG Holiday: ' + esc(pw.holidayNotes.join(", ")) + '</div>' : "") +
-                                '</div>' +
-                                '<button class="btn btn-secondary btn-sm" type="button" data-prep-plan-week="' + esc(pw.week) + '">' + (existsWeek ? "Open week" : "Prepare Week " + esc(pw.week) + " draft") + '</button>' +
-                                '</div></div>';
-                        }).join("") +
-                        '</div>' :
-                        "") :
-                    renderSiwesPackageAccessCard("Placement-Aware Weekly AI Planning")) +
+                '<p class="siwes-ai-note">Builds an editable weekly outline from your placement dates and configured working days.</p>' +
+                '<div class="form-grid-3">' +
+                '<div class="field"><label class="field-label" for="pl-plan-duration">Placement duration</label><select class="select" id="pl-plan-duration">' + [12, 16, 24].map(function(dw) { return '<option value="' + dw + '"' + (dw === selectedPlanDuration ? " selected" : "") + '>' + dw + ' weeks</option>'; }).join("") +
+                '</select></div>' +
+                '<div class="field"><span class="field-label">Configured dates</span><p class="field-hint" style="padding-top: 0.45rem;">' + (setup.startDate ? esc(formatDate(setup.startDate) + " – " + (setup.endDate ? formatDate(setup.endDate) : "End date unset")) : "Not set yet in Placement") + '</p></div>' +
+                '<div class="field"><span class="field-label">Configured working days</span><p class="field-hint" style="padding-top: 0.45rem;">' + (configuredDays.length ? esc(configuredDays.join(", ")) : "Not configured yet") + '</p></div>' +
+                '</div>' +
+                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
+                '<button class="btn btn-primary btn-sm" type="button" id="lb-build-plan-btn">' + (planWeeks.length ? "Rebuild weekly outline" : "Generate weekly outline") + '</button>' +
+                (!setup.startDate || !configuredDays.length ? '<button class="btn btn-secondary btn-sm" type="button" id="lb-plan-go-placement">Complete Placement setup</button>' : "") +
+                '</div>' +
+                (planWeeks.length ?
+                    '<div class="siwes-plan-list">' +
+                    planWeeks.map(function(pw) {
+                        const existsWeek = state.data.siwes.logbook.some(function(lw) { return Number(lw.week) === Number(pw.week); });
+                        return '<div class="siwes-plan-item">' +
+                            '<div class="siwes-plan-head">' +
+                            '<div><span class="siwes-plan-title">Week ' + esc(pw.week) + ' · ' + esc(pw.dateRange) + '</span>' +
+                            (pw.beyondEnd ? ' <span class="siwes-ai-pill siwes-ai-pill--warn">Past end date</span>' : "") +
+                            (existsWeek ? ' <span class="siwes-ai-pill siwes-ai-pill--ok">In logbook</span>' : "") +
+                            '<div class="siwes-plan-meta">' + esc(pw.focus) + '</div>' +
+                            (pw.holidayNotes && pw.holidayNotes.length ? '<div class="siwes-plan-meta" style="color: var(--status-warning);">NG Holiday: ' + esc(pw.holidayNotes.join(", ")) + '</div>' : "") +
+                            '</div>' +
+                            '<button class="btn btn-secondary btn-sm" type="button" data-prep-plan-week="' + esc(pw.week) + '">' + (existsWeek ? "Open week" : "Prepare Week " + esc(pw.week) + " draft") + '</button>' +
+                            '</div></div>';
+                    }).join("") +
+                    '</div>' :
+                    "") +
                 '</div></details>' +
                 '<div class="siwes-hw-toolbar">' +
                 '<input class="input toolbar-search" id="view-search" type="search" placeholder="Search weeks, tools, or summaries..." value="' + esc(searchFilter) + '" />' +
-                '<label class="siwes-switch"><input type="checkbox" id="lb-hw-toggle"' + (siwesState.handwritingFit ? " checked" : "") + ' /><span>Handwriting-fit mode (40–55 words/day)</span></label>' +
                 '</div>' +
                 (rows.length ?
                     '<div class="lb-accordion-list">' +
@@ -5115,9 +5028,8 @@
                             if (de && de.text && de.text.trim()) return true;
                             return state.data.siwes.dailyRecords.some(function(d) { return d.date === sl.date; });
                         }).length;
-                        const excCount = slots.filter(function(sl) { return Boolean(getSiwesDayException(sl.date)); }).length;
                         const isOpen = expandedLogbookWeeks.has(r.id);
-                        const dayBadgeText = slots.length ? (savedDayCount + " / " + slots.length + " days recorded" + (excCount ? " · " + excCount + " exception" + (excCount === 1 ? "" : "s") : "")) : "No working days set";
+                        const dayBadgeText = slots.length ? (savedDayCount + " / " + slots.length + " days recorded") : "No working days set";
                         return (
                             '<article class="lb-acc-card' + (isOpen ? " is-open" : "") + '" data-lb-card="' + r.id + '">' +
                             '<div class="lb-acc-head">' +
@@ -5138,17 +5050,12 @@
                                     const de = r.dayEntries && r.dayEntries[sl.day];
                                     const matchedDr = (!de || !de.text) ? state.data.siwes.dailyRecords.find(function(d) { return d.date === sl.date; }) : null;
                                     const txt = (de && de.text && de.text.trim()) ? de.text.trim() : (matchedDr ? [matchedDr.title, matchedDr.description].filter(Boolean).join(" — ") : "");
-                                    const vCount = (de && Array.isArray(de.voiceNoteIds) ? de.voiceNoteIds.length : 0) + (matchedDr && Array.isArray(matchedDr.voiceNoteIds) ? matchedDr.voiceNoteIds.length : 0);
-                                    const exc = getSiwesDayException(sl.date);
                                     const holBadge = renderHolidayBadgeHtml(sl.date);
-                                    const hwMeta = siwesState.handwritingFit && txt ? getHandwritingFitMeta(countWords(txt)) : null;
                                     return '<div class="week-day-row' + (txt ? " is-saved" : "") + '">' +
                                         '<div class="week-day-head"><span class="week-day-title">' + esc(sl.day) + ' <span class="week-day-date">' + esc(formatDate(sl.date)) + "</span></span>" +
-                                        '<span class="week-day-state ' + (txt ? "week-day-state--saved" : "week-day-state--empty") + '">' + (txt ? "Saved" : (exc ? esc(exc.type) : "No record")) + "</span></div>" +
+                                        '<span class="week-day-state ' + (txt ? "week-day-state--saved" : "week-day-state--empty") + '">' + (txt ? "Saved" : "No record") + "</span></div>" +
                                         (holBadge ? '<div class="siwes-holiday-row">' + holBadge + "</div>" : "") +
-                                        (txt ? '<p class="week-day-note-display">' + esc(txt) + "</p>" : '<p class="field-hint">' + (exc && exc.note ? esc(exc.note) : "No activity logged for this day yet.") + "</p>") +
-                                        (hwMeta ? '<div class="siwes-wc-row ' + hwMeta.cls + '">' + esc(hwMeta.label) + "</div>" : "") +
-                                        (vCount ? '<p class="field-hint">' + vCount + ' voice note(s) attached</p>' : "") +
+                                        (txt ? '<p class="week-day-note-display">' + esc(txt) + "</p>" : '<p class="field-hint">No activity logged for this day yet.</p>') +
                                         "</div>";
                                 }).join("") + "</div></div>" :
                                 "") +
@@ -5167,7 +5074,7 @@
                                 "</div>" :
                                 "") +
                             (relatedVn.length ?
-                                '<div><span class="summary-label" style="margin-bottom: 0.45rem;">Associated voice recordings</span><div class="audio-list" data-lb-audio="' + r.id + '">' +
+                                '<div><span class="summary-label" style="margin-bottom: 0.45rem;">Previously attached voice notes</span><div class="audio-list" data-lb-audio="' + r.id + '">' +
                                 relatedVn.map(function(v) { return renderAudioCardMarkup(v); }).join("") +
                                 "</div></div>" :
                                 "") +
@@ -5187,17 +5094,7 @@
                 "</div>";
 
             document.getElementById("lb-download-pdf").addEventListener("click", function() { exportServicePdf("siwes", this); });
-            bindSiwesAiAccessBanner("lb-list-ai", renderSiwesLogbook);
-            bindSiwesTrialRestoreButtons(main, renderSiwesLogbook);
 
-            const hwToggle = document.getElementById("lb-hw-toggle");
-            if (hwToggle) {
-                hwToggle.addEventListener("change", function() {
-                    ensureSiwesMeta().handwritingFit = hwToggle.checked;
-                    writeState(state);
-                    renderSiwesLogbook();
-                });
-            }
             const planGoPlace = document.getElementById("lb-plan-go-placement");
             if (planGoPlace) planGoPlace.addEventListener("click", function() { navigate("placement"); });
             const buildPlanBtn = document.getElementById("lb-build-plan-btn");
@@ -5229,7 +5126,7 @@
                         return;
                     }
                     const planItem = (ensureSiwesMeta().curriculumPlan.weeks || []).find(function(pw) { return Number(pw.week) === wNum; });
-                    const wStart = planItem && planItem.weekStart ? planItem.weekStart : (setup.startDate ? getMondayIso(addDaysIso(setup.startDate, (wNum - 1) * 7)) : getMondayIso(todayIso()));
+                    const wStart = planItem && planItem.weekStart ? planItem.weekStart : getWeekStartForNumber(wNum);
                     const slots = configuredDays.length ? computeWeekWorkingSlots(wStart, configuredDays) : [];
                     const newWk = {
                         id: uid("lb"),
@@ -5783,7 +5680,7 @@
                     '<details class="siwes-ai-details" id="rep-ai-details" style="margin-bottom: 1rem;">' +
                     '<summary class="siwes-ai-summary">' +
                     '<span>AI-Assisted Chapter Drafting</span>' +
-                    '<span class="siwes-ai-pill' + (aiStatus.active ? "" : " siwes-ai-pill--warn") + '">' + (aiStatus.active ? "Free Trial · Preview" : "Package required") + '</span>' +
+                    '<span class="siwes-ai-pill">Included</span>' +
                     '</summary>' +
                     '<div class="siwes-ai-panel-body">' + builderBody + '</div>' +
                     '</details>';
@@ -7313,18 +7210,14 @@
             setCrumb("Account", "Academic Setup");
             setQuickAction(null, null);
             const a = state.academic;
-
-            const serviceCardMeta = [
-                { key: "siwes", title: "SIWES / Industrial Training", desc: "Daily records, working-day weekly logbooks, evidence, and technical report export.", icon: ICONS.book, linkLabel: "Placement", linkView: "placement" },
-                { key: "swep", title: "SWEP", desc: "Workshop stations, practical activities, voice reflections, and training report export.", icon: ICONS.wrench, linkLabel: "Placement", linkView: "placement" },
-                { key: "projects", title: "Project Collaboration", desc: "Shared tasks, Brainstorming Room, documentation, meeting notes, and PDF export.", icon: ICONS.users, linkLabel: "My Projects", linkView: "projects-list" },
-            ];
+            const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
+            const showPlacementLink = primaryKey === "siwes" || primaryKey === "swep";
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--indigo"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Academic Setup</h1><p class="view-subtitle">Manage your institution details and choose which services appear in your workspace.</p></div>' +
-                '<div class="module-actions"><button class="btn btn-secondary btn-sm" type="button" id="ac-open-placement">Placement</button></div></div>' +
-                '<form id="ac-form" style="display: grid; gap: 1.25rem; max-width: 920px;">' +
+                '<div class="module-header module-header--indigo"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Academic Setup</h1><p class="view-subtitle">Manage your institution and academic record details.</p></div>' +
+                (showPlacementLink ? '<div class="module-actions"><button class="btn btn-secondary btn-sm" type="button" id="ac-open-placement">Placement</button></div>' : "") + '</div>' +
+                '<form id="ac-form" style="display: grid; gap: 1.25rem; max-width: 820px;">' +
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Institution &amp; academic record</h2></div><div class="panel-body auth-form">' +
                 '<div class="form-grid-2">' +
                 '<div class="field"><label class="field-label" for="ac-inst">Institution</label>' +
@@ -7339,120 +7232,56 @@
                     return '<option value="' + esc(t) + '"' + (a.institutionType === t ? " selected" : "") + ">" + esc(t) + "</option>";
                 }).join("") +
                 "</select></div></div>" +
-                '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="ac-faculty">Faculty / school (optional)</label><input class="input" id="ac-faculty" type="text" value="' + esc(a.faculty || "") + '" placeholder="e.g. Faculty of Engineering" /></div>' +
-                '<div class="field"><label class="field-label" for="ac-prog">Programme of study (optional)</label><input class="input" id="ac-prog" type="text" value="' + esc(a.programme || "") + '" placeholder="e.g. B.Eng. Electrical & Electronics" /></div>' +
-                "</div>" +
                 '<div class="form-grid-3">' +
                 '<div class="field"><label class="field-label" for="ac-dept">Academic department</label><input class="input" id="ac-dept" type="text" value="' + esc(a.department) + '" required /></div>' +
                 '<div class="field"><label class="field-label" for="ac-level">Academic level</label><input class="input" id="ac-level" type="text" value="' + esc(a.level) + '" required /></div>' +
                 '<div class="field"><label class="field-label" for="ac-matric">Matriculation / student ID</label><input class="input mono" id="ac-matric" type="text" value="' + esc(a.matricId) + '" required /></div>' +
                 "</div></div></section>" +
-                '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Active services</h2><span class="field-hint">Only selected modules show in your sidebar</span></div><div class="panel-body">' +
-                '<div class="active-services-grid">' +
-                serviceCardMeta.map(function(sc) {
-                    const active = state.services.includes(sc.key);
-                    return (
-                        '<div class="ac-service-card' + (active ? " is-active" : "") + '" data-svc="' + sc.key + '" data-svc-card="' + sc.key + '">' +
-                        '<div class="ac-service-top">' +
-                        '<span class="ac-service-icon">' + sc.icon + "</span>" +
-                        '<label class="ac-service-toggle"><input type="checkbox" data-ac-svc="' + sc.key + '"' + (active ? " checked" : "") + " /><span class=\"ac-service-status\" data-svc-status=\"" + sc.key + "\">" + (active ? "Active" : "Off") + "</span></label>" +
-                        "</div>" +
-                        '<h3 class="ac-service-title">' + esc(sc.title) + "</h3>" +
-                        '<p class="ac-service-desc">' + esc(sc.desc) + "</p>" +
-                        '<div class="ac-service-foot">' +
-                        '<span class="field-hint" data-svc-hint="' + sc.key + '">' + (active ? "Enabled in sidebar" : "Hidden") + "</span>" +
-                        '<button class="inline-action" type="button" data-ac-jump="' + sc.linkView + '">' + esc(sc.linkLabel) + " &rarr;</button>" +
-                        "</div></div>"
-                    );
-                }).join("") +
-                "</div></div></section>" +
                 '<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">' +
-                '<span class="field-hint">Looking for organisation name, assigned unit, supervisor, or working days? Open <strong>Placement</strong>.</span>' +
+                (showPlacementLink ?
+                    '<span class="field-hint">Looking for organisation name, assigned unit, supervisor, or working days? Open <strong>Placement</strong>.</span>' :
+                    '<span class="field-hint">Selected workspace: <strong>' + esc(SERVICE_META[primaryKey].label) + '</strong></span>') +
                 '<button class="btn btn-primary" type="submit" id="ac-save-btn">Save academic setup</button>' +
                 "</div></form></div>";
 
-            document.getElementById("ac-open-placement").addEventListener("click", function() { navigate("placement"); });
+            const openPlBtn = document.getElementById("ac-open-placement");
+            if (openPlBtn) openPlBtn.addEventListener("click", function() { navigate("placement"); });
             mountInstitutionCombobox(
                 document.getElementById("ac-inst"),
                 document.getElementById("ac-type")
             );
 
-            main.querySelectorAll("[data-ac-svc]").forEach(function(chk) {
-                chk.addEventListener("change", function() {
-                    const k = chk.getAttribute("data-ac-svc");
-                    const card = main.querySelector('[data-svc-card="' + k + '"]');
-                    const stat = main.querySelector('[data-svc-status="' + k + '"]');
-                    const hint = main.querySelector('[data-svc-hint="' + k + '"]');
-                    if (card) card.classList.toggle("is-active", chk.checked);
-                    if (stat) stat.textContent = chk.checked ? "Active" : "Off";
-                    if (hint) hint.textContent = chk.checked ? "Enabled in sidebar" : "Hidden";
-                });
-            });
-
-            main.querySelectorAll("[data-ac-jump]").forEach(function(btn) {
-                btn.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    navigate(btn.getAttribute("data-ac-jump"));
-                });
-            });
-
-            function serviceHasRecords(svcKey) {
-                if (svcKey === "siwes") {
-                    return state.data.siwes.logbook.length > 0 || state.data.siwes.dailyRecords.length > 0 || state.data.siwes.evidence.length > 0;
-                }
-                if (svcKey === "swep") {
-                    return state.data.swep.programmeRecords.length > 0 || state.data.swep.activities.length > 0 || state.data.swep.evidence.length > 0;
-                }
-                if (svcKey === "projects") {
-                    return (state.data.projects.items || []).length > 0 || (state.data.projects.tasks || []).length > 0;
-                }
-                return false;
-            }
-
-            document.getElementById("ac-form").addEventListener("submit", function(e) {
+            document.getElementById("ac-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
-                const selected = [];
-                main.querySelectorAll("[data-ac-svc]:checked").forEach(function(c) { selected.push(c.getAttribute("data-ac-svc")); });
-                if (!selected.length) { toast("Keep at least one active service selected.", "error"); return; }
-
-                const removedWithData = state.services.filter(function(k) {
-                    return !selected.includes(k) && serviceHasRecords(k);
-                });
-
-                const commitSave = function() {
-                    const btn = document.getElementById("ac-save-btn");
-                    window.KOLEVO_UI.setButtonLoading(btn, true);
-                    window.setTimeout(async function() {
-                        state.academic.institution = document.getElementById("ac-inst").value.trim();
-                        state.academic.institutionType = document.getElementById("ac-type").value.trim();
-                        state.academic.faculty = document.getElementById("ac-faculty").value.trim();
-                        state.academic.programme = document.getElementById("ac-prog").value.trim();
-                        state.academic.department = document.getElementById("ac-dept").value.trim();
-                        state.academic.level = document.getElementById("ac-level").value.trim();
-                        state.academic.matricId = document.getElementById("ac-matric").value.trim();
-                        state.services = selected;
-                        writeState(state);
-                        syncIdentity();
-                        renderSidebar();
-                        if (authUser) {
-                            await syncProfileToServer(false);
-                        }
-                        window.KOLEVO_UI.setButtonLoading(btn, false);
-                        toast("Academic setup updated.", "success");
-                    }, 160);
-                };
-
-                if (removedWithData.length) {
-                    const names = removedWithData.map(function(k) { return SERVICE_META[k] ? SERVICE_META[k].short : k; }).join(", ");
-                    confirmAction(
-                        "Disable active service?",
-                        names + " already has saved records. Disabling hides it from your sidebar so you won't see it until you re-enable it. Your records remain safely stored locally.",
-                        "Disable service",
-                        commitSave
-                    );
-                } else {
-                    commitSave();
+                const btn = document.getElementById("ac-save-btn");
+                const nextInst = document.getElementById("ac-inst").value.trim();
+                const nextType = document.getElementById("ac-type").value.trim();
+                const nextDept = document.getElementById("ac-dept").value.trim();
+                const nextLevel = document.getElementById("ac-level").value.trim();
+                const nextMatric = document.getElementById("ac-matric").value.trim();
+                if (!nextInst || !nextType || !nextDept || !nextLevel || !nextMatric) {
+                    toast("Complete all academic setup fields before saving.", "error");
+                    return;
+                }
+                window.KOLEVO_UI.setButtonLoading(btn, true);
+                try {
+                    // Silently preserve legacy faculty/programme values without overwriting them
+                    state.academic.institution = nextInst;
+                    state.academic.institutionType = nextType;
+                    state.academic.department = nextDept;
+                    state.academic.level = nextLevel;
+                    state.academic.matricId = nextMatric;
+                    state.services = [primaryKey];
+                    writeState(state);
+                    syncIdentity();
+                    renderSidebar();
+                    if (authUser) {
+                        const synced = await syncProfileToServer(false);
+                        if (!synced) return;
+                    }
+                    toast("Academic setup saved.", "success");
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(btn, false);
                 }
             });
         }
@@ -7460,14 +7289,15 @@
         function renderPlacementSetup() {
             setCrumb("Account", "Placement");
             setQuickAction(null, null);
-            const activePlacements = ["siwes", "swep"].filter(function(k) { return state.services.includes(k); });
+            const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
+            const activePlacements = (primaryKey === "siwes" || primaryKey === "swep") ? [primaryKey] : [];
 
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Placement</h1><p class="view-subtitle">Configure your host organisation, assigned workplace department, supervisor, dates, and actual working days.</p></div>' +
                 '<div class="module-actions"><button class="btn btn-secondary btn-sm" type="button" id="pl-open-academic">Academic Setup</button></div></div>' +
                 (!activePlacements.length ?
-                    renderEmpty("No placement service active", "Enable SIWES or SWEP inside Academic Setup to configure workplace placement details and working days.", "Open Academic Setup", "pl-empty-btn") :
+                    renderEmpty("No workplace placement required", "Your account is set up for Project Collaboration, which does not use placement dates or working-day logbooks.", "Open My Projects", "pl-empty-btn") :
                     '<form id="pl-form" style="display: grid; gap: 1.25rem; max-width: 820px;">' +
                     activePlacements.map(function(k) {
                         const s = state.serviceSetup[k] || {};
@@ -7482,10 +7312,7 @@
                             '<div class="field"><label class="field-label" for="pl-' + k + '-unit">Assigned department / unit</label><input class="input" id="pl-' + k + '-unit" type="text" value="' + esc(s.unit || "") + '" placeholder="Workplace unit (distinct from academic dept.)" /></div>' +
                             "</div>" +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-addr">Organisation address</label><input class="input" id="pl-' + k + '-addr" type="text" value="' + esc(s.orgAddress || "") + '" placeholder="Street, city, state" /></div>' +
-                            '<div class="form-grid-2">' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-sup">Workplace supervisor</label><input class="input" id="pl-' + k + '-sup" type="text" value="' + esc(s.supervisor || "") + '" placeholder="Full name / title" /></div>' +
-                            '<div class="field"><label class="field-label" for="pl-' + k + '-supc">Supervisor email or phone (optional)</label><input class="input" id="pl-' + k + '-supc" type="text" value="' + esc(s.supervisorContact || "") + '" placeholder="Optional contact for PDF report" /></div>' +
-                            "</div>" +
                             '<div class="form-grid-2">' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-start">Placement start date</label><input class="input" id="pl-' + k + '-start" type="date" value="' + esc(s.startDate || "") + '" /></div>' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-end">Expected completion date</label><input class="input" id="pl-' + k + '-end" type="date" value="' + esc(s.endDate || "") + '" /></div>' +
@@ -7509,7 +7336,7 @@
 
             document.getElementById("pl-open-academic").addEventListener("click", function() { navigate("academic"); });
             const eb = document.getElementById("pl-empty-btn");
-            if (eb) eb.addEventListener("click", function() { navigate("academic"); });
+            if (eb) eb.addEventListener("click", function() { navigate("projects-list"); });
 
             main.querySelectorAll("[data-pl-day]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
@@ -7531,18 +7358,18 @@
 
             const form = document.getElementById("pl-form");
             if (form) {
-                form.addEventListener("submit", function(e) {
+                form.addEventListener("submit", async function(e) {
                     e.preventDefault();
                     const btn = document.getElementById("pl-save-btn");
                     window.KOLEVO_UI.setButtonLoading(btn, true);
-                    window.setTimeout(function() {
+                    try {
                         activePlacements.forEach(function(k) {
                             state.serviceSetup[k] = state.serviceSetup[k] || {};
+                            // Silently preserve any legacy supervisorContact field without overwriting it
                             state.serviceSetup[k].orgName = document.getElementById("pl-" + k + "-org").value.trim();
                             state.serviceSetup[k].orgAddress = document.getElementById("pl-" + k + "-addr").value.trim();
                             state.serviceSetup[k].unit = document.getElementById("pl-" + k + "-unit").value.trim();
                             state.serviceSetup[k].supervisor = document.getElementById("pl-" + k + "-sup").value.trim();
-                            state.serviceSetup[k].supervisorContact = document.getElementById("pl-" + k + "-supc").value.trim();
                             state.serviceSetup[k].startDate = document.getElementById("pl-" + k + "-start").value;
                             state.serviceSetup[k].endDate = document.getElementById("pl-" + k + "-end").value;
                             state.serviceSetup[k].startTime = document.getElementById("pl-" + k + "-rtime").value;
@@ -7551,11 +7378,13 @@
                         });
                         writeState(state);
                         if (authUser) {
-                            syncProfileToServer(false);
+                            const synced = await syncProfileToServer(false);
+                            if (!synced) return;
                         }
-                        window.KOLEVO_UI.setButtonLoading(btn, false);
                         toast("Placement saved.", "success");
-                    }, 160);
+                    } finally {
+                        window.KOLEVO_UI.setButtonLoading(btn, false);
+                    }
                 });
             }
         }
@@ -7565,14 +7394,15 @@
             setQuickAction(null, null);
             const s = state.settings || {};
             const acctName = state.account.fullName || "Student";
+            const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
             const avatarMarkup = state.account.avatarDataUrl ?
                 '<img src="' + esc(state.account.avatarDataUrl) + '" alt="' + esc(acctName) + ' profile photo" />' :
                 esc(getInitials(acctName));
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--violet"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password preview, and preferences.</p></div></div>' +
-                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Signed in with Supabase Auth. Profile, academic setup, and preferences sync securely to your KOLEVO account." : "Local preview mode: changes are saved in this browser only. Configure Supabase Auth to sync profiles and manage credentials.") + "</div>" +
+                '<div class="module-header module-header--violet"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
+                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Profile details, academic setup, and reminder preferences sync securely to your KOLEVO account." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
                 '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
                 // 1. Personal Info & Profile Photo
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Personal information &amp; profile photo</h2></div><div class="panel-body">' +
@@ -7606,15 +7436,12 @@
                 '<div class="field"><label class="field-label" for="set-pw-confirm">Confirm new password</label><input class="input" id="set-pw-confirm" type="password" autocomplete="new-password" placeholder="Re-enter new password" required /></div>' +
                 "</div>" +
                 '<div id="set-pw-err" class="field-error" hidden></div>' +
-                '<p class="field-hint">' + (authUser ? "Password updates are handled directly through Supabase Auth." : "Passwords are never stored in browser storage. Sign in with Supabase Auth to update credentials.") + "</p>" +
+                '<p class="field-hint">' + (authUser ? "Password updates are saved directly to your account." : "Passwords are never stored in browser storage. Sign in to update credentials.") + "</p>" +
                 '<div><button class="btn btn-secondary btn-sm" type="submit" id="set-pw-save">' + (authUser ? "Update password" : "Validate password change") + "</button></div>" +
                 "</form></div></section>" +
-                // 3. Notifications & Reminder Preferences
-                '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Notifications &amp; reminders</h2></div><div class="panel-body" style="display: grid; gap: 0.25rem;">' +
-                '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Show open reminders on Dashboard</strong><span class="field-hint">Displays pending SIWES and SWEP deadlines on your main Dashboard.</span></span><input type="checkbox" id="set-digest"' + (s.reminderDigest !== false ? " checked" : "") + " /></label>" +
-                '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Email notification preference</strong><span class="field-hint">Saved preference for future email alerts once backend delivery is connected.</span></span><input type="checkbox" id="set-notify-email"' + (s.notifyEmail !== false ? " checked" : "") + " /></label>" +
-                '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Weekly logbook summary reminder</strong><span class="field-hint">Prompt preference to finish weekly log summaries before week close.</span></span><input type="checkbox" id="set-notify-weekly"' + (s.notifyWeeklySummary !== false ? " checked" : "") + " /></label>" +
-                '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Project Collaboration updates</strong><span class="field-hint">Preference for task and announcement alerts across collaborative projects.</span></span><input type="checkbox" id="set-notify-projects"' + (s.notifyProjectUpdates !== false ? " checked" : "") + " /></label>" +
+                // 3. Notifications & Reminder Preferences (only active, wired settings)
+                '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Reminders</h2></div><div class="panel-body" style="display: grid; gap: 0.25rem;">' +
+                '<label class="toggle-row"><span><strong class="field-label" style="display: block;">Show open reminders on Dashboard</strong><span class="field-hint">Displays pending deadlines on your main Dashboard.</span></span><input type="checkbox" id="set-digest"' + (s.reminderDigest !== false ? " checked" : "") + " /></label>" +
                 '<div style="padding-top: 0.9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
                 '<label class="field-label" for="set-lead-days">Default reminder lead time</label>' +
                 '<select class="select" id="set-lead-days" style="max-width: 210px;">' + [
@@ -7629,9 +7456,10 @@
                 // 4. Account Information Summary
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Account summary</h2></div><div class="panel-body">' +
                 '<div class="summary-rows">' +
-                '<div><span class="summary-label">Account mode</span><span class="summary-value">' + (authUser ? "Supabase Auth account" : (state.isSample ? "Sample preview workspace" : "Local preview account")) + "</span></div>" +
+                '<div><span class="summary-label">Account type</span><span class="summary-value">' + (authUser ? "Student account" : (state.isSample ? "Sample preview workspace" : "Local preview account")) + "</span></div>" +
+                '<div><span class="summary-label">Email</span><span class="summary-value">' + esc(state.account.email || "Not set") + "</span></div>" +
                 '<div><span class="summary-label">Institution</span><span class="summary-value">' + esc(state.academic.institution || "Not set") + "</span></div>" +
-                '<div><span class="summary-label">Active services</span><span class="summary-value">' + esc(state.services.map(function(k) { return SERVICE_META[k] ? SERVICE_META[k].label : k; }).join(" · ")) + "</span></div>" +
+                '<div><span class="summary-label">Selected service</span><span class="summary-value">' + esc(SERVICE_META[primaryKey] ? SERVICE_META[primaryKey].label : primaryKey) + "</span></div>" +
                 '<div><span class="summary-label">Created</span><span class="summary-value">' + esc(formatDate(state.account.createdAt || todayIso())) + "</span></div>" +
                 "</div></div></section>" +
                 // 5. Session, Data & Account Management
@@ -7644,7 +7472,7 @@
                 "</div></div></section>" +
                 "</div></div>";
 
-            // Profile photo handlers (no arbitrary format/size blocks; graceful storage handling + progress feedback)
+            // Profile photo handlers
             document.getElementById("set-photo-input").addEventListener("change", function(e) {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
@@ -7716,22 +7544,23 @@
                 }
                 const btn = document.getElementById("set-profile-save");
                 window.KOLEVO_UI.setButtonLoading(btn, true);
-                state.account.fullName = name;
-                if (!authUser) state.account.email = email;
-                state.account.username = user;
-                writeState(state);
-                syncIdentity();
-                if (authUser) {
-                    const synced = await syncProfileToServer(false);
+                try {
+                    state.account.fullName = name;
+                    if (!authUser) state.account.email = email;
+                    state.account.username = user;
+                    writeState(state);
+                    syncIdentity();
+                    if (authUser) {
+                        const synced = await syncProfileToServer(false);
+                        if (!synced) return;
+                    }
+                    toast("Personal information saved.", "success");
+                } finally {
                     window.KOLEVO_UI.setButtonLoading(btn, false);
-                    if (synced) toast("Personal information saved to your account.", "success");
-                    return;
                 }
-                window.KOLEVO_UI.setButtonLoading(btn, false);
-                toast("Personal information saved.", "success");
             });
 
-            // Change password (updates directly via Supabase Auth when signed in)
+            // Change password
             const pwNew = document.getElementById("set-pw-new");
             const pwStrength = document.getElementById("set-pw-strength");
             pwNew.addEventListener("input", function() {
@@ -7792,40 +7621,43 @@
                     }
                     return;
                 }
-                window.setTimeout(function() {
-                    document.getElementById("set-pw-form").reset();
-                    pwStrength.setAttribute("data-score", "0");
-                    window.KOLEVO_UI.setButtonLoading(btn, false);
-                    toast("Password format validated. Sign in with Supabase Auth to update credentials.", "success");
-                }, 180);
+                document.getElementById("set-pw-form").reset();
+                pwStrength.setAttribute("data-score", "0");
+                window.KOLEVO_UI.setButtonLoading(btn, false);
+                toast("Password format validated. Sign in to update credentials.", "success");
             });
 
-            // Preference toggles
+            // Reminder preferences (real async sync with rollback on failure)
             state.settings = state.settings || {};
-            const persistSetting = function(msg) {
+            const persistSetting = async function(msg, revertFn) {
                 writeState(state);
-                if (authUser) syncProfileToServer(true);
+                if (authUser) {
+                    const synced = await syncProfileToServer(false);
+                    if (!synced) {
+                        if (typeof revertFn === "function") revertFn();
+                        writeState(state);
+                        return;
+                    }
+                }
                 toast(msg, "success");
             };
             document.getElementById("set-digest").addEventListener("change", function(e) {
-                state.settings.reminderDigest = e.target.checked;
-                persistSetting("Reminder display preference saved.");
-            });
-            document.getElementById("set-notify-email").addEventListener("change", function(e) {
-                state.settings.notifyEmail = e.target.checked;
-                persistSetting("Preference saved.");
-            });
-            document.getElementById("set-notify-weekly").addEventListener("change", function(e) {
-                state.settings.notifyWeeklySummary = e.target.checked;
-                persistSetting("Preference saved.");
-            });
-            document.getElementById("set-notify-projects").addEventListener("change", function(e) {
-                state.settings.notifyProjectUpdates = e.target.checked;
-                persistSetting("Preference saved.");
+                const prev = state.settings.reminderDigest;
+                const next = e.target.checked;
+                state.settings.reminderDigest = next;
+                persistSetting("Reminder display preference saved.", function() {
+                    state.settings.reminderDigest = prev;
+                    e.target.checked = prev !== false;
+                });
             });
             document.getElementById("set-lead-days").addEventListener("change", function(e) {
-                state.settings.reminderLeadDays = e.target.value;
-                persistSetting("Lead time preference saved.");
+                const prev = state.settings.reminderLeadDays;
+                const next = e.target.value;
+                state.settings.reminderLeadDays = next;
+                persistSetting("Lead time preference saved.", function() {
+                    state.settings.reminderLeadDays = prev;
+                    e.target.value = String(prev || "2");
+                });
             });
 
             document.getElementById("set-signout-btn").addEventListener("click", async function() {

@@ -159,7 +159,8 @@ function cleanServices(value: unknown): string[] {
     .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
     .filter((item) => ALLOWED_SERVICES.has(item));
   const unique = Array.from(new Set(out));
-  return unique.length > 0 ? unique : ['siwes'];
+  // Enforce exactly one active service per account.
+  return unique.length > 0 ? [unique[0]] : ['siwes'];
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -434,7 +435,7 @@ export function createApiApp(): express.Express {
       try {
         let {data: existing, error: fetchErr} = await supabaseAdmin
           .from('profiles')
-          .select('user_id, full_name, avatar_url')
+          .select('user_id, full_name, avatar_url, settings, service_setup, services')
           .eq('user_id', authUser.id)
           .maybeSingle();
 
@@ -450,6 +451,9 @@ export function createApiApp(): express.Express {
               user_id: String(linked.user_id || authUser.id),
               full_name: typeof linked.full_name === 'string' ? linked.full_name : '',
               avatar_url: typeof linked.avatar_url === 'string' ? linked.avatar_url : null,
+              settings: isPlainObject(linked.settings) ? linked.settings : {},
+              service_setup: isPlainObject(linked.service_setup) ? linked.service_setup : {},
+              services: Array.isArray(linked.services) ? linked.services : [],
             };
           }
         }
@@ -459,8 +463,31 @@ export function createApiApp(): express.Express {
           if (!safeRow.full_name) {
             safeRow.full_name = authUser.fullName || 'Student';
           }
-        } else if (existing.avatar_url && safeRow.avatar_url) {
-          delete safeRow.avatar_url;
+        } else {
+          if (existing.avatar_url && safeRow.avatar_url) {
+            delete safeRow.avatar_url;
+          }
+          // Preserve existing settings keys (e.g. onboardingCompleted) on partial updates.
+          if (isPlainObject(safeRow.settings) && isPlainObject(existing.settings)) {
+            safeRow.settings = {
+              ...existing.settings,
+              ...(safeRow.settings as Record<string, unknown>),
+            };
+          }
+          // Preserve legacy service_setup sub-keys (e.g. supervisorContact) when updating a service.
+          if (isPlainObject(safeRow.service_setup) && isPlainObject(existing.service_setup)) {
+            const mergedSetup: Record<string, unknown> = {...existing.service_setup};
+            for (const [svcKey, incomingVal] of Object.entries(
+              safeRow.service_setup as Record<string, unknown>,
+            )) {
+              const existingVal = (existing.service_setup as Record<string, unknown>)[svcKey];
+              mergedSetup[svcKey] =
+                isPlainObject(existingVal) && isPlainObject(incomingVal)
+                  ? {...existingVal, ...incomingVal}
+                  : incomingVal;
+            }
+            safeRow.service_setup = mergedSetup;
+          }
         }
 
         const {data, error} = await supabaseAdmin

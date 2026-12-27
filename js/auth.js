@@ -33,7 +33,8 @@
     const runtimeConfig = Object.assign({},
         DEFAULT_CONFIG,
         typeof window.KOLEVO_AUTH_CONFIG === "object" && window.KOLEVO_AUTH_CONFIG ?
-        window.KOLEVO_AUTH_CONFIG : {}
+        window.KOLEVO_AUTH_CONFIG :
+        {}
     );
     if (
         typeof runtimeConfig.googleClientId === "string" &&
@@ -344,7 +345,9 @@
         const avatarUrl = sanitizeImageUrl(meta.avatar_url || meta.picture || "");
         const providers = Array.isArray(appMeta.providers) ?
             appMeta.providers.slice() :
-            appMeta.provider ? [String(appMeta.provider)] : [];
+            appMeta.provider ?
+            [String(appMeta.provider)] :
+            [];
 
         return {
             id: u.id,
@@ -799,11 +802,20 @@
         }
 
         const draft = typeof getProfileDraft === "function" ? getProfileDraft() : null;
+        const draftServices =
+            draft && Array.isArray(draft.services) && draft.services.length ?
+            [String(draft.services[0]).trim().toLowerCase()] :
+            [];
+        const hasDraftService = draftServices.length === 1;
         const payload = {
             full_name: (draft && draft.full_name) || (user && user.fullName) || "",
             username: (draft && draft.username) || (user && user.username) || "",
-            services: draft && Array.isArray(draft.services) && draft.services.length ?
-                draft.services.slice() : ["siwes"],
+            services: hasDraftService ? draftServices : ["siwes"],
+            settings: {
+                onboardingCompleted: false,
+                serviceSelected: hasDraftService,
+                onboardingStep: hasDraftService ? 3 : 2,
+            },
         };
 
         if (draft && draft.institution) payload.institution = draft.institution;
