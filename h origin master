@@ -1,0 +1,9 @@
+warning: in the working copy of 'app.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'login.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'register.html', LF will be replaced by CRLF the next time Git touches it
+ app.html      | 3 [32m++[m[31m-[m
+ index.html    | 3 [32m++[m[31m-[m
+ login.html    | 3 [32m++[m[31m-[m
+ register.html | 3 [32m++[m[31m-[m
+ 4 files changed, 8 insertions(+), 4 deletions(-)
