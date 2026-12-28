@@ -13,7 +13,7 @@ import {
 } from './email.js';
 
 const ALLOWED_SERVICES = new Set(['siwes', 'swep', 'projects']);
-const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
+const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_AI_MODES = new Set([
   'assistant',
   'logbook',
@@ -258,10 +258,10 @@ type GroundingSource = {
 function sanitizeHistory(raw: unknown): Array<{role: 'user' | 'assistant'; text: string}> {
   if (!Array.isArray(raw)) return [];
   const out: Array<{role: 'user' | 'assistant'; text: string}> = [];
-  for (const item of raw.slice(-12)) {
+  for (const item of raw.slice(-8)) {
     if (!isPlainObject(item)) continue;
     const role = item.role === 'assistant' ? 'assistant' : 'user';
-    const text = cleanText(item.text, 4000);
+    const text = cleanText(item.text, 2200);
     if (text) out.push({role, text});
   }
   return out;
@@ -271,7 +271,7 @@ function sanitizeWorkspaceContext(raw: unknown): string {
   if (!isPlainObject(raw)) return '';
   try {
     const json = JSON.stringify(raw);
-    return json.length > 24000 ? json.slice(0, 24000) + '... [truncated]' : json;
+    return json.length > 12000 ? json.slice(0, 12000) + '... [truncated]' : json;
   } catch {
     return '';
   }

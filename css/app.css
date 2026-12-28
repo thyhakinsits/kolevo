@@ -6578,3 +6578,105 @@ button:disabled,
  .ai-composer-controls .field-hint{font-size:.65rem}
 }
 @media(prefers-reduced-motion:reduce){.ai-welcome-orb{animation:none}}
+
+/* KOLEVO AI — refined conversation workspace */
+.ai-studio {
+  border: 1px solid #e7eaf0 !important;
+  border-radius: 24px !important;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(24, 39, 67, .055) !important;
+}
+.ai-studio .ai-history {
+  background: #f8f9fb !important;
+  border-right: 1px solid #eceef2 !important;
+}
+.ai-chat-topline {
+  min-height: 66px !important;
+  border-bottom: 1px solid #eceef2 !important;
+  background: #fff !important;
+}
+.ai-chat-brand { display:flex; align-items:center; gap:.65rem; color:#25334a; font-size:.9rem; font-weight:750; letter-spacing:.015em; }
+.ai-brand-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:#edf2ff; color:#2457f5; font-weight:800; }
+.ai-chat-eyebrow, .ai-chat-topline strong { display:none !important; }
+.ai-chat-context-pill { border-color:#edf0f4 !important; background:#fff !important; color:#7b8493 !important; }
+.ai-studio .ai-messages { background:#fff; }
+.ai-studio .ai-composer {
+  position:sticky; bottom:0; z-index:3;
+  width:min(calc(100% - 2rem), 900px) !important;
+  padding: .8rem 0 1rem !important;
+  border:0 !important;
+  background:linear-gradient(180deg,rgba(255,255,255,0),#fff 18%) !important;
+  backdrop-filter:none !important;
+}
+.ai-studio .ai-composer-row {
+  display:flex; align-items:flex-end; gap:.65rem;
+  min-height:76px; padding:.75rem .8rem .75rem 1.15rem !important;
+  border:1px solid #e2e6ed !important; border-radius:22px !important;
+  background:#fff !important;
+  box-shadow:0 7px 24px rgba(27,42,66,.065) !important;
+  transition:border-color .18s ease, box-shadow .18s ease;
+}
+.ai-studio .ai-composer-row:focus-within {
+  border-color:#b9c9ed !important;
+  box-shadow:0 0 0 4px rgba(36,87,245,.055),0 8px 26px rgba(27,42,66,.06) !important;
+}
+.ai-studio #ai-prompt-input {
+  flex:1 1 auto; min-height:44px !important; max-height:190px !important;
+  padding:.65rem .15rem !important; border:0 !important; outline:0 !important;
+  resize:vertical; background:transparent !important; box-shadow:none !important;
+  color:#263449; font:inherit; line-height:1.55; overflow-wrap:anywhere;
+}
+.ai-studio #ai-prompt-input:focus { outline:0 !important; box-shadow:none !important; }
+.ai-send-control {
+  flex:0 0 48px; display:grid; place-items:center; width:48px; height:46px;
+  border:0; border-radius:15px; background:#2457f5; color:#fff;
+  cursor:pointer; transition:background .18s ease,transform .18s ease;
+}
+.ai-send-control:hover { background:#1a43cc; transform:translateY(-1px); }
+.ai-send-control svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.ai-send-control.is-stop { background:#f1f3f6; color:#475569; font-size:.78rem; font-weight:700; }
+.ai-composer-controls { min-height:20px; padding:.45rem .4rem 0 !important; }
+.ai-composer-controls .field-hint { color:#929baa !important; font-size:.68rem !important; }
+.ai-welcome-orb { background:conic-gradient(from 25deg,#8fc7ff,#2457f5,#a8a0ff,#7adbd0,#8fc7ff) !important; }
+.ai-welcome .ai-prompt-chip { border-radius:15px !important; }
+.ai-studio .ai-msg--user { background:#2457f5 !important; box-shadow:none !important; }
+.ai-studio .ai-msg--assistant { max-width:820px; }
+.ai-hist-toggle { background:#fff !important; border-color:#e7eaf0 !important; color:#526078 !important; }
+
+/* Clean workspace top bar: remove the dated tinted strip treatment. */
+.app-topbar {
+  background:rgba(255,255,255,.96) !important;
+  border-bottom:1px solid #e9edf2 !important;
+  box-shadow:none !important;
+  backdrop-filter:blur(12px);
+}
+
+/* Logbook records stay compact until the student expands a week. */
+.lb-week-card { padding:0 !important; overflow:hidden; }
+.lb-week-expand { width:100%; }
+.lb-week-expand > summary { display:flex; list-style:none; cursor:pointer; padding:1rem 1.1rem; align-items:center; justify-content:space-between; gap:1rem; }
+.lb-week-expand > summary::-webkit-details-marker { display:none; }
+.lb-week-expand > summary:focus-visible { outline:3px solid rgba(36,87,245,.22); outline-offset:-3px; }
+.lb-week-expand .lb-week-card-head { margin:0; }
+.lb-expand-hint { display:block; margin-top:.3rem; color:#8792a3; font-size:.72rem; }
+.lb-week-summary-meta { display:flex; align-items:center; gap:.8rem; flex-shrink:0; }
+.lb-expand-chevron { display:grid; place-items:center; width:30px; height:30px; border:1px solid #e9edf2; border-radius:50%; color:#66748a; transition:transform .18s ease; }
+.lb-week-expand[open] .lb-expand-chevron { transform:rotate(180deg); }
+.lb-week-expanded-content { padding:0 1.1rem 1rem; border-top:1px solid #f0f2f5; }
+.lb-week-expanded-content .lb-saved-days { padding-top:.35rem; }
+.lb-week-expanded-content .lb-week-card-foot { margin-top:.75rem; }
+
+@media (max-width:760px) {
+  .ai-studio { border-radius:16px !important; }
+  .ai-studio .ai-composer { width:calc(100% - 1rem) !important; }
+  .ai-studio .ai-composer-row { min-height:66px; padding:.55rem .6rem .55rem .85rem !important; border-radius:18px !important; }
+  .ai-send-control { flex-basis:43px; width:43px; height:42px; border-radius:13px; }
+  .ai-chat-brand { font-size:.82rem; }
+  .lb-week-expand > summary { padding:.85rem; }
+  .lb-week-expanded-content { padding:0 .85rem .85rem; }
+  .lb-week-summary-meta { gap:.45rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ai-send-control,.lb-expand-chevron { transition:none; }
+}

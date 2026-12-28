@@ -5144,7 +5144,7 @@
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false">History</button><div><span class="ai-chat-eyebrow">KOLEVO AI · YOUR ACADEMIC ASSISTANT</span><strong>Ask anything about your workspace</strong></div><span class="ai-chat-context-pill"><span></span> Workspace context connected</span></div>' +
+                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Open conversation history">History</button><div class="ai-chat-brand"><span class="ai-brand-mark" aria-hidden="true">K</span><span>KOLEVO AI</span></div><span class="ai-chat-context-pill"><span></span> Connected</span></div>' +
                 configNotice +
                 '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
                 (aiState.error ?
@@ -5153,13 +5153,13 @@
                     "") +
                 '<form class="ai-composer" id="ai-composer-form">' +
                 '<div class="ai-composer-row">' +
-                '<textarea class="textarea" id="ai-prompt-input" rows="2" placeholder="Message KOLEVO AI..."' + (aiState.streaming ? " disabled" : "") + '></textarea>' +
+                '<textarea class="textarea" id="ai-prompt-input" rows="1" placeholder="Message KOLEVO AI…" aria-label="Message KOLEVO AI"' + (aiState.streaming ? " disabled" : "") + '></textarea>' +
                 (aiState.streaming ?
-                    '<button class="btn btn-secondary" type="button" id="ai-stop-btn">Stop</button>' :
-                    '<button class="btn btn-ai" type="submit" id="ai-send-btn">Send</button>') +
+                    '<button class="ai-send-control is-stop" type="button" id="ai-stop-btn" aria-label="Stop response">Stop</button>' :
+                    '<button class="ai-send-control" type="submit" id="ai-send-btn" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>') +
                 "</div>" +
-                '<div class="ai-composer-controls"><span class="field-hint">Ask about your logbook, evidence, SIWES report, research or coursework. Your saved records are never changed without your confirmation.</span>' +
-                (aiState.streaming ? '<span class="field-hint" style="color: var(--violet-700); font-weight: 600;">Streaming response...</span>' : "") +
+                '<div class="ai-composer-controls">' +
+                (aiState.streaming ? '<span class="field-hint ai-stream-status">KOLEVO AI is responding…</span>' : '<span class="field-hint">KOLEVO AI can make mistakes. Review important information.</span>') +
                 "</div></form></section></div></div>";
 
             const msgEl = document.getElementById("ai-messages");
@@ -6895,9 +6895,9 @@
                     const entries = item.dayEntries || {};
                     const dayRows = Object.keys(entries).map(function(day) { const val = entryText(entries[day]); return val ? '<div class="lb-saved-day"><strong>' + esc(day) + '</strong><p>' + esc(val) + '</p></div>' : ''; }).filter(Boolean).join('');
                     const voiceCount = (item.voiceNoteIds || []).length;
-                    return '<article class="lb-week-card"><div class="lb-week-card-head"><div><span class="lb-week-number">WEEK ' + esc(item.week) + '</span><h2>' + esc(item.dateRange || (item.weekStart ? formatDate(item.weekStart) : 'Date range unavailable')) + '</h2></div><span class="lb-status-pill' + (item.status === 'Completed' ? ' is-complete' : '') + '">' + esc(item.status || 'In progress') + '</span></div>' +
-                        (dayRows ? '<div class="lb-saved-days">' + dayRows + '</div>' : (item.summary ? '<p class="lb-week-summary">' + esc(item.summary) + '</p>' : '<p class="field-hint">No daily activities recorded in this week yet.</p>')) +
-                        '<div class="lb-week-card-foot"><span>' + (voiceCount ? voiceCount + ' voice summary note(s)' : 'No voice summary') + '</span><div><button class="inline-action" type="button" data-edit-week="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-delete-week="' + esc(item.id) + '">Delete</button></div></div></article>';
+                    return '<article class="lb-week-card"><details class="lb-week-expand"><summary class="lb-week-card-head"><div><span class="lb-week-number">WEEK ' + esc(item.week) + '</span><h2>' + esc(item.dateRange || (item.weekStart ? formatDate(item.weekStart) : 'Date range unavailable')) + '</h2><span class="lb-expand-hint">View daily entries</span></div><div class="lb-week-summary-meta"><span class="lb-status-pill' + (item.status === 'Completed' ? ' is-complete' : '') + '">' + esc(item.status || 'In progress') + '</span><span class="lb-expand-chevron" aria-hidden="true">⌄</span></div></summary>' +
+                        '<div class="lb-week-expanded-content">' + (dayRows ? '<div class="lb-saved-days">' + dayRows + '</div>' : (item.summary ? '<p class="lb-week-summary">' + esc(item.summary) + '</p>' : '<p class="field-hint">No daily activities recorded in this week yet.</p>')) +
+                        '<div class="lb-week-card-foot"><span>' + (voiceCount ? voiceCount + ' voice summary note(s)' : 'No voice summary') + '</span><div><button class="inline-action" type="button" data-edit-week="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-delete-week="' + esc(item.id) + '">Delete</button></div></div></div></details></article>';
                 }).join('') + '</div>' : renderEmpty(records.length ? 'No matching weekly records' : 'Your Logbook is ready', records.length ? 'Try another search term.' : 'Create your first weekly entry to start documenting your SIWES experience.', records.length ? '' : 'Create weekly entry', 'lb-empty-create')) +
                 '</div>';
 
