@@ -5,7 +5,8 @@ export type EmailNotificationType =
   | 'profile_updated'
   | 'password_changed'
   | 'email_change_requested'
-  | 'security_notice';
+  | 'security_notice'
+  | 'service_created';
 
 export type EmailSendResult = {
   sent: boolean;
@@ -354,6 +355,30 @@ export function buildWelcomeEmail(params: {fullName: string}): {
     .filter(Boolean)
     .join('\n');
 
+  return {subject, html, text};
+}
+
+export function buildServiceCreatedEmail(params: {fullName: string; serviceLabel: string}): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const name = params.fullName.trim() || 'Student';
+  const service = params.serviceLabel.trim() || 'KOLEVO';
+  const appUrl = resolveAppUrl();
+  const ctaUrl = appUrl ? `${appUrl}/login.html` : undefined;
+  const subject = `Your KOLEVO ${service} account is ready`;
+  const html = renderKolevoEmailLayout({
+    preheader: `Your ${service} service account has been created successfully.`,
+    eyebrow: 'Service Created',
+    heading: `${service} account created`,
+    greeting: `Hi ${name},`,
+    bodyHtml: `<p style="margin:0 0 12px;">A separate ${escapeHtml(service)} workspace has been added to your KOLEVO login. Your other service workspaces remain separate.</p><p style="margin:0;">You can sign in with the same verified email address and password to access this workspace.</p>`,
+    ctaLabel: ctaUrl ? 'Open KOLEVO' : undefined,
+    ctaUrl,
+    securityNote: `If you did not create this service account, contact ${SUPPORT_EMAIL}.`,
+  });
+  const text = [`Hi ${name},`, '', `Your separate ${service} workspace has been created successfully in KOLEVO.`, 'Your other service workspaces remain separate.', ctaUrl ? `Open KOLEVO: ${ctaUrl}` : '', '', `If you did not create this service account, contact ${SUPPORT_EMAIL}.`].filter(Boolean).join('\n');
   return {subject, html, text};
 }
 

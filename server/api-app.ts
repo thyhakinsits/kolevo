@@ -6,6 +6,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {GoogleGenAI} from '@google/genai';
 import {
   buildProfileUpdatedEmail,
+  buildServiceCreatedEmail,
   buildSecurityEmail,
   buildWelcomeEmail,
   getEmailConfigStatus,
@@ -238,6 +239,12 @@ function checkAiRateLimit(userId: string): boolean {
   return true;
 }
 
+function isDuplicateKeyError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const value = error as {code?: string; message?: string};
+  return value.code === '23505' || /duplicate key|unique constraint/i.test(String(value.message || ''));
+}
+
 function isMissingTableError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const err = error as {code?: string; message?: string};
@@ -279,7 +286,7 @@ function sanitizeWorkspaceContext(raw: unknown): string {
 
 function buildAiSystemInstruction(mode: string, workspaceJson: string): string {
   const coreRules = [
-    'You are KOLEVO AI, an academic and industrial training intelligence assistant inside the KOLEVO SIWES workspace.',
+    'You are KOLEVO AI, the academic and workspace assistant across KOLEVO SIWES, SWEP, and Project Collaboration. Respect the active service context supplied with each request.',
     'STRICT NON-FABRICATION RULE: Never invent, fabricate, or assume work experiences, dates, equipment, organisations, supervisor feedback, test results, metrics, or logbook activities that the student did not explicitly record or provide.',
     'Whenever a detail is missing from the student records, label it clearly with "[Student to confirm: ...]" instead of guessing.',
     'Write clearly, practically, and concisely using plain Markdown (headings, bold terms, bullet lists, and code blocks when helpful). Do not use emojis.',
@@ -755,244 +762,150 @@ export function createApiApp(): express.Express {
   // ------------------------------------------------------------------------
   // 2. Authenticated User Profile Endpoints (Supabase Auth JWT verified)
   // ------------------------------------------------------------------------
+  app.get('/api/services', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) { res.status(503).json({error: 'Database service is not configured yet.'}); return; }
+    try {
+      const {data, error} = await supabaseAdmin.from('service_accounts').select('service, profile_data, created_at, updated_at').eq('user_id', authUser.id).order('created_at', {ascending: true});
+      if (error) { res.status(500).json({error: 'Could not load service accounts.'}); return; }
+      const services = (Array.isArray(data) ? data : []).map((row) => ({
+        service: String(row.service || ''),
+        onboardingCompleted: Boolean((row.profile_data as Record<string, unknown> | null)?.settings && ((row.profile_data as Record<string, unknown>).settings as Record<string, unknown>).onboardingCompleted === true),
+        createdAt: row.created_at,
+      }));
+      res.status(200).json({services});
+    } catch { res.status(500).json({error: 'Could not load service accounts.'}); }
+  });
+
+  app.post('/api/services/claim', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
+    if (!authUser.emailConfirmed || !authUser.email) { res.status(403).json({error: 'Verify your email address before creating another service account.'}); return; }
+    const body = isPlainObject(req.body) ? req.body : {};
+    const service = cleanText(body.service, 20).toLowerCase();
+    if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'Choose a valid KOLEVO service.'}); return; }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) { res.status(503).json({error: 'Database service is not configured yet.'}); return; }
+    try {
+      const {data: existing, error: existingError} = await supabaseAdmin.from('service_accounts').select('service').eq('user_id', authUser.id).eq('service', service).maybeSingle();
+      if (existingError) { res.status(500).json({error: 'Could not verify this service account.'}); return; }
+      if (existing) { res.status(409).json({error: `You already have a ${service.toUpperCase()} account with this email address. Each service can only be registered once.`}); return; }
+
+      const {data: baseProfile, error: baseError} = await supabaseAdmin.from('profiles').select(PROFILE_COLUMNS).eq('user_id', authUser.id).maybeSingle();
+      if (baseError) { res.status(500).json({error: 'Could not load your existing student identity.'}); return; }
+      const {data: previousAccounts, error: previousError} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).order('updated_at', {ascending: false}).limit(1);
+      if (previousError) { res.status(500).json({error: 'Could not load your existing student details.'}); return; }
+      const base = (baseProfile || {}) as Record<string, unknown>;
+      const previousProfile = Array.isArray(previousAccounts) && isPlainObject(previousAccounts[0]?.profile_data) ? previousAccounts[0].profile_data as Record<string, unknown> : {};
+      const sharedValue = (key: string) => base[key] || previousProfile[key] || null;
+      const profileData: Record<string, unknown> = {
+        email: authUser.email,
+        full_name: cleanText(String(sharedValue('full_name') || ''), 140) || authUser.fullName || 'Student',
+        username: cleanText(String(sharedValue('username') || ''), 80) || authUser.username || null,
+        avatar_url: sharedValue('avatar_url') || authUser.avatarUrl || null,
+        role: 'student',
+        institution: sharedValue('institution'),
+        institution_type: sharedValue('institution_type'),
+        department: sharedValue('department'),
+        level: sharedValue('level'),
+        matric_id: sharedValue('matric_id'),
+        services: [service],
+        service_setup: {},
+        settings: {reminderDigest: true, reminderLeadDays: '2', onboardingCompleted: false, serviceSelected: false, onboardingStep: 2},
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const {error: insertError} = await supabaseAdmin.from('service_accounts').insert({user_id: authUser.id, service, profile_data: profileData});
+      if (insertError) {
+        if (isDuplicateKeyError(insertError)) { res.status(409).json({error: `You already have a ${service.toUpperCase()} account with this email address.`}); return; }
+        res.status(500).json({error: 'Could not create this service account.'}); return;
+      }
+
+      const serviceLabel = service === 'siwes' ? 'SIWES / Industrial Training' : service === 'swep' ? 'SWEP' : 'Project Collaboration';
+      const tpl = buildServiceCreatedEmail({fullName: String(profileData.full_name || 'Student'), serviceLabel});
+      const mailRes = await sendTransactionalEmail({
+        supabaseAdmin, userId: authUser.id, to: authUser.email,
+        emailType: 'service_created', idempotencyKey: `service-created:${authUser.id}:${service}`,
+        subject: tpl.subject, html: tpl.html, text: tpl.text,
+      });
+      res.status(201).json({profile: {...profileData, user_id: authUser.id}, emailNotification: {sent: mailRes.sent, status: mailRes.status}});
+    } catch { res.status(500).json({error: 'Could not create this service account.'}); }
+  });
+
   app.get('/api/me', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
-    if (!authUser) {
-      res.status(401).json({error: 'Authentication required.'});
-      return;
-    }
-
+    if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
     const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin) {
-      res.status(503).json({
-        error: 'Database service is not configured yet.',
-      });
-      return;
-    }
-
+    if (!supabaseAdmin) { res.status(503).json({error: 'Database service is not configured yet.'}); return; }
+    const service = cleanText(req.query.service, 20).toLowerCase();
+    if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required to load its account.'}); return; }
     try {
-      const {data, error} = await supabaseAdmin
-        .from('profiles')
-        .select(PROFILE_COLUMNS)
-        .eq('user_id', authUser.id)
-        .maybeSingle();
-
-      if (error) {
-        res.status(500).json({error: 'Could not load profile.'});
-        return;
-      }
-
-      let profile = data as Record<string, unknown> | null;
-      if (!profile) {
-        profile = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
-      }
-      profile = await resolveProfileAvatarUrl(supabaseAdmin, profile);
-
-      res.status(200).json({profile: profile || null});
-    } catch {
-      res.status(500).json({error: 'Could not load profile.'});
-    }
+      const {data, error} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).eq('service', service).maybeSingle();
+      if (error) { res.status(500).json({error: 'Could not load service account.'}); return; }
+      if (!data) { res.status(200).json({profile: null, serviceExists: false}); return; }
+      const stored = isPlainObject(data.profile_data) ? data.profile_data : {};
+      const profile = await resolveProfileAvatarUrl(supabaseAdmin, {...stored, user_id: authUser.id, email: authUser.email, services: [service]});
+      res.status(200).json({profile, serviceExists: true});
+    } catch { res.status(500).json({error: 'Could not load service account.'}); }
   });
 
-  app.post(
-    '/api/profile/sync',
-    requireSupabaseSession,
-    async (req: AuthenticatedRequest, res: Response) => {
-      res.setHeader('Cache-Control', 'no-store');
-      const authUser = req.authUser;
-      if (!authUser) {
-        res.status(401).json({error: 'Authentication required.'});
-        return;
-      }
-
-      const supabaseAdmin = getSupabaseAdmin();
-      if (!supabaseAdmin) {
-        res.status(503).json({
-          error: 'Database service is not configured yet.',
-        });
-        return;
-      }
-
-      const body = isPlainObject(req.body) ? req.body : {};
-      // Allowlist only safe student-editable profile fields.
-      // Never accept user_id, role, email, or privilege flags from the client.
-      const safeRow: Record<string, unknown> = {
-        user_id: authUser.id,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (authUser.email) {
-        safeRow.email = authUser.email;
-      }
-      if (authUser.avatarUrl) {
-        safeRow.avatar_url = authUser.avatarUrl;
-      }
-
-      if (typeof body.full_name === 'string') {
-        const cleanedFullName = cleanText(body.full_name, 140);
-        if (cleanedFullName) safeRow.full_name = cleanedFullName;
-      }
-      if (typeof body.username === 'string') {
-        safeRow.username = cleanText(body.username, 80) || null;
-      }
-      if (typeof body.institution === 'string') {
-        safeRow.institution = cleanText(body.institution, 180) || null;
-      }
-      if (typeof body.institution_type === 'string') {
-        safeRow.institution_type = cleanText(body.institution_type, 80) || null;
-      }
-      if (typeof body.department === 'string') {
-        safeRow.department = cleanText(body.department, 140) || null;
-      }
-      if (typeof body.level === 'string') {
-        safeRow.level = cleanText(body.level, 60) || null;
-      }
-      if (typeof body.matric_id === 'string') {
-        safeRow.matric_id = cleanText(body.matric_id, 80) || null;
-      }
-      if (Array.isArray(body.services)) {
-        safeRow.services = cleanServices(body.services);
-      }
+  app.post('/api/profile/sync', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) { res.status(503).json({error: 'Database service is not configured yet.'}); return; }
+    const body = isPlainObject(req.body) ? req.body : {};
+    const service = cleanText(body.service, 20).toLowerCase();
+    if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required to save this profile.'}); return; }
+    try {
+      const {data: existingRow, error: fetchErr} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).eq('service', service).maybeSingle();
+      if (fetchErr) { res.status(500).json({error: 'Could not verify existing service account.'}); return; }
+      if (!existingRow) { res.status(409).json({error: `Create your ${service.toUpperCase()} service account before saving its profile.`}); return; }
+      const existing = isPlainObject(existingRow.profile_data) ? existingRow.profile_data : {};
+      const next: Record<string, unknown> = {...existing, email: authUser.email, services: [service], updated_at: new Date().toISOString()};
+      if (authUser.avatarUrl && !existing.avatar_url) next.avatar_url = authUser.avatarUrl;
+      const textFields: Array<[string, number]> = [['full_name', 140], ['username', 80], ['institution', 180], ['institution_type', 80], ['department', 140], ['level', 60], ['matric_id', 80]];
+      for (const [field, max] of textFields) if (typeof body[field] === 'string') next[field] = cleanText(body[field], max) || null;
+      if (isPlainObject(body.settings)) next.settings = {...(isPlainObject(existing.settings) ? existing.settings : {}), ...body.settings};
       if (isPlainObject(body.service_setup)) {
-        safeRow.service_setup = body.service_setup;
+        const previous = isPlainObject(existing.service_setup) ? existing.service_setup : {};
+        const merged: Record<string, unknown> = {...previous};
+        for (const [key, value] of Object.entries(body.service_setup)) {
+          const oldValue = previous[key];
+          merged[key] = isPlainObject(oldValue) && isPlainObject(value) ? {...oldValue, ...value} : value;
+        }
+        next.service_setup = merged;
       }
-      if (isPlainObject(body.settings)) {
-        safeRow.settings = body.settings;
+      const {error: saveError} = await supabaseAdmin.from('service_accounts').update({profile_data: next, updated_at: new Date().toISOString()}).eq('user_id', authUser.id).eq('service', service);
+      if (saveError) { res.status(500).json({error: 'Could not save service profile.'}); return; }
+
+      const fieldLabels: Array<[string, string]> = [
+        ['full_name', 'Full name'], ['username', 'Username'], ['institution', 'Institution'],
+        ['institution_type', 'Institution type'], ['department', 'Academic department'],
+        ['level', 'Academic level'], ['matric_id', 'Matriculation / Student ID'],
+        ['service_setup', 'Service details'], ['settings', 'Preferences'],
+      ];
+      const changedFields = fieldLabels.filter(([field]) => JSON.stringify(existing[field] ?? null) !== JSON.stringify(next[field] ?? null)).map(([, label]) => label);
+      let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
+      if (changedFields.length > 0 && authUser.email) {
+        const diffHash = createHash('sha256').update(`${authUser.id}|${service}|${changedFields.join(',')}|${Math.floor(Date.now() / 60_000)}`).digest('hex').slice(0, 24);
+        const tpl = buildProfileUpdatedEmail({fullName: String(next.full_name || authUser.fullName || 'Student'), changedFields, updatedAt: new Date()});
+        const mailRes = await sendTransactionalEmail({
+          supabaseAdmin, userId: authUser.id, to: authUser.email, emailType: 'profile_updated',
+          idempotencyKey: `profile-upd:${diffHash}`, subject: tpl.subject, html: tpl.html, text: tpl.text,
+        });
+        emailNotification = {sent: mailRes.sent, status: mailRes.status};
       }
-
-      try {
-        const {data: existingData, error: fetchErr} = await supabaseAdmin
-          .from('profiles')
-          .select(PROFILE_COLUMNS)
-          .eq('user_id', authUser.id)
-          .maybeSingle();
-
-        if (fetchErr) {
-          res.status(500).json({error: 'Could not verify existing profile.'});
-          return;
-        }
-
-        let existing: Record<string, unknown> | null = existingData
-          ? (existingData as unknown as Record<string, unknown>)
-          : null;
-
-        if (!existing) {
-          const linked = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
-          if (linked) {
-            existing = linked;
-          }
-        }
-
-        if (!existing) {
-          safeRow.role = 'student';
-          if (!safeRow.full_name) {
-            safeRow.full_name = authUser.fullName || 'Student';
-          }
-        } else {
-          // Preserve custom uploaded avatar stored in Supabase Storage or existing avatar_url
-          if (existing.avatar_url && safeRow.avatar_url) {
-            delete safeRow.avatar_url;
-          }
-          // Preserve existing settings keys (e.g. onboardingCompleted) on partial updates.
-          if (isPlainObject(safeRow.settings) && isPlainObject(existing.settings)) {
-            safeRow.settings = {
-              ...existing.settings,
-              ...(safeRow.settings as Record<string, unknown>),
-            };
-          }
-          // Preserve legacy service_setup sub-keys (e.g. supervisorContact) when updating a service.
-          if (isPlainObject(safeRow.service_setup) && isPlainObject(existing.service_setup)) {
-            const mergedSetup: Record<string, unknown> = {...existing.service_setup};
-            for (const [svcKey, incomingVal] of Object.entries(
-              safeRow.service_setup as Record<string, unknown>,
-            )) {
-              const existingVal = (existing.service_setup as Record<string, unknown>)[svcKey];
-              mergedSetup[svcKey] =
-                isPlainObject(existingVal) && isPlainObject(incomingVal)
-                  ? {...existingVal, ...incomingVal}
-                  : incomingVal;
-            }
-            safeRow.service_setup = mergedSetup;
-          }
-        }
-
-        const {data, error} = await supabaseAdmin
-          .from('profiles')
-          .upsert(safeRow, {onConflict: 'user_id'})
-          .select(PROFILE_COLUMNS)
-          .single();
-
-        if (error) {
-          res.status(500).json({error: 'Could not save profile.'});
-          return;
-        }
-
-        // Compute which human-readable sections actually changed for confirmation email
-        const changedFields: string[] = [];
-        if (existing) {
-          const fieldLabels: Array<[string, string]> = [
-            ['full_name', 'Full name'],
-            ['username', 'Username'],
-            ['institution', 'Institution'],
-            ['institution_type', 'Institution type'],
-            ['department', 'Academic department'],
-            ['level', 'Academic level'],
-            ['matric_id', 'Matriculation / Student ID'],
-            ['services', 'Active workspace'],
-            ['service_setup', 'Placement details'],
-            ['settings', 'Preferences'],
-          ];
-          const prevRec = existing as Record<string, unknown>;
-          const nextRec = data as Record<string, unknown>;
-          for (const [col, label] of fieldLabels) {
-            if (col in safeRow) {
-              const prevNorm = JSON.stringify(prevRec[col] ?? null);
-              const nextNorm = JSON.stringify(nextRec[col] ?? null);
-              if (prevNorm !== nextNorm) {
-                changedFields.push(label);
-              }
-            }
-          }
-        }
-
-        // Send profile update confirmation ONLY after Supabase confirms the write AND fields actually changed
-        let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
-        const recipientEmail = String((data as Record<string, unknown>).email || authUser.email || '').trim();
-        if (existing && changedFields.length > 0 && recipientEmail) {
-          const minuteBucket = Math.floor(Date.now() / 60_000);
-          const diffHash = createHash('sha256')
-            .update(`${authUser.id}|${changedFields.join(',')}|${minuteBucket}`)
-            .digest('hex')
-            .slice(0, 24);
-          const tpl = buildProfileUpdatedEmail({
-            fullName: String((data as Record<string, unknown>).full_name || authUser.fullName || 'Student'),
-            changedFields,
-            updatedAt: new Date(),
-          });
-          const mailRes = await sendTransactionalEmail({
-            supabaseAdmin,
-            userId: authUser.id,
-            to: recipientEmail,
-            emailType: 'profile_updated',
-            idempotencyKey: `profile-upd:${diffHash}`,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          });
-          emailNotification = {sent: mailRes.sent, status: mailRes.status};
-        }
-
-        const resolvedProfile = await resolveProfileAvatarUrl(
-          supabaseAdmin,
-          data as Record<string, unknown>,
-        );
-        res.status(200).json({profile: resolvedProfile || data, changedFields, emailNotification});
-      } catch {
-        res.status(500).json({error: 'Could not save profile.'});
-      }
-    },
-  );
+      const resolved = await resolveProfileAvatarUrl(supabaseAdmin, {...next, user_id: authUser.id});
+      res.status(200).json({profile: resolved || {...next, user_id: authUser.id}, changedFields, emailNotification});
+    } catch { res.status(500).json({error: 'Could not save service profile.'}); }
+  });
 
   // Self-service account deletion (requires server-side SUPABASE_SECRET_KEY)
   app.delete(
@@ -1078,10 +991,13 @@ export function createApiApp(): express.Express {
       return;
     }
     try {
+      const service = cleanText(req.query.service, 20).toLowerCase();
+      if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required.'}); return; }
       const {data, error} = await supabaseAdmin
         .from('user_workspaces')
         .select('data, updated_at')
         .eq('user_id', authUser.id)
+        .eq('service', service)
         .maybeSingle();
       if (error) {
         if (isMissingTableError(error)) {
@@ -1114,6 +1030,8 @@ export function createApiApp(): express.Express {
       return;
     }
     const body = isPlainObject(req.body) ? req.body : {};
+    const service = cleanText(body.service, 20).toLowerCase();
+    if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required.'}); return; }
     const workspaceData = isPlainObject(body.data) ? body.data : null;
     if (!workspaceData) {
       res.status(400).json({error: 'Invalid workspace payload.'});
@@ -1125,10 +1043,11 @@ export function createApiApp(): express.Express {
         .upsert(
           {
             user_id: authUser.id,
+            service,
             data: workspaceData,
             updated_at: new Date().toISOString(),
           },
-          {onConflict: 'user_id'},
+          {onConflict: 'user_id,service'},
         );
       if (error) {
         if (isMissingTableError(error)) {
@@ -1178,8 +1097,9 @@ export function createApiApp(): express.Express {
     try {
       const {data, error} = await supabaseAdmin
         .from('ai_conversations')
-        .select('id, mode, title, created_at, updated_at')
+        .select('id, mode, title, service, created_at, updated_at')
         .eq('user_id', authUser.id)
+        .eq('service', cleanText(req.query.service, 20).toLowerCase() || 'siwes')
         .order('updated_at', {ascending: false})
         .limit(40);
       if (error) {
@@ -1216,9 +1136,10 @@ export function createApiApp(): express.Express {
     try {
       const {data: conv, error: convErr} = await supabaseAdmin
         .from('ai_conversations')
-        .select('id, mode, title, created_at, updated_at')
+        .select('id, mode, title, service, created_at, updated_at')
         .eq('id', convId)
         .eq('user_id', authUser.id)
+        .eq('service', cleanText(req.query.service, 20).toLowerCase() || 'siwes')
         .maybeSingle();
       if (convErr) {
         if (isMissingTableError(convErr)) {
@@ -1271,7 +1192,8 @@ export function createApiApp(): express.Express {
         .from('ai_conversations')
         .delete()
         .eq('id', convId)
-        .eq('user_id', authUser.id);
+        .eq('user_id', authUser.id)
+        .eq('service', cleanText(req.query.service, 20).toLowerCase() || 'siwes');
       if (error) {
         if (isMissingTableError(error)) {
           res.status(200).json({deleted: true, persistence: 'local'});
@@ -1315,6 +1237,8 @@ export function createApiApp(): express.Express {
     }
 
     const body = isPlainObject(req.body) ? req.body : {};
+    const service = cleanText(body.service, 20).toLowerCase();
+    if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required for KOLEVO AI.'}); return; }
     const rawMode = cleanText(body.mode, 40).toLowerCase();
     const mode = ALLOWED_AI_MODES.has(rawMode) ? rawMode : 'assistant';
     const prompt = cleanText(body.prompt, 8000);
@@ -1393,6 +1317,7 @@ export function createApiApp(): express.Express {
             .select('id')
             .eq('id', conversationId)
             .eq('user_id', authUser.id)
+            .eq('service', service)
             .maybeSingle();
           if (ownErr && isMissingTableError(ownErr)) {
             conversationId = null;
@@ -1406,6 +1331,7 @@ export function createApiApp(): express.Express {
             .from('ai_conversations')
             .insert({
               user_id: authUser.id,
+              service,
               mode,
               title,
             })
@@ -1770,6 +1696,20 @@ export function createApiApp(): express.Express {
             profileCommitError = insertProfileError;
           }
 
+          if (!profileCommitError) {
+            const {data: serviceRows} = await supabaseAdmin
+              .from('service_accounts')
+              .select('service, profile_data')
+              .eq('user_id', authUser.id);
+            for (const serviceRow of Array.isArray(serviceRows) ? serviceRows : []) {
+              const currentData = isPlainObject(serviceRow.profile_data) ? serviceRow.profile_data : {};
+              await supabaseAdmin.from('service_accounts').update({
+                profile_data: {...currentData, avatar_url: avatarReference},
+                updated_at: new Date().toISOString(),
+              }).eq('user_id', authUser.id).eq('service', serviceRow.service);
+            }
+          }
+
           if (profileCommitError) {
             // Roll back the newly uploaded object and metadata if profile commit fails.
             await supabaseAdmin.storage.from(bucket).remove([storagePath]).catch(() => undefined);
@@ -2053,6 +1993,14 @@ export function createApiApp(): express.Express {
             .from('profiles')
             .update({avatar_url: authUser.avatarUrl || null, updated_at: new Date().toISOString()})
             .eq('user_id', authUser.id);
+          const {data: serviceRows} = await supabaseAdmin.from('service_accounts').select('service, profile_data').eq('user_id', authUser.id);
+          for (const serviceRow of Array.isArray(serviceRows) ? serviceRows : []) {
+            const currentData = isPlainObject(serviceRow.profile_data) ? serviceRow.profile_data : {};
+            await supabaseAdmin.from('service_accounts').update({
+              profile_data: {...currentData, avatar_url: authUser.avatarUrl || null},
+              updated_at: new Date().toISOString(),
+            }).eq('user_id', authUser.id).eq('service', serviceRow.service);
+          }
         }
 
         res.status(200).json({deleted: true, id: fileId});
@@ -2084,6 +2032,8 @@ export function createApiApp(): express.Express {
         .eq('user_id', authUser.id)
         .order('created_at', {ascending: false})
         .limit(120);
+      const service = cleanText(req.query.service, 20).toLowerCase();
+      if (service && ALLOWED_SERVICES.has(service)) q = q.eq('service', service);
       if (req.query.week && Number(req.query.week) >= 1) {
         q = q.eq('week_number', Math.floor(Number(req.query.week)));
       }

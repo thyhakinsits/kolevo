@@ -1050,14 +1050,39 @@
             },
         });
 
-        if (res.error) {
+        // Supabase Auth keeps one identity per email. If it already exists, authenticate
+        // that identity with the supplied password; the selected KOLEVO service account
+        // is created separately after the student chooses a service in onboarding.
+        const user = res.data ? res.data.user : null;
+        const duplicateEmail = Boolean(
+            (res.error && /already registered|already exists|user_already_exists/i.test(String(res.error.message || ""))) ||
+            (user && Array.isArray(user.identities) && user.identities.length === 0)
+        );
+        if (res.error && !duplicateEmail) {
             throw res.error;
         }
-
-        // Supabase returns an empty identities array when email already exists and confirmation is enabled.
-        const user = res.data ? res.data.user : null;
-        if (user && Array.isArray(user.identities) && user.identities.length === 0) {
-            throw new Error("An account with this email address already exists. Please sign in instead.");
+        if (duplicateEmail) {
+            const existingSignIn = await supabaseClient.auth.signInWithPassword({email: email, password: password});
+            if (existingSignIn.error) {
+                if (/email not confirmed/i.test(String(existingSignIn.error.message || ""))) {
+                    const unverified = new Error("Your email address has not been verified yet. Verify it before creating another KOLEVO service account.");
+                    unverified.code = "email_not_confirmed";
+                    unverified.email = email;
+                    throw unverified;
+                }
+                throw new Error("This email already has a KOLEVO login. Enter the password for that existing account to add another service.");
+            }
+            currentSession = existingSignIn.data ? existingSignIn.data.session : null;
+            if (!currentSession || !currentSession.user) {
+                throw new Error("The existing account could not be opened. Please sign in and try again.");
+            }
+            return {
+                status: "complete",
+                requiresVerification: false,
+                existingIdentity: true,
+                email: email,
+                user: getCurrentUser(),
+            };
         }
 
         currentSession = res.data ? res.data.session : null;
@@ -1252,10 +1277,18 @@
     /* ------------------------------------------------------------------------
        Authenticated Server API Helpers (Bearer Supabase Auth JWT)
        ------------------------------------------------------------------------ */
-    async function fetchProfile() {
+    function getActiveService() {
+        try {
+            const value = String(localStorage.getItem("kolevo_active_service_v1") || "").trim().toLowerCase();
+            return ["siwes", "swep", "projects"].indexOf(value) !== -1 ? value : "siwes";
+        } catch (_err) { return "siwes"; }
+    }
+
+    async function fetchProfile(service) {
         const token = await getSessionToken();
         if (!token) throw new Error("Sign in required before loading profile.");
-        const res = await fetch("./api/me", {
+        const selectedService = ["siwes", "swep", "projects"].indexOf(String(service || "").toLowerCase()) !== -1 ? String(service).toLowerCase() : getActiveService();
+        const res = await fetch("./api/me?service=" + encodeURIComponent(selectedService), {
             method: "GET",
             headers: {
                 Accept: "application/json",
@@ -1273,19 +1306,51 @@
     async function syncProfile(profilePayload) {
         const token = await getSessionToken();
         if (!token) throw new Error("Sign in required before syncing profile.");
+        const payload = Object.assign({}, profilePayload || {});
+        if (!["siwes", "swep", "projects"].includes(String(payload.service || "").toLowerCase())) {
+            payload.service = getActiveService();
+        }
         const res = await fetch("./api/profile/sync", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 Authorization: "Bearer " + token,
             },
-            body: JSON.stringify(profilePayload || {}),
+            body: JSON.stringify(payload),
         });
         const data = await res.json().catch(function() { return {}; });
         if (!res.ok) {
             throw new Error((data && data.error) || "Could not sync profile with server.");
         }
         return data.profile || null;
+    }
+
+
+    async function claimService(service) {
+        await init();
+        requireSupabaseReady();
+        const selected = String(service || "").trim().toLowerCase();
+        if (!["siwes", "swep", "projects"].includes(selected)) throw new Error("Choose a valid KOLEVO service.");
+        const token = await getSessionToken();
+        if (!token) throw new Error("Sign in before creating a service account.");
+        const res = await fetch("./api/services/claim", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", Authorization: "Bearer " + token},
+            body: JSON.stringify({service: selected}),
+        });
+        const data = await res.json().catch(function() { return {}; });
+        if (!res.ok) throw new Error((data && data.error) || "Could not create this service account.");
+        try { localStorage.setItem("kolevo_active_service_v1", selected); } catch (_err) { /* ignore */ }
+        return data;
+    }
+
+    async function fetchServices() {
+        const token = await getSessionToken();
+        if (!token) throw new Error("Sign in required before loading services.");
+        const res = await fetch("./api/services", {headers: {Accept: "application/json", Authorization: "Bearer " + token}, cache: "no-store"});
+        const data = await res.json().catch(function() { return {}; });
+        if (!res.ok) throw new Error((data && data.error) || "Could not load service accounts.");
+        return Array.isArray(data.services) ? data.services : [];
     }
 
     async function deleteAccount() {
@@ -1341,6 +1406,8 @@
         signOut: signOut,
         fetchProfile: fetchProfile,
         syncProfile: syncProfile,
+        claimService: claimService,
+        fetchServices: fetchServices,
         deleteAccount: deleteAccount,
         formatAuthError: formatAuthError,
         sanitizeImageUrl: sanitizeImageUrl,

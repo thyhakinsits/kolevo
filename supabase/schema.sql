@@ -145,6 +145,29 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_auth_user();
 
+-- One Supabase Auth identity can own one independent account for each KOLEVO service.
+create table if not exists public.service_accounts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  service text not null check (service in ('siwes', 'swep', 'projects')),
+  profile_data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, service)
+);
+alter table public.service_accounts enable row level security;
+alter table public.service_accounts force row level security;
+revoke all on public.service_accounts from anon;
+revoke all on public.service_accounts from public;
+grant select, insert, update, delete on public.service_accounts to authenticated;
+drop policy if exists service_accounts_select_own on public.service_accounts;
+create policy service_accounts_select_own on public.service_accounts for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists service_accounts_insert_own on public.service_accounts;
+create policy service_accounts_insert_own on public.service_accounts for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists service_accounts_update_own on public.service_accounts;
+create policy service_accounts_update_own on public.service_accounts for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists service_accounts_delete_own on public.service_accounts;
+create policy service_accounts_delete_own on public.service_accounts for delete to authenticated using (user_id = (select auth.uid()));
+
 -- Direct client DELETE is intentionally not granted; account deletions run
 -- exclusively via the authenticated server endpoint DELETE /api/account.
 
@@ -154,7 +177,9 @@ create trigger on_auth_user_created
 create table if not exists public.ai_conversations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
+  service text not null default 'siwes' check (service in ('siwes', 'swep', 'projects')),
   mode text not null default 'academic' check (mode in (
+    'assistant',
     'logbook',
     'research',
     'diagram',
@@ -168,8 +193,8 @@ create table if not exists public.ai_conversations (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists ai_conversations_user_updated_idx
-  on public.ai_conversations (user_id, updated_at desc);
+create index if not exists ai_conversations_user_service_updated_idx
+  on public.ai_conversations (user_id, service, updated_at desc);
 
 alter table public.ai_conversations enable row level security;
 alter table public.ai_conversations force row level security;
@@ -216,9 +241,11 @@ drop policy if exists "ai_messages_delete_own" on public.ai_messages;
 create policy "ai_messages_delete_own" on public.ai_messages for delete to authenticated using (user_id = (select auth.uid()));
 
 create table if not exists public.user_workspaces (
-  user_id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  service text not null default 'siwes' check (service in ('siwes', 'swep', 'projects')),
   data jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  primary key (user_id, service)
 );
 
 alter table public.user_workspaces enable row level security;
@@ -320,7 +347,7 @@ create table if not exists public.email_notifications (
   id uuid primary key default gen_random_uuid(),
   idempotency_key text not null unique,
   user_id uuid references auth.users (id) on delete set null,
-  email_type text not null check (email_type in ('welcome', 'profile_updated', 'password_changed', 'email_change_requested', 'security_notice')),
+  email_type text not null check (email_type in ('welcome', 'profile_updated', 'password_changed', 'email_change_requested', 'security_notice', 'service_created')),
   status text not null check (status in ('pending', 'sent', 'failed', 'skipped_unconfigured')),
   provider text not null default 'resend',
   provider_message_id text,

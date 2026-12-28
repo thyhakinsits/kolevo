@@ -197,6 +197,16 @@
                             <span class="field-error" id="login-password-error" hidden></span>
                         </div>
 
+                        <div class="field">
+                            <label class="field-label" for="login-service">Workspace to open</label>
+                            <select class="input" id="login-service" name="service" required>
+                                <option value="siwes">SIWES / Industrial Training</option>
+                                <option value="swep">SWEP</option>
+                                <option value="projects">Project Collaboration</option>
+                            </select>
+                            <span class="field-hint">Choose the service account you want to access.</span>
+                        </div>
+
                         <div class="auth-row-between">
                             <label class="checkbox-label">
                   <input type="checkbox" id="login-remember" name="remember" checked />

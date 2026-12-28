@@ -6678,17 +6678,25 @@ button:disabled,
   .ai-send-control,.lb-expand-chevron { transition:none; }
 }
 
-/* KOLEVO AI composer: hide the native textarea resize grip on mobile and desktop. */
-.ai-composer-row textarea,
-.ai-composer-row textarea.textarea {
-  resize: none !important;
-  overflow-y: auto;
-  -webkit-appearance: none;
-  appearance: none;
+
+/* SWEP service identity: engineering green */
+.module-header--swep {
+    border-color: var(--mint-border);
+    background: linear-gradient(135deg, var(--mint-tint), #ffffff 72%);
 }
-.ai-composer-row textarea::-webkit-resizer { display: none; }
-.lb-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; }
-@media (max-width: 640px) {
-  .lb-toolbar-actions { width: 100%; justify-content: space-between; }
-  #lb-download-pdf { width: 100%; }
+.module-header--swep .module-eyebrow { color: var(--mint-700); }
+.module-header--swep .btn-primary {
+    background: var(--mint-600);
+    border-color: var(--mint-600);
+    color: #ffffff;
+}
+.module-header--swep .btn-primary:hover {
+    background: var(--mint-700);
+    border-color: var(--mint-700);
+}
+.sidebar-link[data-accent="swep"].is-active,
+.sidebar-link[data-accent="swep"][aria-current="page"],
+.sidebar-link[data-accent="swep"][aria-current="page"]:hover {
+    background: var(--mint-600);
+    color: #ffffff;
 }

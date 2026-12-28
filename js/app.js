@@ -8,6 +8,18 @@
     "use strict"
 
     const STORAGE_KEY = "kolevo_demo_workspace_v2";
+    const ACTIVE_SERVICE_KEY = "kolevo_active_service_v1";
+    function getActiveServiceKey() {
+        try {
+            const value = String(localStorage.getItem(ACTIVE_SERVICE_KEY) || "").trim().toLowerCase();
+            return ["siwes", "swep", "projects"].indexOf(value) !== -1 ? value : "siwes";
+        } catch (_err) { return "siwes"; }
+    }
+    function setActiveServiceKey(service) {
+        const value = String(service || "").trim().toLowerCase();
+        if (["siwes", "swep", "projects"].indexOf(value) === -1) return;
+        try { localStorage.setItem(ACTIVE_SERVICE_KEY, value); } catch (_err) { /* ignore */ }
+    }
     const SESSION_KEY = "kolevo_demo_session_v2";
     const AUDIO_DB_NAME = "kolevo_audio_store_v1";
     const AUDIO_STORE_NAME = "recordings";
@@ -558,7 +570,16 @@
 
     function readState() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const serviceKey = getActiveServiceKey();
+            let raw = localStorage.getItem(STORAGE_KEY + "_" + serviceKey);
+            if (!raw) {
+                const legacyRaw = localStorage.getItem(STORAGE_KEY);
+                if (legacyRaw) {
+                    const legacyState = JSON.parse(legacyRaw);
+                    const legacyService = getPrimaryServiceKey(legacyState && legacyState.services) || "siwes";
+                    if (legacyService === serviceKey) raw = legacyRaw;
+                }
+            }
             if (!raw) return null;
             const parsed = JSON.parse(raw);
             // Normalize legacy short day labels to full weekday names safely
@@ -577,7 +598,7 @@
 
     function writeState(state) {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(STORAGE_KEY + "_" + getActiveServiceKey(), JSON.stringify(state));
             return true;
         } catch (_err) {
             toast("Could not save changes locally (browser storage full).", "error");
@@ -687,23 +708,24 @@
         return 5;
     }
 
-    async function routeAuthenticatedUser(auth, remember) {
+    async function routeAuthenticatedUser(auth, remember, service) {
         setSessionActive(false, remember !== false);
+        const selectedService = ["siwes", "swep", "projects"].indexOf(String(service || "").toLowerCase()) !== -1 ? String(service).toLowerCase() : getActiveServiceKey();
+        setActiveServiceKey(selectedService);
         if (!auth || typeof auth.fetchProfile !== "function") {
-            window.location.replace("./register.html?onboarding=1");
+            window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
             return;
         }
         try {
-            const profile = await auth.fetchProfile();
+            const profile = await auth.fetchProfile(selectedService);
             const resumeStep = getOnboardingResumeStep(profile);
             if (resumeStep === 0) {
                 window.location.replace("./app.html");
             } else {
-                window.location.replace("./register.html?onboarding=1");
+                window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
             }
         } catch (_err) {
-            // Fall back to dashboard where auth/profile check runs cleanly.
-            window.location.replace("./app.html");
+            window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
         }
     }
 
@@ -1030,6 +1052,12 @@
         const googleBtn = document.getElementById("google-signin-btn");
         const idInput = document.getElementById("login-identifier");
         const pwInput = document.getElementById("login-password");
+        const serviceInput = document.getElementById("login-service");
+        if (serviceInput) {
+            const loginParams = new URLSearchParams(window.location.search);
+            const requestedService = String(loginParams.get("service") || getActiveServiceKey()).toLowerCase();
+            if (["siwes", "swep", "projects"].indexOf(requestedService) !== -1) serviceInput.value = requestedService;
+        }
         const rememberInput = document.getElementById("login-remember");
         const submitBtn = document.getElementById("login-submit");
         const forgotBtn = document.getElementById("forgot-password-btn");
@@ -1128,7 +1156,7 @@
                     if (result && result.status === "complete") {
                         modal.close();
                         toast("Email verified successfully. Opening your workspace.", "success");
-                        await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked);
+                        await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked, serviceInput && serviceInput.value);
                         return;
                     }
                     errorEl.textContent = "Your email was verified, but no sign-in session was returned. Please sign in again.";
@@ -1172,7 +1200,7 @@
                     googleSlot.classList.toggle("is-busy", Boolean(busy));
                 },
                 onSuccess: async function() {
-                    await routeAuthenticatedUser(auth, true);
+                    await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
                 },
                 onError: function(err) {
                     showLoginError(auth.formatAuthError(err));
@@ -1214,7 +1242,7 @@
                         return;
                     }
                     if (cb.handled && cb.authenticated) {
-                        await routeAuthenticatedUser(auth, true);
+                        await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
                         return;
                     }
                 } catch (err) {
@@ -1226,7 +1254,7 @@
                     return;
                 }
                 if (auth.isAuthenticated()) {
-                    await routeAuthenticatedUser(auth, true);
+                    await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
                     return;
                 }
                 await mountLoginGoogleButton();
@@ -1298,7 +1326,7 @@
             try {
                 const result = await auth.signIn({ email: email, password: password });
                 if (result.status === "complete") {
-                    await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked);
+                    await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked, serviceInput && serviceInput.value);
                     return;
                 }
                 window.KOLEVO_UI.setButtonLoading(submitBtn, false);
@@ -1400,7 +1428,7 @@
                         modal.close();
                         if (res.status === "complete") {
                             toast("Password updated successfully. Continuing to KOLEVO.", "success");
-                            await routeAuthenticatedUser(auth, true);
+                            await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
                             return;
                         }
                         toast("Password updated. Please sign in with your new password.", "success");
@@ -1447,11 +1475,12 @@
         const onboardingSignoutBtn = document.getElementById("onboarding-signout-btn");
 
         const params = new URLSearchParams(window.location.search);
-        const preselect = params.get("service");
-        const initialService = "siwes";
+        const preselect = String(params.get("service") || "").trim().toLowerCase();
+        const initialService = ["siwes", "swep", "projects"].indexOf(preselect) !== -1 ? preselect : "siwes";
 
         let registeredEmail = "";
         let authenticatedMode = false;
+        let serviceClaimed = false;
         let activeUser = null;
         let existingSettings = {};
         let existingServiceSetup = {};
@@ -1643,6 +1672,7 @@
                 extraSettings || {}
             );
             const payload = {
+                service: draft.selectedService || getActiveServiceKey(),
                 full_name: draft.account.fullName || (activeUser && activeUser.fullName) || "",
                 username: draft.account.username || (activeUser && activeUser.username) || "",
                 services: draft.selectedService ? [draft.selectedService] : ["siwes"],
@@ -1712,9 +1742,12 @@
             let profile = null;
             if (auth && typeof auth.fetchProfile === "function") {
                 try {
-                    profile = await auth.fetchProfile();
+                    setActiveServiceKey(draft.selectedService || initialService);
+                    profile = await auth.fetchProfile(draft.selectedService || initialService);
+                    serviceClaimed = Boolean(profile);
                 } catch (_err) {
                     profile = null;
+                    serviceClaimed = false;
                 }
             }
 
@@ -2272,21 +2305,8 @@
                         setSessionActive(false, true);
                         activeUser = auth.getUser();
                         authenticatedMode = true;
-                        // Create initial incomplete profile row so onboarding resumes reliably
-                        try {
-                            await auth.syncProfile({
-                                full_name: draft.account.fullName,
-                                username: draft.account.username,
-                                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
-                                settings: {
-                                    onboardingCompleted: false,
-                                    serviceSelected: false,
-                                    onboardingStep: 2,
-                                },
-                            });
-                        } catch (_syncErr) {
-                            // Step 2 save will retry syncing cleanly.
-                        }
+                        // The service-specific profile is claimed only after the student selects a service.
+                        serviceClaimed = false;
                         if (onboardingSignoutNote && onboardingUserEmail) {
                             onboardingUserEmail.textContent = draft.account.email;
                             onboardingSignoutNote.hidden = false;
@@ -2294,20 +2314,60 @@
                         if (googleSignupSlot) googleSignupSlot.hidden = true;
                         if (googleSignupBtn) googleSignupBtn.hidden = true;
                         draft.maxReached = Math.max(draft.maxReached, 2);
-                        toast("Account created. Next, choose your service.", "success");
+                        toast(res.existingIdentity ? "Existing email verified. Choose a service for this account." : "Account created. Next, choose your service.", "success");
                         goToStep(2);
                         return;
                     }
                     showOnboardingError("Registration needs additional verification (" + res.status + "). Check your Supabase Auth settings.");
                 } catch (err) {
-                    showOnboardingError(auth.formatAuthError(err));
+                    if (err && err.code === "email_not_confirmed") {
+                        registeredEmail = err.email || draft.account.email;
+                        const msg = document.getElementById("account-created-msg");
+                        if (createdHeading) createdHeading.textContent = "Verify your email";
+                        if (msg) msg.textContent = "This email already has a KOLEVO login but has not been verified. Enter the six-digit code sent to your inbox to continue.";
+                        if (verifyWrap) verifyWrap.hidden = false;
+                        if (continueLoginBtn) continueLoginBtn.hidden = true;
+                        goToStep(6);
+                    } else {
+                        showOnboardingError(auth.formatAuthError(err));
+                    }
                 } finally {
                     window.KOLEVO_UI.setButtonLoading(nextBtn, false);
                 }
                 return;
             }
 
-            // Steps 2, 3, 4: Save progress to Supabase before advancing so interrupted onboarding resumes cleanly.
+            // Claim the selected service exactly once for this authenticated email identity.
+            if (draft.step === 2 && authenticatedMode && auth && auth.isAuthenticated() && !serviceClaimed) {
+                window.KOLEVO_UI.setButtonLoading(nextBtn, true);
+                try {
+                    setActiveServiceKey(draft.selectedService);
+                    const existingServiceProfile = await auth.fetchProfile(draft.selectedService);
+                    if (existingServiceProfile) {
+                        serviceClaimed = true;
+                        hydrateDraftFromProfile(activeUser, existingServiceProfile);
+                        if (getOnboardingResumeStep(existingServiceProfile) === 0) {
+                            setSessionActive(false, true);
+                            window.location.replace("./app.html");
+                            return;
+                        }
+                    } else {
+                        const claimResult = await auth.claimService(draft.selectedService);
+                        serviceClaimed = true;
+                        if (claimResult && claimResult.emailNotification && claimResult.emailNotification.status === "skipped_unconfigured") {
+                            toast("Workspace created. The service confirmation email is pending email-sender configuration.", "info");
+                        } else if (claimResult && claimResult.emailNotification && claimResult.emailNotification.status === "failed") {
+                            toast("Workspace created, but the confirmation email could not be sent.", "error");
+                        }
+                    }
+                } catch (err) {
+                    showOnboardingError(auth.formatAuthError(err));
+                    window.KOLEVO_UI.setButtonLoading(nextBtn, false);
+                    return;
+                }
+            }
+
+            // Steps 2, 3, 4: Save progress to this service account before advancing.
             if (authenticatedMode && auth && auth.isAuthenticated()) {
                 const nextStep = draft.step + 1;
                 window.KOLEVO_UI.setButtonLoading(nextBtn, true);
@@ -2353,6 +2413,7 @@
 
             window.KOLEVO_UI.setButtonLoading(finishBtn, true);
             try {
+                setActiveServiceKey(draft.selectedService);
                 const doneSettings = {
                     onboardingCompleted: true,
                     serviceSelected: true,
@@ -2406,6 +2467,7 @@
         function buildProfileSyncPayload(curState) {
             const primary = getPrimaryServiceKey(curState.services) || "siwes";
             return {
+                service: primary,
                 full_name: curState.account && curState.account.fullName ? curState.account.fullName : "",
                 username: curState.account && curState.account.username ? curState.account.username : "",
                 institution: curState.academic && curState.academic.institution ? curState.academic.institution : "",
@@ -2414,7 +2476,7 @@
                 level: curState.academic && curState.academic.level ? curState.academic.level : "",
                 matric_id: curState.academic && curState.academic.matricId ? curState.academic.matricId : "",
                 services: [primary],
-                service_setup: curState.serviceSetup && typeof curState.serviceSetup === "object" ? curState.serviceSetup : {},
+                service_setup: curState.serviceSetup && curState.serviceSetup[primary] ? { [primary]: curState.serviceSetup[primary] } : {},
                 settings: curState.settings && typeof curState.settings === "object" ? curState.settings : {},
             };
         }
@@ -2666,7 +2728,7 @@
                         "Content-Type": "application/json",
                         Authorization: "Bearer " + token,
                     },
-                    body: JSON.stringify({ data: stripInlineBinaryForCloud(state.data) }),
+                    body: JSON.stringify({ service: getPrimaryServiceKey(state.services) || getActiveServiceKey(), data: stripInlineBinaryForCloud(state.data) }),
                 });
                 const payload = await res.json().catch(function() { return {}; });
                 if (res.ok && payload.saved) {
@@ -2726,17 +2788,19 @@
             if (!token) return;
             // 1. Hydrate workspace_files metadata + fresh signed URLs
             try {
-                const res = await fetch("./api/files", {
+                const res = await fetch("./api/files?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
                 const data = await res.json().catch(function() { return {}; });
                 if (res.ok && data.persistence === "supabase" && Array.isArray(data.files)) {
                     cloudPersistenceState.files = "supabase";
-                    const evList = state.data.siwes.evidence || [];
-                    const vnList = state.data.siwes.voiceNotes || [];
+                    const activeService = getPrimaryServiceKey(state.services) || getActiveServiceKey();
+                    const serviceData = state.data[activeService] || (state.data[activeService] = createEmptyWorkspaceData()[activeService]);
+                    const evList = serviceData.evidence || (serviceData.evidence = []);
+                    const vnList = serviceData.voiceNotes || (serviceData.voiceNotes = []);
                     data.files.forEach(function(f) {
-                        if (f.category === "evidence" && f.service === "siwes") {
+                        if (f.category === "evidence" && f.service === activeService) {
                             const existing = evList.find(function(x) { return x.fileId === f.id; });
                             if (existing) {
                                 existing.signedUrl = f.signedUrl || existing.signedUrl || "";
@@ -2763,7 +2827,7 @@
                                     cloudBacked: true,
                                 });
                             }
-                        } else if (f.category === "voice_note" && f.service === "siwes") {
+                        } else if (f.category === "voice_note" && f.service === activeService) {
                             const existingVn = vnList.find(function(x) { return x.fileId === f.id; });
                             if (existingVn) {
                                 existingVn.signedUrl = f.signedUrl || "";
@@ -2793,7 +2857,7 @@
                                     notes: "",
                                 });
                                 if (f.week_number != null) {
-                                    const wk = (state.data.siwes.logbook || []).find(function(w) { return Number(w.week) === Number(f.week_number); });
+                                    const wk = (serviceData.logbook || []).find(function(w) { return Number(w.week) === Number(f.week_number); });
                                     if (wk) {
                                         wk.voiceNoteIds = Array.isArray(wk.voiceNoteIds) ? wk.voiceNoteIds : [];
                                         if (wk.voiceNoteIds.indexOf(newVnId) === -1) wk.voiceNoteIds.push(newVnId);
@@ -2802,22 +2866,22 @@
                             }
                         }
                     });
-                    state.data.siwes.evidence = evList;
-                    state.data.siwes.voiceNotes = vnList;
+                    serviceData.evidence = evList;
+                    serviceData.voiceNotes = vnList;
                 }
             } catch (_e) { /* non-fatal */ }
 
             // 2. Hydrate saved_diagrams
             try {
-                const dRes = await fetch("./api/diagrams", {
+                const dRes = await fetch("./api/diagrams?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
                 const dData = await dRes.json().catch(function() { return {}; });
                 if (dRes.ok && dData.persistence === "supabase" && Array.isArray(dData.diagrams)) {
                     cloudPersistenceState.diagrams = "supabase";
-                    ensureSiwesMeta();
-                    state.data.siwes.savedDiagrams = dData.diagrams.filter(function(d) { return d.service === "siwes"; });
+                    const activeService = getPrimaryServiceKey(state.services) || getActiveServiceKey();
+                    state.data[activeService].savedDiagrams = dData.diagrams.filter(function(d) { return d.service === activeService; });
                 }
             } catch (_e) { /* non-fatal */ }
         }
@@ -2827,7 +2891,7 @@
             const token = await getAuthBearerToken();
             if (!token) return;
             try {
-                const res = await fetch("./api/workspace", {
+                const res = await fetch("./api/workspace?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
@@ -4363,7 +4427,7 @@
 
         function readLocalAiConversations() {
             try {
-                const parsed = JSON.parse(localStorage.getItem(AI_LOCAL_HISTORY_KEY) || "[]");
+                const parsed = JSON.parse(localStorage.getItem(AI_LOCAL_HISTORY_KEY + "_" + (getPrimaryServiceKey(state.services) || getActiveServiceKey())) || "[]");
                 return Array.isArray(parsed) ? parsed : [];
             } catch (_err) {
                 return [];
@@ -4372,7 +4436,7 @@
 
         function writeLocalAiConversations(list) {
             try {
-                localStorage.setItem(AI_LOCAL_HISTORY_KEY, JSON.stringify((list || []).slice(0, 25)));
+                localStorage.setItem(AI_LOCAL_HISTORY_KEY + "_" + (getPrimaryServiceKey(state.services) || getActiveServiceKey()), JSON.stringify((list || []).slice(0, 25)));
             } catch (_err) { /* ignore quota */ }
         }
 
@@ -4400,6 +4464,7 @@
                     Accept: "text/event-stream",
                 },
                 body: JSON.stringify({
+                    service: getPrimaryServiceKey(state.services) || getActiveServiceKey(),
                     mode: opts.mode || "academic",
                     prompt: opts.prompt || "",
                     history: opts.history || [],
@@ -4973,7 +5038,7 @@
                 return;
             }
             try {
-                const res = await fetch("./api/ai/conversations", {
+                const res = await fetch("./api/ai/conversations?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
@@ -5172,7 +5237,7 @@
                     if (aiState.persistence === "supabase") {
                         const token = await getAuthBearerToken();
                         if (!token) return;
-                        const res = await fetch("./api/ai/conversations/" + encodeURIComponent(id), {
+                        const res = await fetch("./api/ai/conversations/" + encodeURIComponent(id) + "?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                             headers: { Authorization: "Bearer " + token },
                             cache: "no-store",
                         });
@@ -5206,7 +5271,7 @@
                     if (aiState.persistence === "supabase") {
                         const token = await getAuthBearerToken();
                         if (token) {
-                            await fetch("./api/ai/conversations/" + encodeURIComponent(id), {
+                            await fetch("./api/ai/conversations/" + encodeURIComponent(id) + "?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
                                 method: "DELETE",
                                 headers: { Authorization: "Bearer " + token },
                             });
@@ -8056,6 +8121,11 @@
                             try {
                                 await auth.deleteAccount();
                                 localStorage.removeItem(STORAGE_KEY);
+                                ["siwes", "swep", "projects"].forEach(function(service) {
+                                    localStorage.removeItem(STORAGE_KEY + "_" + service);
+                                    localStorage.removeItem(AI_LOCAL_HISTORY_KEY + "_" + service);
+                                });
+                                localStorage.removeItem(ACTIVE_SERVICE_KEY);
                                 if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
                                 setSessionActive(false, true);
                                 window.location.replace("./index.html");
