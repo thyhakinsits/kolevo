@@ -5,7 +5,7 @@
    ========================================================================== */
 
 (function() {
-    "use strict";
+    "use strict"
 
     const STORAGE_KEY = "kolevo_demo_workspace_v2";
     const SESSION_KEY = "kolevo_demo_session_v2";
