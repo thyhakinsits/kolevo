@@ -4564,7 +4564,7 @@
                     const applyBtn = typeof cfg.onApply === "function" && m.text.trim() ?
                         '<div class="ai-msg-actions"><button class="btn btn-secondary btn-sm" type="button" data-aid-apply="' + idx + '">Use this draft</button></div>' :
                         "";
-                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Thinking...") + "</div>" + sourcesHtml + applyBtn + "</div>";
+                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + (m.text ? renderSafeMarkdown(m.text) : '<span class="ai-typing" role="status" aria-label="KOLEVO AI is thinking"><i></i><i></i><i></i></span>') + "</div>" + sourcesHtml + applyBtn + "</div>";
                 }).join("");
                 msgWrap.innerHTML = intro + body;
                 msgWrap.scrollTop = msgWrap.scrollHeight;
@@ -4800,10 +4800,11 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 // 1. Header + quick actions
-                '<div class="cmd-header">' +
+                '<div class="cmd-header cmd-hero">' +
                 '<div><span class="cmd-eyebrow">SIWES Command Centre</span>' +
                 '<h1 class="cmd-title">Welcome back, ' + esc(firstName) + '.</h1>' +
                 '<p class="cmd-meta">Your SIWES workspace at a glance.</p></div>' +
+                '<div class="cmd-ring" style="--p:' + progressPct + '" role="img" aria-label="Training progress ' + progressPct + '%"><span>' + progressPct + '%</span></div>' +
                 '<div class="cmd-quick-bar">' +
                 '<button class="btn btn-primary btn-sm" type="button" data-dash-nav="daily">Log Daily Entry</button>' +
                 '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="weekly">Logbook</button>' +
@@ -5166,20 +5167,13 @@
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="ai-hero">' +
-                '<div class="ai-hero-copy"><span class="ai-hero-kicker"><span class="ai-hero-dot"></span> INTELLIGENCE WORKSPACE</span>' +
-                '<h1>KOLEVO AI</h1>' +
-                '<p>A live AI workspace for your SIWES logbook, workplace questions, research and report preparation.</p>' +
-                '<div class="ai-hero-tags"><span>Logbook-aware</span><span>Contextual assistance</span><span>Review before saving</span></div></div>' +
-                '<div class="ai-hero-mark" aria-hidden="true"><div class="ai-hero-orbit ai-hero-orbit-a"></div><div class="ai-hero-orbit ai-hero-orbit-b"></div><div class="ai-hero-core">K</div><span class="ai-hero-spark ai-hero-spark-a"></span><span class="ai-hero-spark ai-hero-spark-b"></span></div>' +
-                '</div>' +
                 '<div class="ai-studio">' +
                 '<aside class="ai-history" aria-label="Conversation history">' +
                 '<div class="ai-history-head"><strong style="font-size: 0.82rem; color: var(--ink-indigo);">History</strong><button class="inline-action" type="button" id="ai-new-chat">New</button></div>' +
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><div><span class="ai-chat-eyebrow">KOLEVO AI · LIVE SIWES ASSISTANT</span><strong>Live conversation</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
+                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false">History</button><div><span class="ai-chat-eyebrow">KOLEVO AI · LIVE SIWES ASSISTANT</span><strong>Live conversation</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
                 '<div class="ai-mode-bar" role="tablist" aria-label="AI Studio capabilities">' +
                 AI_MODES.map(function(m) {
                     return '<button type="button" role="tab" aria-selected="' + String(m.id === aiState.mode) + '" class="ai-mode-btn' + (m.id === aiState.mode ? " is-active" : "") + '" data-ai-mode="' + m.id + '">' + esc(m.label) + "</button>";
@@ -5420,9 +5414,11 @@
                         reply.text += chunk;
                         const boxes = main.querySelectorAll(".ai-msg--assistant .ai-msg-body");
                         const lastBox = boxes[boxes.length - 1];
+                        const sc = document.getElementById("ai-messages");
+                        const stick = sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
                         if (lastBox) lastBox.innerHTML = renderSafeMarkdown(reply.text);
                         const scroller = document.getElementById("ai-messages");
-                        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+                        if (scroller && stick) scroller.scrollTop = scroller.scrollHeight;
                     },
                     onSources: function(sources) {
                         reply.sources = sources;
@@ -5468,7 +5464,16 @@
             }
 
             const form = document.getElementById("ai-composer-form");
+            const histBtn = document.getElementById("ai-hist-toggle");
+            if (histBtn) histBtn.addEventListener("click", function() {
+                const open = main.querySelector(".ai-studio").classList.toggle("show-history");
+                histBtn.setAttribute("aria-expanded", String(open));
+            });
             const inp = document.getElementById("ai-prompt-input");
+            if (inp) inp.addEventListener("input", function() {
+                inp.style.height = "auto";
+                inp.style.height = Math.min(inp.scrollHeight, 160) + "px";
+            });
             if (form && inp) {
                 form.addEventListener("submit", function(e) {
                     e.preventDefault();
