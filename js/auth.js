@@ -1157,26 +1157,32 @@
         const code = String((params && params.code) || "").trim();
         const password = String((params && params.password) || "");
 
+        if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+            throw new Error("Enter the email address associated with your KOLEVO account.");
+        }
+        if (!/^\\d{6}$/.test(code)) {
+            throw new Error("Enter the six-digit password reset code sent to your email.");
+        }
         if (password.length < 8) {
             throw new Error("New password must be at least 8 characters.");
         }
 
-        if (code) {
-            if (!email) throw new Error("Enter your email address along with the recovery code.");
-            const verifyRes = await supabaseClient.auth.verifyOtp({
-                email: email,
-                token: code,
-                type: "recovery",
-            });
-            if (verifyRes.error) {
-                throw verifyRes.error;
-            }
-            currentSession = verifyRes.data ? verifyRes.data.session : currentSession;
+        // A recovery OTP must be verified before Supabase allows the password update.
+        const verifyRes = await supabaseClient.auth.verifyOtp({
+            email: email,
+            token: code,
+            type: "recovery",
+        });
+        if (verifyRes.error) {
+            throw verifyRes.error;
         }
 
-        const updateRes = await supabaseClient.auth.updateUser({
-            password: password,
-        });
+        currentSession = verifyRes.data ? verifyRes.data.session : currentSession;
+        if (!currentSession) {
+            throw new Error("The recovery code was accepted, but no recovery session was created. Request a new code and try again.");
+        }
+
+        const updateRes = await supabaseClient.auth.updateUser({ password: password });
         if (updateRes.error) {
             throw updateRes.error;
         }

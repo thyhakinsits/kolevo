@@ -1282,29 +1282,48 @@
             const wrap = document.createElement("div");
             if (!auth || !auth.isSupabaseConfigured()) {
                 wrap.innerHTML =
-                    '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Password reset sends a recovery email through Supabase Auth once configured.</p>' +
+                    '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Password reset sends a six-digit recovery code through KOLEVO email.</p>' +
                     '<div class="notice notice--info">Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to enable password resets.</div>';
                 openModal({ title: "Forgot password", content: wrap });
                 return;
             }
 
             wrap.innerHTML =
-                '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Enter your account email. We will send a password reset link (or recovery code if configured in your email template).</p>' +
+                '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Enter your account email. We will send a six-digit password reset code.</p>' +
                 '<form class="modal-form" id="forgot-form">' +
-                '<div class="field"><label class="field-label" for="fg-email">Email address</label><input class="input" id="fg-email" type="email" placeholder="you@university.edu" required /><span class="field-error" id="fg-err" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="fg-email">Email address</label><input class="input" id="fg-email" type="email" placeholder="you@university.edu" autocomplete="email" required /><span class="field-error" id="fg-err" hidden></span></div>' +
                 '<div id="fg-sent-notice" class="notice notice--success" hidden></div>' +
                 '<div id="fg-reset-fields" hidden>' +
-                '<div class="field"><label class="field-label" for="fg-code">Recovery code (optional, if your email includes one)</label><input class="input mono" id="fg-code" type="text" inputmode="numeric" placeholder="Enter recovery code" /></div>' +
+                '<div class="field"><label class="field-label" for="fg-code">Six-digit recovery code</label><input class="input mono" id="fg-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code" /></div>' +
                 '<div class="field"><label class="field-label" for="fg-newpw">New password</label><input class="input" id="fg-newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters" /></div>' +
+                '<div class="field"><label class="field-label" for="fg-confirmpw">Confirm new password</label><input class="input" id="fg-confirmpw" type="password" autocomplete="new-password" placeholder="Re-enter new password" /></div>' +
+                '<button class="auth-link-btn" id="fg-resend" type="button">Resend recovery code</button>' +
                 '</div>' +
-                '<div class="modal-footer"><button class="btn btn-primary" id="fg-submit" type="submit">Send reset link</button></div></form>';
-            const modal = openModal({ title: "Forgot password", content: wrap });
+                '<div class="modal-footer"><button class="btn btn-primary" id="fg-submit" type="submit">Send recovery code</button></div></form>';
+            const modal = openModal({ title: "Reset your password", content: wrap });
             let step = "request";
             let resetEmail = "";
             const errEl = wrap.querySelector("#fg-err");
             const sentNotice = wrap.querySelector("#fg-sent-notice");
             const resetFields = wrap.querySelector("#fg-reset-fields");
             const submitEl = wrap.querySelector("#fg-submit");
+            const resendEl = wrap.querySelector("#fg-resend");
+
+            resendEl.addEventListener("click", async function() {
+                errEl.hidden = true;
+                window.KOLEVO_UI.setButtonLoading(resendEl, true);
+                try {
+                    await auth.requestPasswordReset(resetEmail);
+                    sentNotice.textContent = "A new recovery code has been requested for " + resetEmail + ". Check your inbox.";
+                    sentNotice.hidden = false;
+                    toast("A new recovery code has been requested.", "success");
+                } catch (err) {
+                    errEl.textContent = auth.formatAuthError(err);
+                    errEl.hidden = false;
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(resendEl, false);
+                }
+            });
 
             wrap.querySelector("#forgot-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
@@ -1313,32 +1332,39 @@
                 try {
                     if (step === "request") {
                         const email = wrap.querySelector("#fg-email").value.trim();
-                        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
                             throw new Error("Enter a valid email address.");
                         }
                         await auth.requestPasswordReset(email);
                         resetEmail = email;
                         step = "confirm";
-                        if (sentNotice) {
-                            sentNotice.textContent =
-                                "Reset instructions sent to " +
-                                email +
-                                ". Click the link in your email to set a new password, or enter the recovery code below if included.";
-                            sentNotice.hidden = false;
-                        }
+                        wrap.querySelector("#fg-email").readOnly = true;
+                        sentNotice.textContent = "A six-digit recovery code has been sent to " + email + ". Enter the code and choose your new password.";
+                        sentNotice.hidden = false;
                         resetFields.hidden = false;
-                        submitEl.textContent = "Update password with code";
-                        toast("Password reset email sent to " + email + ".", "success");
+                        submitEl.textContent = "Verify code and update password";
+                        toast("Password reset code sent.", "success");
                     } else {
                         const code = wrap.querySelector("#fg-code").value.trim();
                         const newPw = wrap.querySelector("#fg-newpw").value;
-                        if (!code) {
-                            throw new Error("Click the link in your email, or enter the recovery code included in the email.");
+                        const confirmPw = wrap.querySelector("#fg-confirmpw").value;
+                        if (!/^\\d{6}$/.test(code)) {
+                            throw new Error("Enter the six-digit recovery code from your email.");
                         }
-                        const res = await auth.completePasswordReset({ email: resetEmail, code: code, password: newPw });
+                        if (newPw.length < 8) {
+                            throw new Error("New password must be at least 8 characters.");
+                        }
+                        if (newPw !== confirmPw) {
+                            throw new Error("New passwords do not match.");
+                        }
+                        const res = await auth.completePasswordReset({
+                            email: resetEmail,
+                            code: code,
+                            password: newPw
+                        });
                         modal.close();
                         if (res.status === "complete") {
-                            toast("Password updated. Continuing to KOLEVO.", "success");
+                            toast("Password updated successfully. Continuing to KOLEVO.", "success");
                             await routeAuthenticatedUser(auth, true);
                             return;
                         }
