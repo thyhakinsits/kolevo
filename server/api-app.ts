@@ -795,6 +795,142 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // ------------------------------------------------------------------------
+  // Owner-only student and storage administration
+  // Configure KOLEVO_OWNER_EMAIL in the server environment. All authorization
+  // is enforced server-side; the browser never receives the Supabase secret key.
+  // ------------------------------------------------------------------------
+  function requireOwner(req: AuthenticatedRequest, res: Response): boolean {
+    const ownerEmail = readEnv('KOLEVO_OWNER_EMAIL').toLowerCase();
+    const currentEmail = String(req.authUser?.email || '').toLowerCase();
+    if (!ownerEmail || !currentEmail || currentEmail !== ownerEmail) {
+      res.status(403).json({error: 'Owner access is not available for this account.'});
+      return false;
+    }
+    return true;
+  }
+
+  app.get('/api/admin/users', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!req.authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    if (!requireOwner(req, res)) return;
+    const admin = getSupabaseAdmin();
+    if (!admin) {
+      res.status(503).json({error: 'User administration is not configured.'});
+      return;
+    }
+    const page = Math.max(1, Math.min(1000, Math.floor(Number(req.query.page) || 1)));
+    const perPage = Math.max(1, Math.min(100, Math.floor(Number(req.query.perPage) || 50)));
+    const search = cleanText(req.query.search, 100).toLowerCase();
+    try {
+      const {data: authResult, error: authErr} = await admin.auth.admin.listUsers({page, perPage});
+      if (authErr) {
+        res.status(500).json({error: 'Could not load student accounts.'});
+        return;
+      }
+      const authUsers = authResult?.users || [];
+      const ids = authUsers.map((u) => u.id);
+      const [{data: profiles, error: profileErr}, {data: files, error: filesErr}] = ids.length
+        ? await Promise.all([
+            admin.from('profiles').select(PROFILE_COLUMNS).in('user_id', ids),
+            admin.from('workspace_files').select('user_id, bucket_name, category, file_size, created_at').in('user_id', ids),
+          ])
+        : [{data: [], error: null}, {data: [], error: null}];
+      if (profileErr || filesErr) {
+        res.status(500).json({error: 'Could not load student workspace details.'});
+        return;
+      }
+      const profileById = new Map((profiles || []).map((p: any) => [p.user_id, p]));
+      const filesById = new Map<string, any[]>();
+      for (const f of files || []) {
+        const list = filesById.get(f.user_id) || [];
+        list.push(f);
+        filesById.set(f.user_id, list);
+      }
+      const students = authUsers.map((u) => {
+        const profile = profileById.get(u.id) || null;
+        const ownedFiles = filesById.get(u.id) || [];
+        return {
+          id: u.id,
+          email: u.email || '',
+          email_confirmed: Boolean(u.email_confirmed_at),
+          created_at: u.created_at,
+          last_sign_in_at: u.last_sign_in_at || null,
+          profile,
+          storage: {
+            avatars: ownedFiles.filter((f) => f.category === 'avatar').length,
+            evidence: ownedFiles.filter((f) => f.category === 'evidence' || f.category === 'attachment').length,
+            voice_notes: ownedFiles.filter((f) => f.category === 'voice_note').length,
+            diagrams: ownedFiles.filter((f) => f.category === 'diagram').length,
+            total_bytes: ownedFiles.reduce((sum, f) => sum + Number(f.file_size || 0), 0),
+          },
+        };
+      }).filter((u) => !search || [u.email, u.profile?.full_name, u.profile?.username, u.profile?.matric_id]
+        .some((v) => String(v || '').toLowerCase().includes(search)));
+      res.status(200).json({students, page, perPage, totalOnPage: students.length});
+    } catch {
+      res.status(500).json({error: 'Could not load student accounts.'});
+    }
+  });
+
+  app.get('/api/admin/users/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!req.authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    if (!requireOwner(req, res)) return;
+    const userId = String(req.params.id || '');
+    if (!UUID_RE.test(userId)) {
+      res.status(400).json({error: 'Invalid student ID.'});
+      return;
+    }
+    const admin = getSupabaseAdmin();
+    if (!admin) {
+      res.status(503).json({error: 'User administration is not configured.'});
+      return;
+    }
+    try {
+      const [{data: authResult, error: authErr}, {data: profile, error: profileErr}, {data: files, error: filesErr}] = await Promise.all([
+        admin.auth.admin.getUserById(userId),
+        admin.from('profiles').select(PROFILE_COLUMNS).eq('user_id', userId).maybeSingle(),
+        admin.from('workspace_files').select('*').eq('user_id', userId).order('created_at', {ascending: false}).limit(250),
+      ]);
+      if (authErr || !authResult?.user) {
+        res.status(404).json({error: 'Student account not found.'});
+        return;
+      }
+      if (profileErr || filesErr) {
+        res.status(500).json({error: 'Could not load student details.'});
+        return;
+      }
+      const fileRows = files || [];
+      const signedFiles = await Promise.all(fileRows.map(async (f) => {
+        const bucket = String(f.bucket_name || '');
+        const path = String(f.storage_path || '');
+        if (!bucket || !path.startsWith(`${userId}/`)) return {...f, signedUrl: ''};
+        const {data: signed} = await admin.storage.from(bucket).createSignedUrl(path, 900);
+        return {...f, signedUrl: signed?.signedUrl || ''};
+      }));
+      res.status(200).json({
+        student: {
+          id: authResult.user.id,
+          email: authResult.user.email || '',
+          email_confirmed: Boolean(authResult.user.email_confirmed_at),
+          created_at: authResult.user.created_at,
+          last_sign_in_at: authResult.user.last_sign_in_at || null,
+          profile: profile || null,
+          files: signedFiles,
+        },
+      });
+    } catch {
+      res.status(500).json({error: 'Could not load student details.'});
+    }
+  });
+
   app.post(
     '/api/profile/sync',
     requireSupabaseSession,
@@ -1738,13 +1874,56 @@ export function createApiApp(): express.Express {
           .createSignedUrl(storagePath, 3600);
 
         if (rawCategory === 'avatar') {
-          await supabaseAdmin
+          // Commit the new avatar reference first. Keep the previous image until
+          // the profile update succeeds, so a failed update never breaks the profile.
+          const previousAvatar = await supabaseAdmin
+            .from('workspace_files')
+            .select('id, bucket_name, storage_path')
+            .eq('user_id', authUser.id)
+            .eq('category', 'avatar')
+            .neq('id', String(row.id))
+            .order('created_at', {ascending: false});
+
+          const avatarReference = `storage://${bucket}/${storagePath}`;
+          const {data: updatedProfile, error: avatarUpdateError} = await supabaseAdmin
             .from('profiles')
-            .update({
-              avatar_url: `storage://${bucket}/${storagePath}`,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', authUser.id);
+            .update({avatar_url: avatarReference, updated_at: new Date().toISOString()})
+            .eq('user_id', authUser.id)
+            .select('user_id')
+            .maybeSingle();
+
+          let profileCommitError = avatarUpdateError;
+          if (!profileCommitError && !updatedProfile) {
+            const {error: insertProfileError} = await supabaseAdmin
+              .from('profiles')
+              .insert({
+                user_id: authUser.id,
+                email: authUser.email || null,
+                full_name: authUser.fullName || 'Student',
+                role: 'student',
+                avatar_url: avatarReference,
+              });
+            profileCommitError = insertProfileError;
+          }
+
+          if (profileCommitError) {
+            // Roll back the newly uploaded object and metadata if profile commit fails.
+            await supabaseAdmin.storage.from(bucket).remove([storagePath]).catch(() => undefined);
+            await supabaseAdmin.from('workspace_files').delete().eq('id', row.id).eq('user_id', authUser.id);
+            res.status(500).json({error: 'The new photo uploaded, but the profile could not be updated. Your previous photo has been kept.'});
+            return;
+          }
+
+          // Delete previous avatar objects only after the new profile reference is committed.
+          const oldRows = Array.isArray(previousAvatar.data) ? previousAvatar.data : [];
+          for (const old of oldRows) {
+            const oldBucket = String(old.bucket_name || '');
+            const oldPath = String(old.storage_path || '');
+            if (oldBucket === 'kolevo-avatars' && oldPath.startsWith(`${authUser.id}/`)) {
+              await supabaseAdmin.storage.from(oldBucket).remove([oldPath]).catch(() => undefined);
+              await supabaseAdmin.from('workspace_files').delete().eq('id', old.id).eq('user_id', authUser.id);
+            }
+          }
         }
 
         res.status(200).json({
