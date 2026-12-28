@@ -1095,34 +1095,69 @@
         }
 
         function showUnconfirmedEmailHelper(email) {
-            if (!alertBox) return;
-            alertBox.innerHTML = "";
-            const text = document.createElement("span");
-            text.textContent =
-                "Your email address (" +
-                email +
-                ") has not been verified yet. Check your inbox or ";
-            const resendLink = document.createElement("button");
-            resendLink.type = "button";
-            resendLink.className = "auth-link-btn";
-            resendLink.textContent = "resend verification email";
-            resendLink.addEventListener("click", async function() {
-                resendLink.disabled = true;
+            if (!email) return;
+
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<p style="font-size:0.92rem;color:var(--ink-body);margin:0 0 1rem;">Your email address <strong></strong> has not been verified. Enter the six-digit code sent to your inbox to continue.</p>' +
+                '<form class="modal-form" id="login-email-verify-form" novalidate>' +
+                '<div class="field"><label class="field-label" for="login-email-verify-code">Six-digit verification code</label><input class="input mono" id="login-email-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit code" required /><span class="field-error" id="login-email-verify-error" hidden></span></div>' +
+                '<div style="display:flex;flex-direction:column;gap:0.75rem;"><button class="btn btn-primary btn-lg" id="login-email-verify-submit" type="submit" style="width:100%;">Verify email &amp; sign in</button><button class="auth-link-btn" id="login-email-verify-resend" type="button">Resend verification code</button></div>' +
+                '</form>';
+            const emailLabel = wrap.querySelector("strong");
+            emailLabel.textContent = email;
+            const modal = openModal({ title: "Verify your email", content: wrap });
+            const codeInput = wrap.querySelector("#login-email-verify-code");
+            const errorEl = wrap.querySelector("#login-email-verify-error");
+            const submitEl = wrap.querySelector("#login-email-verify-submit");
+            const resendEl = wrap.querySelector("#login-email-verify-resend");
+
+            wrap.querySelector("#login-email-verify-form").addEventListener("submit", async function(event) {
+                event.preventDefault();
+                errorEl.hidden = true;
+                const code = String(codeInput.value || "").trim();
+                if (!/^\d{6}$/.test(code)) {
+                    errorEl.textContent = "Enter the six-digit code from your email.";
+                    errorEl.hidden = false;
+                    codeInput.focus();
+                    return;
+                }
+                window.KOLEVO_UI.setButtonLoading(submitEl, true);
                 try {
-                    await auth.resendEmailVerification(email);
-                    toast("Verification email resent to " + email + ".", "success");
+                    const result = await auth.verifyEmailCode({ email: email, code: code });
+                    if (result && result.status === "complete") {
+                        modal.close();
+                        toast("Email verified successfully. Opening your workspace.", "success");
+                        await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked);
+                        return;
+                    }
+                    errorEl.textContent = "Your email was verified, but no sign-in session was returned. Please sign in again.";
+                    errorEl.hidden = false;
                 } catch (err) {
-                    showLoginError(auth.formatAuthError(err));
+                    errorEl.textContent = auth.formatAuthError(err);
+                    errorEl.hidden = false;
                 } finally {
-                    resendLink.disabled = false;
+                    window.KOLEVO_UI.setButtonLoading(submitEl, false);
                 }
             });
-            const tail = document.createElement("span");
-            tail.textContent = ".";
-            alertBox.appendChild(text);
-            alertBox.appendChild(resendLink);
-            alertBox.appendChild(tail);
-            alertBox.hidden = false;
+
+            resendEl.addEventListener("click", async function() {
+                window.KOLEVO_UI.setButtonLoading(resendEl, true);
+                errorEl.hidden = true;
+                try {
+                    await auth.resendEmailVerification(email);
+                    toast("A new verification code has been sent to " + email + ".", "success");
+                    codeInput.value = "";
+                    codeInput.focus();
+                } catch (err) {
+                    errorEl.textContent = auth.formatAuthError(err);
+                    errorEl.hidden = false;
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(resendEl, false);
+                }
+            });
+
+            window.setTimeout(function() { codeInput.focus(); }, 50);
         }
 
         async function mountLoginGoogleButton() {
