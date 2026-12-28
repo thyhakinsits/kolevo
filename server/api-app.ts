@@ -1592,7 +1592,21 @@ export function createApiApp(): express.Express {
       }
 
       const ext = MIME_TO_EXT[mimeType] || MIME_TO_EXT[rawMime] || 'bin';
-      const storagePath = `${authUser.id}/${rawCategory}/${randomUUID()}.${ext}`;
+      const rawService = cleanText(body.service, 20).toLowerCase();
+      const service = rawCategory === 'avatar'
+        ? 'account'
+        : rawService === 'swep' || rawService === 'projects' || rawService === 'siwes'
+          ? rawService
+          : 'siwes';
+      const requestedWeek = Number(body.weekNumber);
+      const weekFolder = Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= 999
+        ? `week-${String(requestedWeek).padStart(2, '0')}`
+        : 'general';
+      // Keep the authenticated UUID as the first path segment for Storage RLS.
+      // Category/service/week folders make each student's files easy to audit.
+      const storagePath = rawCategory === 'avatar'
+        ? `${authUser.id}/avatar/account/${randomUUID()}.${ext}`
+        : `${authUser.id}/${rawCategory}/${service}/${weekFolder}/${randomUUID()}.${ext}`;
 
       try {
         const {data, error} = await supabaseAdmin.storage
@@ -2067,7 +2081,10 @@ export function createApiApp(): express.Express {
     try {
       // Upload SVG directly to private Storage bucket server-side (SVGs are small text payloads)
       if (svgContent && svgContent.startsWith('<svg')) {
-        const storagePath = `${authUser.id}/diagram/${randomUUID()}.svg`;
+        const diagramWeekFolder = weekNumber !== null
+          ? `week-${String(weekNumber).padStart(2, '0')}`
+          : 'general';
+        const storagePath = `${authUser.id}/diagram/${service}/${diagramWeekFolder}/${randomUUID()}.svg`;
         const svgBuffer = Buffer.from(svgContent, 'utf8');
         const {error: upErr} = await supabaseAdmin.storage
           .from(STORAGE_BUCKETS.diagram)

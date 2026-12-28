@@ -548,6 +548,58 @@
         workflows: WORKFLOW_PREVIEWS,
     };
 
+
+    /* ------------------------------------------------------------------------
+       KOLEVO Progressive Web App — install prompt and app-shell caching
+       ------------------------------------------------------------------------ */
+    let deferredInstallPrompt = null;
+
+    function initPwa() {
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+            window.addEventListener("load", function() {
+                navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(function(error) {
+                    console.warn("KOLEVO offline shell could not be registered:", error);
+                });
+            }, { once: true });
+        }
+
+        const installButton = document.getElementById("pwa-install-btn");
+        if (!installButton) return;
+
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        if (isStandalone) {
+            installButton.hidden = true;
+            return;
+        }
+
+        installButton.addEventListener("click", async function() {
+            if (!deferredInstallPrompt) {
+                const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                const message = isAppleMobile
+                    ? "To install KOLEVO, open the browser Share menu and choose Add to Home Screen."
+                    : "To install KOLEVO, open your browser menu and choose Install app or Add to Home screen.";
+                if (window.KOLEVO_UI && window.KOLEVO_UI.showToast) window.KOLEVO_UI.showToast(message, "info");
+                else window.alert(message);
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice.catch(function() { return { outcome: "dismissed" }; });
+            if (choice && choice.outcome === "accepted") installButton.hidden = true;
+            deferredInstallPrompt = null;
+        });
+
+        window.addEventListener("beforeinstallprompt", function(event) {
+            event.preventDefault();
+            deferredInstallPrompt = event;
+            installButton.hidden = false;
+        });
+        window.addEventListener("appinstalled", function() {
+            installButton.hidden = true;
+            deferredInstallPrompt = null;
+            if (window.KOLEVO_UI && window.KOLEVO_UI.showToast) window.KOLEVO_UI.showToast("KOLEVO has been installed on this device.", "success");
+        });
+    }
+
     /* ------------------------------------------------------------------------
        8. Initialize Page Interactions
        ------------------------------------------------------------------------ */
@@ -559,6 +611,7 @@
         initFaqAccordion();
         initScrollReveals();
         initCountUp();
+        initPwa();
     }
 
     if (document.readyState === "loading") {

@@ -4,13 +4,17 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KOLEVO | One workspace for SIWES, SWEP, and Project Collaboration</title>
-    <meta name="description" content="KOLEVO helps university students organize SIWES industrial training, SWEP practical work, and Project Collaboration in one calm, modular workspace." />
+    <title>KOLEVO | Your SIWES Workspace</title>
+    <meta name="description" content="KOLEVO helps students manage SIWES industrial training with structured logbooks, evidence, placement records, AI assistance, and report preparation." />
     <meta property="og:title" content="KOLEVO" />
-    <meta property="og:description" content="A modern academic productivity workspace for SIWES industrial training, SWEP practical logs, and Project Collaboration." />
+    <meta property="og:description" content="A focused academic workspace for SIWES logbooks, evidence, placement records, AI assistance, and reports." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#181b3a" />
+    <meta name="theme-color" content="#2457f5" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="./manifest.webmanifest" />
 
     <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png" />
@@ -85,7 +89,7 @@
                         Your Academic Journey, <span class="hero-title-accent">Organised</span> in One Workspace.
                     </h1>
                     <p class="hero-lead">
-                        Manage industrial training, SWEP practicals, and project collaboration together with structured logs, evidence, and ready-to-submit reports.
+                        Keep your SIWES placement organised with a structured logbook, evidence library, placement calendar, and AI assistance for your academic report.
                     </p>
                     <div class="hero-actions">
                         <a class="btn btn-accent btn-lg" href="./register.html">
@@ -102,7 +106,7 @@
                     <div class="hero-meta meta-line">
                         <span>Modular setup</span>
                         <span class="meta-sep" aria-hidden="true">·</span>
-                        <span>One dedicated workspace per account</span>
+                        <span>One dedicated SIWES workspace per account</span>
                         <span class="meta-sep" aria-hidden="true">·</span>
                         <span>Mobile and desktop ready</span>
                     </div>
@@ -110,7 +114,7 @@
 
                 <div class="hero-visual">
                     <div class="hero-frame">
-                        <svg class="hero-svg" viewBox="0 0 560 420" fill="none" role="img" aria-label="Illustration of the KOLEVO academic workspace showing a weekly logbook, Mon-Fri schedule, voice note recorder, progress ring, and project collaboration tasks">
+                        <svg class="hero-svg" viewBox="0 0 560 420" fill="none" role="img" aria-label="Illustration of the KOLEVO academic workspace showing a weekly logbook, working schedule, voice note recorder, evidence capture, and training progress">
                 <!-- Soft ambient shapes behind workspace cards -->
                 <circle cx="468" cy="96" r="88" fill="#2457F5" fill-opacity="0.07" />
                 <circle cx="102" cy="340" r="82" fill="#0E9F6E" fill-opacity="0.08" />
@@ -209,10 +213,10 @@
                 <rect x="466" y="152" width="40" height="5" rx="2" fill="#5D6382" fill-opacity="0.5" />
                 <rect x="466" y="166" width="46" height="5" rx="2" fill="#0E9F6E" fill-opacity="0.8" />
 
-                <!-- Floating Project Collaboration Card (Bottom Right) -->
+                <!-- Floating Evidence Library Card (Bottom Right) -->
                 <rect x="318" y="294" width="218" height="102" rx="12" fill="#181B3A" />
-                <text x="338" y="320" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Project Collaboration</text>
-                <text x="338" y="336" font-family="DM Sans, sans-serif" font-size="9" fill="#C8CBE0">7 of 10 milestones completed</text>
+                <text x="338" y="320" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Evidence Library</text>
+                <text x="338" y="336" font-family="DM Sans, sans-serif" font-size="9" fill="#C8CBE0">Photos linked to daily logs</text>
                 <!-- Avatar Stack -->
                 <circle cx="349" cy="366" r="13" fill="#6D42F5" stroke="#181B3A" stroke-width="2" />
                 <text x="349" y="369.5" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="8.5" font-weight="700" fill="#FFFFFF">AB</text>
@@ -348,7 +352,7 @@
                                 <div>
                                     <h3 class="value-pillar-title">Zero clutter from unused programmes</h3>
                                     <p class="value-pillar-desc">
-                                        If you only take SIWES, your sidebar shows SIWES. When Project Collaboration starts next term, turn it on without switching apps.
+                                        KOLEVO is currently focused on SIWES. SWEP and Project Collaboration will be introduced in later development phases.
                                     </p>
                                 </div>
                             </div>
@@ -366,7 +370,7 @@
                                 <div>
                                     <h3 class="value-pillar-title">Clear readiness before supervisor review</h3>
                                     <p class="value-pillar-desc">
-                                        Spot incomplete days, pending team tasks, and unfinished report chapters immediately through crisp visual indicators.
+                                        Track incomplete logbook days, placement milestones, evidence, and report readiness from one clear dashboard.
                                     </p>
                                 </div>
                             </div>
@@ -381,11 +385,11 @@
                                 <button class="seg-btn is-active" type="button" data-preview-trigger="siwes" data-workflow="siwes" aria-pressed="true">
                     SIWES
                   </button>
-                                <button class="seg-btn" type="button" data-preview-trigger="swep" data-workflow="swep" aria-pressed="false">
-                    SWEP
+                                <button class="seg-btn" type="button" disabled aria-disabled="true" title="Coming in a future phase">
+                    SWEP · Later
                   </button>
-                                <button class="seg-btn" type="button" data-preview-trigger="projects" data-workflow="projects" aria-pressed="false">
-                    Collaboration
+                                <button class="seg-btn" type="button" disabled aria-disabled="true" title="Coming in a future phase">
+                    Collaboration · Later
                   </button>
                             </div>
                         </div>
@@ -401,8 +405,8 @@
                     </div>
                     <div class="value-strip">
                         <div class="value-strip-item">
-                            <span class="value-strip-num tabular" data-count-to="3">3</span>
-                            <span class="value-strip-label">Academic Workflows</span>
+                            <span class="value-strip-num tabular" data-count-to="1">1</span>
+                            <span class="value-strip-label">Active Workflow</span>
                         </div>
                         <div class="value-strip-item">
                             <span class="value-strip-num">Any Institution</span>
@@ -427,7 +431,7 @@
                 <div class="section-header" data-reveal>
                     <span class="section-kicker">Academic workflows</span>
                     <h2 class="section-title" id="workflows-heading">
-                        Three distinct workspaces, tuned for each requirement.
+A focused workspace for your SIWES placement.
                     </h2>
                 </div>
 
@@ -535,11 +539,11 @@
                       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
                     </svg>
                   </span>
-                                <span>2. SWEP</span>
+                                <span>2. SWEP · Coming later</span>
                             </div>
-                            <h3 class="wf-title">Document workshop rotations.</h3>
+                            <h3 class="wf-title">SWEP is planned for a later phase.</h3>
                             <p class="wf-desc">
-                                Record bench exercises, practical activities, voice reflections, evidence photos, and reminders across every unit.
+                                Workshop rotations and practical records are not available in the current SIWES release.
                             </p>
                         </div>
                     </article>
@@ -586,11 +590,11 @@
                       <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                     </svg>
                   </span>
-                                <span>3. Project Collaboration</span>
+                                <span>3. Project Collaboration · Coming later</span>
                             </div>
-                            <h3 class="wf-title">Coordinate teams cleanly.</h3>
+                            <h3 class="wf-title">Project Collaboration is planned.</h3>
                             <p class="wf-desc">
-                                Organize tasks, contributor updates, shared documents, meeting notes, and announcements without messy chats.
+                                Shared project workspaces and team coordination will arrive in a future KOLEVO phase.
                             </p>
                         </div>
                     </article>
@@ -609,14 +613,14 @@
                 <div class="faq-list" data-reveal>
                     <div class="faq-item">
                         <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-1" id="faq-trigger-1">
-                <span>Can I choose only one workflow like SIWES or SWEP?</span>
+                <span>What does KOLEVO support right now?</span>
                 <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
                         <div class="faq-panel" id="faq-panel-1" role="region" aria-labelledby="faq-trigger-1" hidden>
-                            Yes. Your dashboard only shows the modules you register for, so you never have to scroll past empty sections you do not use.
+                            KOLEVO is currently focused on SIWES / Industrial Training. SWEP and Project Collaboration are planned for later development phases.
                         </div>
                     </div>
 
@@ -669,7 +673,7 @@
                     <div>
                         <h2 class="cta-title" id="cta-heading">Start your academic workspace today.</h2>
                         <p class="cta-lead">
-                            Set up your profile, choose your workflow, and keep every log, practical, or Project Collaboration milestone organized in one place.
+                            Set up your SIWES profile and keep your placement details, logbook, evidence, and report preparation organised in one place.
                         </p>
                     </div>
                     <div class="cta-actions">

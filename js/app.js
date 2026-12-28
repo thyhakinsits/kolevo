@@ -1448,7 +1448,7 @@
 
         const params = new URLSearchParams(window.location.search);
         const preselect = params.get("service");
-        const initialService = preselect && SERVICE_META[preselect] ? preselect : "";
+        const initialService = "siwes";
 
         let registeredEmail = "";
         let authenticatedMode = false;
@@ -1765,8 +1765,8 @@
                 '<div class="field"><label class="field-label" for="' + key + '-addr">Organisation address</label><input class="input" id="' + key + '-addr" type="text" value="' + esc(d.orgAddress) + '" placeholder="Street, city, state" required /><span class="field-error" data-error-for="' + key + '-addr" hidden></span></div>' +
                 '<div class="field"><label class="field-label" for="' + key + '-sup">Workplace supervisor name <span class="field-hint">(optional)</span></label><input class="input" id="' + key + '-sup" type="text" value="' + esc(d.supervisor) + '" placeholder="Name if assigned" /></div>' +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="' + key + '-start">Placement start date</label><input class="input" id="' + key + '-start" type="date" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
-                '<div class="field"><label class="field-label" for="' + key + '-end">Expected completion date</label><input class="input" id="' + key + '-end" type="date" value="' + esc(d.endDate) + '" required /><span class="field-error" data-error-for="' + key + '-end" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-start">Placement start date</label><input class="input" id="' + key + '-start" type="date" max="2027-12-31" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-end">Expected completion date</label><input class="input" id="' + key + '-end" type="date" max="2027-12-31" value="' + esc(d.endDate) + '" required /><span class="field-error" data-error-for="' + key + '-end" hidden></span></div>' +
                 "</div>" +
                 '<div class="field">' +
                 '<span class="field-label">Working days (select all days you actually attend)</span>' +
@@ -2022,6 +2022,9 @@
                     }
                     if (!s.endDate) {
                         setError(k + "-end", "Select an expected completion date.");
+                        ok = false;
+                    } else if ((s.startDate && s.startDate > "2027-12-31") || s.endDate > "2027-12-31") {
+                        setError(k + "-end", "Placement dates are limited to 31 December 2027 for now.");
                         ok = false;
                     } else if (s.startDate && s.endDate < s.startDate) {
                         setError(k + "-end", "Completion date must be after start date.");
@@ -2899,6 +2902,8 @@
                 },
                 body: JSON.stringify({
                     category: (meta && meta.category) || "evidence",
+                    service: (meta && meta.service) || "siwes",
+                    weekNumber: meta && meta.weekNumber != null ? Number(meta.weekNumber) : null,
                     mimeType: rawMime,
                     fileSize: fileSize,
                 }),
@@ -4353,8 +4358,13 @@
                         summary: String(w.summary || "").slice(0, 600),
                         tools: String(w.tools || "").slice(0, 240),
                         challenges: String(w.challenges || "").slice(0, 300),
+                        dayEntries: Object.keys(w.dayEntries || {}).map(function(day) {
+                            const entry = w.dayEntries[day] || {};
+                            return { day: day, date: entry.date || "", text: String(entry.text || "").slice(0, 900) };
+                        }),
                         attachmentsCount: (w.attachments || []).length,
                         hasDiagram: Boolean(w.diagram),
+                        diagramTitle: w.diagram && w.diagram.title ? String(w.diagram.title).slice(0, 120) : "",
                     };
                 }),
                 recentDailyRecords: daily.map(function(d) {
@@ -4363,8 +4373,12 @@
                         day: d.dayOfWeek || "",
                         status: d.status || "Draft",
                         title: String(d.title || "").slice(0, 120),
-                        description: String(d.description || "").slice(0, 400),
+                        description: String(d.description || "").slice(0, 600),
                         tools: String(d.tools || "").slice(0, 160),
+                        technologies: String(d.technologies || "").slice(0, 160),
+                        skills: String(d.skills || "").slice(0, 240),
+                        challenges: String(d.challenges || "").slice(0, 240),
+                        lessons: String(d.lessons || "").slice(0, 240),
                     };
                 }),
                 evidence: ev.map(function(e) {
@@ -5170,7 +5184,7 @@
                 }).join("") :
                 '<div style="margin: auto; text-align: center; max-width: 520px; padding: 1.5rem 0;">' +
                 '<p class="cmd-eyebrow" style="color: var(--violet-700);">' + esc(modeMeta.label) + '</p>' +
-                '<h2 style="font-size: 1.25rem; color: var(--ink-indigo); margin: 0 0 0.45rem;">Grounded in your actual SIWES records</h2>' +
+                '<h2 style="font-size: 1.35rem; color: var(--ink-indigo); margin: 0 0 0.45rem;">Your SIWES workspace, understood.</h2>' +
                 '<p class="field-hint" style="margin: 0 0 1rem;">' + esc(modeMeta.hint) + '</p>' +
                 '<div class="ai-inline-prompts" style="justify-content: center;">' +
                 starters.map(function(st) {
@@ -5195,16 +5209,20 @@
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="cmd-header" style="margin-bottom: 1rem; padding-bottom: 1rem;">' +
-                '<div><span class="cmd-eyebrow" style="color: var(--violet-700);">Intelligence Workspace</span>' +
-                '<h1 class="cmd-title">KOLEVO AI</h1>' +
-                '<p class="cmd-meta">Real-time assistance for logbooks, grounded technical research, editable diagrams, reports, and progress audits.</p></div></div>' +
+                '<div class="ai-hero">' +
+                '<div class="ai-hero-copy"><span class="ai-hero-kicker"><span class="ai-hero-dot"></span> INTELLIGENCE WORKSPACE</span>' +
+                '<h1>KOLEVO AI</h1>' +
+                '<p>Your academic workspace, understood. Work with your logbook, shape technical diagrams, research confidently, and prepare reports with context from your saved records.</p>' +
+                '<div class="ai-hero-tags"><span>Logbook-aware</span><span>Contextual assistance</span><span>Review before saving</span></div></div>' +
+                '<div class="ai-hero-mark" aria-hidden="true"><div class="ai-hero-orbit ai-hero-orbit-a"></div><div class="ai-hero-orbit ai-hero-orbit-b"></div><div class="ai-hero-core">K</div><span class="ai-hero-spark ai-hero-spark-a"></span><span class="ai-hero-spark ai-hero-spark-b"></span></div>' +
+                '</div>' +
                 '<div class="ai-studio">' +
                 '<aside class="ai-history" aria-label="Conversation history">' +
                 '<div class="ai-history-head"><strong style="font-size: 0.82rem; color: var(--ink-indigo);">History</strong><button class="inline-action" type="button" id="ai-new-chat">New</button></div>' +
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
+                '<div class="ai-chat-topline"><div><span class="ai-chat-eyebrow">KOLEVO AI · SIWES ASSISTANT</span><strong>Academic workspace chat</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
                 '<div class="ai-mode-bar" role="tablist" aria-label="AI Studio capabilities">' +
                 AI_MODES.map(function(m) {
                     return '<button type="button" role="tab" aria-selected="' + String(m.id === aiState.mode) + '" class="ai-mode-btn' + (m.id === aiState.mode ? " is-active" : "") + '" data-ai-mode="' + m.id + '">' + esc(m.label) + "</button>";
@@ -6160,21 +6178,21 @@
                     "</div></div>" +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">2. Activities performed &amp; observations</p>' +
-                    '<div class="field"><label class="field-label" for="dr-title">Main activities performed</label><input class="input" id="dr-title" type="text" value="' + esc(existing ? existing.title : "") + '" placeholder="Concise headline of tasks completed" required /></div>' +
-                    '<div class="field"><label class="field-label" for="dr-desc">Detailed description of work completed</label><textarea class="textarea" id="dr-desc" placeholder="Describe procedures, steps taken, and outcomes..." required>' + esc(existing ? (existing.description || "") : "") + '</textarea><div class="siwes-wc-row" id="dr-desc-wc" hidden></div></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-title">Main activities performed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-title">Draft with KOLEVO AI</button></div><input class="input" id="dr-title" type="text" value="' + esc(existing ? existing.title : "") + '" placeholder="Concise headline of tasks completed" required /></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-desc">Detailed description of work completed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-desc">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-desc" placeholder="Describe procedures, steps taken, and outcomes..." required>' + esc(existing ? (existing.description || "") : "") + '</textarea><div class="siwes-wc-row" id="dr-desc-wc" hidden></div></div>' +
                     '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="dr-tools">Tools and equipment used</label><input class="input" id="dr-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" placeholder="e.g. Multimeter, clamp meter" /></div>' +
-                    '<div class="field"><label class="field-label" for="dr-tech">Technologies or processes observed</label><input class="input" id="dr-tech" type="text" value="' + esc(existing ? (existing.technologies || "") : "") + '" placeholder="e.g. Protection relay logic" /></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-tools">Tools and equipment used</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-tools">Suggest from my notes</button></div><input class="input" id="dr-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" placeholder="e.g. Multimeter, clamp meter" /></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-tech">Technologies or processes observed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-tech">Suggest from my notes</button></div><input class="input" id="dr-tech" type="text" value="' + esc(existing ? (existing.technologies || "") : "") + '" placeholder="e.g. Protection relay logic" /></div>' +
                     "</div></div>" +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">3. Reflection &amp; learning</p>' +
                     '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="dr-skills">Skills acquired</label><textarea class="textarea" id="dr-skills" style="min-height: 84px;" placeholder="Technical or workplace skills practised">' + esc(existing ? (existing.skills || "") : "") + "</textarea></div>" +
-                    '<div class="field"><label class="field-label" for="dr-challenges">Challenges encountered</label><textarea class="textarea" id="dr-challenges" style="min-height: 84px;" placeholder="Difficulties or blockers experienced">' + esc(existing ? (existing.challenges || "") : "") + "</textarea></div>" +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-skills">Skills acquired</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-skills">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-skills" style="min-height: 84px;" placeholder="Technical or workplace skills practised">' + esc(existing ? (existing.skills || "") : "") + "</textarea></div>" +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-challenges">Challenges encountered</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-challenges">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-challenges" style="min-height: 84px;" placeholder="Difficulties or blockers experienced">' + esc(existing ? (existing.challenges || "") : "") + "</textarea></div>" +
                     "</div>" +
                     '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="dr-lessons">Lessons learned</label><textarea class="textarea" id="dr-lessons" style="min-height: 84px;" placeholder="Key takeaways from today">' + esc(existing ? (existing.lessons || "") : "") + "</textarea></div>" +
-                    '<div class="field"><label class="field-label" for="dr-notes">Student’s additional notes</label><textarea class="textarea" id="dr-notes" style="min-height: 84px;" placeholder="Questions for your supervisor or follow-ups">' + esc(existing ? (existing.notes || "") : "") + "</textarea></div>" +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-lessons">Lessons learned</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-lessons">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-lessons" style="min-height: 84px;" placeholder="Key takeaways from today">' + esc(existing ? (existing.lessons || "") : "") + "</textarea></div>" +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-notes">Student’s additional notes</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-notes">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-notes" style="min-height: 84px;" placeholder="Questions for your supervisor or follow-ups">' + esc(existing ? (existing.notes || "") : "") + "</textarea></div>" +
                     "</div></div>" +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">4. Integrated voice notes &amp; recording history</p>' +
@@ -6236,6 +6254,33 @@
                 if (drExcNote) drExcNote.addEventListener("change", persistDrExc);
                 wireHandwritingCounter(document.getElementById("dr-desc"), document.getElementById("dr-desc-wc"));
                 bindSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily);
+                main.querySelectorAll("[data-daily-ai]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const fieldId = btn.getAttribute("data-daily-ai");
+                        const field = document.getElementById(fieldId);
+                        if (!field) return;
+                        const dateValue = (document.getElementById("dr-date") || {}).value || todayIso();
+                        const fieldLabel = fieldId === "dr-desc" ? "detailed work description" : fieldId.replace("dr-", "").replace(/-/g, " ");
+                        const dailyDraftContext = [
+                            "Date: " + dateValue,
+                            "Main activity: " + ((document.getElementById("dr-title") || {}).value || ""),
+                            "Detailed description: " + ((document.getElementById("dr-desc") || {}).value || ""),
+                            "Tools: " + ((document.getElementById("dr-tools") || {}).value || ""),
+                            "Technologies/processes: " + ((document.getElementById("dr-tech") || {}).value || ""),
+                            "Skills: " + ((document.getElementById("dr-skills") || {}).value || ""),
+                            "Challenges: " + ((document.getElementById("dr-challenges") || {}).value || ""),
+                            "Lessons: " + ((document.getElementById("dr-lessons") || {}).value || ""),
+                            "Additional notes: " + ((document.getElementById("dr-notes") || {}).value || ""),
+                        ].join("\n");
+                        openAiDrawer({
+                            mode: "logbook",
+                            title: "Daily logbook assistant",
+                            contextLabel: "Your saved logbook and current daily record are available as context",
+                            prefill: "Refine my " + fieldLabel + " for " + dateValue + ". Use the complete current daily record as context, but return only the requested field. Use only facts I supplied. Do not invent activities, tools, results, or responsibilities. Improve clarity and professional wording while preserving meaning.\n\nCurrent daily record:\n" + dailyDraftContext + "\n\nRequested field:\n" + (field.value.trim() || "[No text entered yet. Ask me what I actually did before drafting.]"),
+                            onApply: function(draft) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); },
+                        });
+                    });
+                });
 
                 function refreshDrVoiceUI() {
                     if (activeAudioEl) {
@@ -7447,7 +7492,7 @@
                     '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Weekly Note Formatter</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
                     '<div class="siwes-ai-panel-body">' +
                     '<p class="siwes-ai-note">Paste rough notes or bullet points below. This formatter organises <strong>your exact points</strong> into structured past-tense logbook sections without adding invented tasks.</p>' +
-                    '<div class="field"><label class="field-label" for="lb-exp-raw">Rough notes or bullet points</label><textarea class="textarea" id="lb-exp-raw" style="min-height: 84px;" placeholder="- Observed substation panel checks&#10;- Recorded feeder load readings every 2 hours"></textarea></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-exp-raw">Rough notes or bullet points</label><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-rough-ai">Help me structure notes</button></div><textarea class="textarea" id="lb-exp-raw" style="min-height: 84px;" placeholder="- Record what you actually did&#10;- Add tools, observations, or outcomes"></textarea></div>' +
                     '<div class="form-grid-2">' +
                     '<div class="field"><label class="field-label" for="lb-exp-tools">Tools / technologies (optional)</label><input class="input" id="lb-exp-tools" type="text" placeholder="e.g. Digital multimeter, Excel log sheet" /></div>' +
                     '<div class="field"><label class="field-label" for="lb-exp-skills">Skills applied (optional)</label><input class="input" id="lb-exp-skills" type="text" placeholder="e.g. Load monitoring, HSE compliance" /></div>' +
@@ -7462,10 +7507,10 @@
                     '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-exp-apply">Copy into Weekly Summary</button></div>' +
                     '</div>' +
                     '</div></details>' +
-                    '<div class="field"><label class="field-label" for="lb-sum">Summary of weekly activities</label><textarea class="textarea" id="lb-sum" placeholder="Click Generate summary above, or write a concise overview of the week">' + esc(existing ? existing.summary : "") + "</textarea></div>" +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-sum">Summary of weekly activities</label><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-summary-ai">Refine with KOLEVO AI</button></div><textarea class="textarea" id="lb-sum" placeholder="Click Generate summary above, or write a concise overview of the week">' + esc(existing ? existing.summary : "") + "</textarea></div>" +
                     '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-tools">Tools &amp; equipment used</label><input class="input" id="lb-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" /></div>' +
-                    '<div class="field"><label class="field-label" for="lb-chal">Challenges and lessons</label><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-tools">Tools &amp; equipment used</label><button class="btn btn-ai-subtle btn-sm" type="button" data-weekly-ai="lb-tools">Suggest from entries</button></div><input class="input" id="lb-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" /></div>' +
+                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-chal">Challenges and lessons</label><button class="btn btn-ai-subtle btn-sm" type="button" data-weekly-ai="lb-chal">Refine with AI</button></div><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
                     "</div></div>" +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">4. Supporting images &amp; documents</p>' +
@@ -7495,7 +7540,7 @@
                     '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Diagram Template Matcher</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
                     '<div class="siwes-ai-panel-body">' +
                     '<p class="siwes-ai-note">Describe your week’s process below to match a recommended monochrome template.</p>' +
-                    '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;"><input class="input" id="lb-diag-prompt" type="text" placeholder="e.g. server API database request flow" style="flex: 1 1 240px;" /><button class="btn btn-secondary btn-sm" type="button" id="lb-diag-suggest-btn">Suggest template</button></div>' +
+                    '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;"><input class="input" id="lb-diag-prompt" type="text" placeholder="Optional diagram focus" style="flex: 1 1 240px;" /><button class="btn btn-secondary btn-sm" type="button" id="lb-diag-suggest-btn">Suggest template</button><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-diag-ai-suggest-btn">Generate from logbook</button></div><div class="field-hint" id="lb-diag-ai-status" style="margin-top:0.35rem;">AI diagram suggestions use the activities currently entered above. Review before saving.</div>' +
                     '</div></details>' +
                     '<div class="siwes-diagram-card">' +
                     '<div class="siwes-diagram-canvas" id="lb-diag-preview"></div>' +
@@ -7530,6 +7575,7 @@
                             "</div>" +
                             (holBadge ? '<div class="siwes-holiday-row">' + holBadge + "</div>" : "") +
                             '<textarea class="textarea" data-day-text="' + esc(sl.day) + '" style="min-height: 76px;" placeholder="Describe what you worked on ' + esc(sl.day) + ' (' + esc(formatDate(sl.date)) + ')">' + esc(val) + "</textarea>" +
+                            '<div class="logbook-ai-inline"><span>Need help structuring this entry?</span><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-day-ai="' + esc(sl.day) + '">Refine with KOLEVO AI</button></div>' +
                             "</div>"
                         );
                     }).join("");
@@ -7546,6 +7592,29 @@
                                 badge.textContent = filled ? "Filled" : "Empty";
                                 badge.className = "week-day-state " + (filled ? "week-day-state--saved" : "week-day-state--empty");
                             }
+                        });
+                    });
+                    container.querySelectorAll("[data-lb-day-ai]").forEach(function(btn) {
+                        btn.addEventListener("click", function() {
+                            const day = btn.getAttribute("data-lb-day-ai");
+                            const field = container.querySelector('[data-day-text="' + day + '"]');
+                            if (!field) return;
+                            const currentText = field.value.trim();
+                            const slot = currentSlots.find(function(item) { return item.day === day; });
+                            const dateLabel = slot ? formatDate(slot.date) : "";
+                            const weekNo = Number((document.getElementById("lb-week") || {}).value) || nextWeekNum;
+                            const currentWeekDraft = currentSlots.map(function(item) { return item.day + ": " + (draftDayEntries[item.day] || ""); }).join("\n");
+                            openAiDrawer({
+                                mode: "logbook",
+                                title: day + " logbook assistant",
+                                contextLabel: "Your saved logbook and current Week " + weekNo + " draft are available as context",
+                                prefill: "Help me refine this " + day + " (" + dateLabel + ") logbook entry for Week " + weekNo + ". Use the other current entries only as context. Preserve only activities and facts I supplied. Do not invent tasks, tools, outcomes, or responsibilities. Improve clarity, sequence, grammar, and professional past-tense wording. Return only the revised entry.\n\nCurrent week draft:\n" + currentWeekDraft + "\n\nTarget entry:\n" + (currentText || "[No entry written yet. Ask me what I actually did before drafting.]"),
+                                onApply: function(draft) {
+                                    field.value = draft.trim();
+                                    draftDayEntries[day] = field.value;
+                                    field.dispatchEvent(new Event("input", { bubbles: true }));
+                                },
+                            });
                         });
                     });
                 }
@@ -7667,6 +7736,98 @@
                 if (diagPdfEl) {
                     diagPdfEl.addEventListener("change", function() { draftDiagram.includeInPdf = diagPdfEl.checked; });
                 }
+                main.querySelectorAll("[data-weekly-ai]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const fieldId = btn.getAttribute("data-weekly-ai");
+                        const field = document.getElementById(fieldId);
+                        if (!field) return;
+                        const draftEntries = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).join("\n");
+                        const fieldLabel = fieldId === "lb-tools" ? "tools and equipment used" : "challenges and lessons";
+                        openAiDrawer({
+                            mode: "logbook",
+                            title: "Weekly logbook assistant",
+                            contextLabel: "Your saved logbook and current weekly draft are available as context",
+                            prefill: "Complete my " + fieldLabel + " field using only information clearly supported by these current weekly entries. Do not guess or add equipment, incidents, or outcomes. If the entries do not support an answer, say that more information is needed. Return only the field content.\n\nDaily entries:\n" + draftEntries + "\n\nCurrent value:\n" + (field.value.trim() || "[Empty]"),
+                            onApply: function(draft) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); },
+                        });
+                    });
+                });
+                const roughAiBtn = document.getElementById("lb-rough-ai");
+                if (roughAiBtn) roughAiBtn.addEventListener("click", function() {
+                    const field = document.getElementById("lb-exp-raw");
+                    openAiDrawer({
+                        mode: "logbook",
+                        title: "Logbook notes assistant",
+                        contextLabel: "Your saved logbook and current weekly draft are available as context",
+                        prefill: "Help me organise these rough notes into clear activity points. Ask for missing facts rather than inventing them. Keep all work details faithful to my notes.\n\n" + ((field && field.value.trim()) || "[No rough notes entered yet.]"),
+                        onApply: function(draft) { if (field) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); } },
+                    });
+                });
+                const summaryAiBtn = document.getElementById("lb-summary-ai");
+                if (summaryAiBtn) summaryAiBtn.addEventListener("click", function() {
+                    const field = document.getElementById("lb-sum");
+                    const dailyText = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).filter(function(x) { return x.split(": ").slice(1).join(": ").trim(); }).join("\n");
+                    openAiDrawer({
+                        mode: "logbook",
+                        title: "Weekly summary assistant",
+                        contextLabel: "Your saved logbook and current weekly draft are available as context",
+                        prefill: "Prepare a concise weekly summary strictly from these current daily entries. Do not invent work, tools, outcomes, or skills. Use professional past tense.\n\nDaily entries:\n" + dailyText + "\n\nCurrent weekly summary:\n" + ((field && field.value.trim()) || "[Not written yet]"),
+                        onApply: function(draft) { if (field) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); } },
+                    });
+                });
+                const aiDiagBtn = document.getElementById("lb-diag-ai-suggest-btn");
+                if (aiDiagBtn) aiDiagBtn.addEventListener("click", async function() {
+                    const activityLines = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).filter(function(x) { return x.split(": ").slice(1).join(": ").trim(); });
+                    const summary = (document.getElementById("lb-sum") || {}).value || "";
+                    const tools = (document.getElementById("lb-tools") || {}).value || "";
+                    const challenges = (document.getElementById("lb-chal") || {}).value || "";
+                    const activityText = [activityLines.join("\n"), "Weekly summary: " + summary, "Tools: " + tools, "Challenges: " + challenges].filter(Boolean).join("\n\n").trim();
+                    const status = document.getElementById("lb-diag-ai-status");
+                    if (!activityLines.length && !summary.trim()) {
+                        toast("Enter some real logbook activities before generating a diagram.", "error");
+                        return;
+                    }
+                    aiDiagBtn.disabled = true;
+                    if (status) status.textContent = "KOLEVO AI is analysing the current logbook entries...";
+                    let raw = "";
+                    await streamKolevoAi({
+                        mode: "diagram_suggest",
+                        prompt: [
+                            "Create 2 relevant black-and-white technical diagram suggestions based only on this student's current, unsaved SIWES logbook draft.",
+                            "Department: " + ((state.academic && state.academic.department) || "Not specified"),
+                            "Host organisation: " + ((state.serviceSetup.siwes && state.serviceSetup.siwes.orgName) || "Not specified"),
+                            "Current logbook activities:", activityText.slice(0, 3500),
+                            "Return ONLY a fenced ```diagram-suggestions JSON block. Each suggestion must include title, category, relevantActivity, whyRelevant, and spec with title, caption, template, nodes and edges. Labels must accurately reflect the supplied activities. Never invent equipment or procedures."
+                        ].join("\n"),
+                        onDelta: function(chunk) { raw += chunk; },
+                        onError: function(msg) { if (status) status.textContent = msg || "Could not generate a diagram. Try again."; },
+                        onDone: function() {
+                            const suggestions = extractDiagramSuggestions(raw);
+                            if (!suggestions.length) {
+                                if (status) status.textContent = "No usable diagram was returned. Add more activity detail and try again.";
+                                return;
+                            }
+                            const picked = suggestions[0];
+                            const tplKey = ["flowchart", "block", "network", "workshop"].indexOf(picked.spec.template) !== -1 ? picked.spec.template : "flowchart";
+                            draftDiagram.enabled = true;
+                            draftDiagram.type = tplKey;
+                            draftDiagram.includeInPdf = true;
+                            draftDiagram.title = picked.title || picked.spec.title;
+                            draftDiagram.caption = picked.whyRelevant || picked.spec.caption || "Based on recorded Week " + (Number((document.getElementById("lb-week") || {}).value) || nextWeekNum) + " activities.";
+                            const templateLabels = SIWES_DIAGRAM_TEMPLATES[tplKey].defaultLabels;
+                            draftDiagram.labels = templateLabels.map(function(_, idx) { return picked.spec.nodes[idx] ? picked.spec.nodes[idx].label : templateLabels[idx]; });
+                            if (diagEnabledEl) diagEnabledEl.checked = true;
+                            if (diagEditorEl) diagEditorEl.hidden = false;
+                            if (diagTypeEl) diagTypeEl.value = tplKey;
+                            if (diagTitleEl) diagTitleEl.value = draftDiagram.title;
+                            if (diagCapEl) diagCapEl.value = draftDiagram.caption;
+                            renderDiagramLabelsAndPreview();
+                            if (status) status.textContent = "Suggested: " + picked.title + ". Review the labels and caption before saving this week.";
+                            toast("A diagram draft was generated from your current logbook entries.", "success");
+                        },
+                    });
+                    aiDiagBtn.disabled = false;
+                });
                 if (diagSuggestBtn) {
                     diagSuggestBtn.addEventListener("click", function() {
                         const p = ((document.getElementById("lb-diag-prompt") || {}).value || "").toLowerCase();
@@ -8257,7 +8418,8 @@
             wrap.innerHTML =
                 '<form class="modal-form" id="ev-form">' +
                 '<div class="field"><label class="field-label" for="ev-title">Evidence title</label><input class="input" id="ev-title" type="text" required /></div>' +
-                '<div class="field"><label class="field-label" for="ev-file">Choose file' + (authUser ? " (uploaded privately to your KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
+                '<div class="field"><label class="field-label" for="ev-file">Upload from device' + (authUser ? " (private KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
+                '<div class="camera-capture-panel"><div class="camera-capture-head"><div><strong>Take a live photo</strong><p class="field-hint">Use your camera to photograph evidence directly into this entry.</p></div><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-start">Open camera</button></div><video id="ev-camera-video" class="camera-preview" autoplay playsinline muted hidden></video><canvas id="ev-camera-canvas" hidden></canvas><div class="camera-capture-actions" id="ev-camera-actions" hidden><button class="btn btn-primary btn-sm" type="button" id="ev-camera-capture">Capture photo</button><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-stop">Stop camera</button></div><p class="field-hint" id="ev-camera-status" role="status"></p><input id="ev-camera-fallback" type="file" accept="image/*" capture="environment" hidden /></div>' +
                 (isSiwesEv ?
                     '<div class="field"><label class="field-label" for="ev-week">Link to logbook week (optional)</label><select class="select" id="ev-week"><option value="">Not linked yet</option>' +
                     weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
@@ -8265,8 +8427,65 @@
                     "") +
                 '<div class="field"><label class="field-label" for="ev-note">Description</label><input class="input" id="ev-note" type="text" /></div>' +
                 '<div class="modal-footer"><button class="btn btn-primary" type="submit" id="ev-save-btn">Save evidence</button></div></form>';
-            const modal = openModal({ title: "Attach evidence", content: wrap });
+            const modal = openModal({ title: "Attach evidence", content: wrap, onClose: stopEvidenceCamera });
             const fb = wrap.querySelector("#ev-upload-feedback");
+            const cameraVideo = wrap.querySelector("#ev-camera-video");
+            const cameraCanvas = wrap.querySelector("#ev-camera-canvas");
+            const cameraStatus = wrap.querySelector("#ev-camera-status");
+            const cameraActions = wrap.querySelector("#ev-camera-actions");
+            let evidenceCameraStream = null;
+            function stopEvidenceCamera() {
+                if (evidenceCameraStream) evidenceCameraStream.getTracks().forEach(function(track) { track.stop(); });
+                evidenceCameraStream = null;
+                if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.hidden = true; }
+                if (cameraActions) cameraActions.hidden = true;
+            }
+            wrap.querySelector("#ev-camera-start").addEventListener("click", async function() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    cameraStatus.textContent = "Live camera is unavailable in this browser. Opening your device camera instead.";
+                    wrap.querySelector("#ev-camera-fallback").click();
+                    return;
+                }
+                try {
+                    stopEvidenceCamera();
+                    evidenceCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+                    cameraVideo.srcObject = evidenceCameraStream;
+                    cameraVideo.hidden = false;
+                    cameraActions.hidden = false;
+                    cameraStatus.textContent = "Camera ready. Frame your evidence and capture when ready.";
+                    await cameraVideo.play();
+                } catch (err) {
+                    cameraStatus.textContent = "Camera access was blocked or unavailable. You can still upload a photo from your device.";
+                    wrap.querySelector("#ev-camera-fallback").click();
+                }
+            });
+            wrap.querySelector("#ev-camera-stop").addEventListener("click", function() { stopEvidenceCamera(); cameraStatus.textContent = "Camera stopped."; });
+            wrap.querySelector("#ev-camera-fallback").addEventListener("change", function(event) {
+                const picked = event.target.files && event.target.files[0];
+                if (!picked) return;
+                const transfer = new DataTransfer();
+                transfer.items.add(picked);
+                wrap.querySelector("#ev-file").files = transfer.files;
+                if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
+                cameraStatus.textContent = "Photo selected. Save evidence to upload it.";
+            });
+            wrap.querySelector("#ev-camera-capture").addEventListener("click", function() {
+                if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) { cameraStatus.textContent = "Camera is not ready yet. Try again in a moment."; return; }
+                cameraCanvas.width = cameraVideo.videoWidth;
+                cameraCanvas.height = cameraVideo.videoHeight;
+                const ctx = cameraCanvas.getContext("2d");
+                ctx.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+                cameraCanvas.toBlob(function(blob) {
+                    if (!blob) { cameraStatus.textContent = "Could not capture this photo. Try again."; return; }
+                    const photo = new File([blob], "kolevo-evidence-" + todayIso() + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+                    const transfer = new DataTransfer();
+                    transfer.items.add(photo);
+                    wrap.querySelector("#ev-file").files = transfer.files;
+                    if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
+                    stopEvidenceCamera();
+                    cameraStatus.textContent = "Photo captured and attached. Save evidence to upload it.";
+                }, "image/jpeg", 0.9);
+            });
             wrap.querySelector("#ev-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
                 const file = wrap.querySelector("#ev-file").files[0];
@@ -8305,6 +8524,7 @@
                         toast(cloudFile ? "Evidence uploaded to cloud storage." : "Evidence saved.", "success");
                     }
                     scheduleCloudWorkspaceSync();
+                    stopEvidenceCamera();
                     modal.close();
                     renderView();
                 };
@@ -11353,8 +11573,8 @@
                             '<div class="field"><label class="field-label" for="pl-' + k + '-addr">Organisation address</label><input class="input" id="pl-' + k + '-addr" type="text" value="' + esc(s.orgAddress || "") + '" placeholder="Street, city, state" /></div>' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-sup">Workplace supervisor</label><input class="input" id="pl-' + k + '-sup" type="text" value="' + esc(s.supervisor || "") + '" placeholder="Full name / title" /></div>' +
                             '<div class="form-grid-2">' +
-                            '<div class="field"><label class="field-label" for="pl-' + k + '-start">Placement start date</label><input class="input" id="pl-' + k + '-start" type="date" value="' + esc(s.startDate || "") + '" /></div>' +
-                            '<div class="field"><label class="field-label" for="pl-' + k + '-end">Expected completion date</label><input class="input" id="pl-' + k + '-end" type="date" value="' + esc(s.endDate || "") + '" /></div>' +
+                            '<div class="field"><label class="field-label" for="pl-' + k + '-start">Placement start date</label><input class="input" id="pl-' + k + '-start" type="date" max="2027-12-31" value="' + esc(s.startDate || "") + '" /></div>' +
+                            '<div class="field"><label class="field-label" for="pl-' + k + '-end">Expected completion date</label><input class="input" id="pl-' + k + '-end" type="date" max="2027-12-31" value="' + esc(s.endDate || "") + '" /></div>' +
                             "</div>" +
                             '<div class="form-grid-2">' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-rtime">Daily resumption time</label><input class="input" id="pl-' + k + '-rtime" type="time" value="' + esc(s.startTime || "08:00") + '" /></div>' +
@@ -11409,6 +11629,11 @@
                             const k = activePlacements[i];
                             const startVal = document.getElementById("pl-" + k + "-start").value;
                             const endVal = document.getElementById("pl-" + k + "-end").value;
+                            if ((startVal && startVal > "2027-12-31") || (endVal && endVal > "2027-12-31")) {
+                                setSaveStatus(status, "error", "Placement dates are currently limited to 2027.");
+                                toast("Choose a placement date on or before 31 December 2027.", "error");
+                                return;
+                            }
                             if (startVal && endVal && !computeTrainingDuration(startVal, endVal).valid) {
                                 setSaveStatus(status, "error", "Completion date must be after start date.");
                                 toast("Expected completion date must be on or after the start date.", "error");
@@ -11460,7 +11685,6 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
-                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Your profile, academic setup, placement details, logbook records, saved diagrams, evidence files, voice notes, and profile photo sync securely to your private KOLEVO cloud workspace and storage." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
                 '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
                 // 0. Quick links to Academic & Placement Setup (no extra sidebar pages)
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Academic &amp; placement setup</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
