@@ -2195,9 +2195,9 @@
                         if (createdHeading) createdHeading.textContent = "Verify your email";
                         if (msg) {
                             msg.textContent =
-                                "We sent a verification email to " +
+                                "We sent a six-digit verification code to " +
                                 draft.account.email +
-                                ". Click the link in your email or enter the 6-digit code below to continue your setup.";
+                                ". Enter the code below to verify your email and continue your setup.";
                         }
                         if (verifyWrap) verifyWrap.hidden = false;
                         if (continueLoginBtn) continueLoginBtn.hidden = false;

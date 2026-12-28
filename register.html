@@ -7,13 +7,13 @@
     <title>Create Account | KOLEVO</title>
     <meta name="description" content="Create your KOLEVO student account, choose your service, and complete your academic setup." />
     <meta name="theme-color" content="#181b3a" />
-
+    
     <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png" />
     <link rel="shortcut icon" href="./assets/brand/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/brand/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/style.css" />
@@ -386,8 +386,8 @@
 
                                     <div class="auth-verify-box" id="verify-email-wrap" hidden>
                                         <div class="field" style="text-align: left;">
-                                            <label class="field-label" for="verify-email-code">Email verification code (if included in email)</label>
-                                            <input class="input mono" id="verify-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit code" />
+                                            <label class="field-label" for="verify-email-code">Six-digit email verification code</label>
+                                            <input class="input mono" id="verify-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit code" />
                                             <span class="field-error" id="verify-email-error" hidden></span>
                                         </div>
                                         <button class="btn btn-primary btn-lg" type="button" id="verify-email-btn" style="width: 100%;">
