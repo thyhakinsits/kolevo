@@ -3197,7 +3197,7 @@
         let siwesLogbookTab = "weekly";
         let evidenceFilter = "all";
         const aiState = {
-            mode: "logbook",
+            mode: "assistant",
             conversationId: null,
             conversations: [],
             conversationsLoaded: false,
@@ -4085,33 +4085,15 @@
            KOLEVO AI Utilities — Safe Markdown, Custom SVG Diagrams, SSE Streaming
            ---------------------------------------------------------------------- */
         const AI_MODES = [
-            { id: "logbook", label: "Logbook Assistant", hint: "Refine descriptions strictly from activities you actually performed. Confirm before saving." },
-            { id: "research", label: "Technical Research", hint: "Web-grounded technical standards, tools, and terminology with verified citations." },
-            { id: "report", label: "Report Studio", hint: "Draft SIWES report chapters strictly from your saved academic, placement, and logbook records." },
-            { id: "progress", label: "Progress Intelligence", hint: "Audit completed weeks, documentation gaps, and missing evidence across your workspace." },
-            { id: "academic", label: "Academic Assistant", hint: "Clear explanations of engineering, workplace, and technical concepts." },
+            { id: "assistant", label: "KOLEVO AI", hint: "One assistant for your SIWES logbook, evidence, reports, research, learning and everyday academic questions." },
         ];
 
         const AI_STARTER_PROMPTS = {
-            logbook: [
-                "Improve the clarity and technical wording of my latest recorded activity without adding new facts.",
-                "Turn these rough notes from today into a structured ITF logbook entry.",
-            ],
-            research: [
-                "What standard safety checks apply during electrical panel inspection?",
-                "Explain the difference between preventive and corrective maintenance workflows.",
-            ],
-            report: [
-                "Draft Chapter 1 Introduction strictly from my saved academic profile and placement setup.",
-                "Draft Chapter 3 Work Done strictly from my saved weekly logbook entries.",
-            ],
-            progress: [
-                "Review my saved SIWES records and highlight missing weeks, unrecorded gaps, and missing evidence.",
-                "What should I prioritise documenting before my next weekly supervisor review?",
-            ],
-            academic: [
-                "Explain what a single-line diagram is and how to read it during industrial training.",
-                "Summarize the purpose of a root cause analysis report in simple terms.",
+            assistant: [
+                "Help me improve a SIWES daily logbook entry using only the activity I provide.",
+                "Explain a technical concept related to my industrial training in simple terms.",
+                "Help me organise my SIWES report using my saved logbook records.",
+                "Research a topic using reliable, current sources and provide citations.",
             ],
         };
 
@@ -5039,7 +5021,7 @@
             aiState.conversationId = id;
             const entry = {
                 id: id,
-                mode: aiState.mode,
+                mode: "assistant",
                 title: (title || aiState.messages[0].text || "Conversation").replace(/\s+/g, " ").slice(0, 72),
                 updated_at: new Date().toISOString(),
                 messages: aiState.messages.slice(-40),
@@ -5051,7 +5033,7 @@
         }
 
         function renderKolevoAI() {
-            if (aiState.mode === "diagram") aiState.mode = "logbook";
+            aiState.mode = "assistant";
             setCrumb("Intelligence", "KOLEVO AI");
             setQuickAction("New conversation", function() {
                 if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
@@ -5125,9 +5107,6 @@
                     const actions = [];
                     if (m.text && m.text.trim()) {
                         actions.push('<button class="btn btn-secondary btn-sm" type="button" data-ai-copy="' + idx + '">Copy text</button>');
-                        if (aiState.mode === "report" && chapters.length) {
-                            actions.push('<button class="btn btn-primary btn-sm" type="button" data-ai-save-chapter="' + idx + '">Save to selected chapter</button>');
-                        }
                     }
 
                     return (
@@ -5140,11 +5119,12 @@
                         "</div>"
                     );
                 }).join("") :
-                '<div style="margin: auto; text-align: center; max-width: 520px; padding: 1.5rem 0;">' +
-                '<p class="cmd-eyebrow" style="color: var(--violet-700);">' + esc(modeMeta.label) + '</p>' +
-                '<h2 style="font-size: 1.35rem; color: var(--ink-indigo); margin: 0 0 0.45rem;">Your SIWES workspace, understood.</h2>' +
-                '<p class="field-hint" style="margin: 0 0 1rem;">' + esc(modeMeta.hint) + '</p>' +
-                '<div class="ai-inline-prompts" style="justify-content: center;">' +
+                '<div class="ai-welcome">' +
+                '<div class="ai-welcome-orb" aria-hidden="true"><span></span></div>' +
+                '<p class="ai-welcome-kicker">YOUR KOLEVO ASSISTANT</p>' +
+                '<h2>How can I help you today?</h2>' +
+                '<p class="ai-welcome-copy">Your logbook, evidence, SIWES report, research and academic support in one conversation.</p>' +
+                '<div class="ai-inline-prompts">' +
                 starters.map(function(st) {
                     return '<button class="ai-prompt-chip" type="button" data-ai-starter="' + esc(st) + '">' + esc(st) + "</button>";
                 }).join("") +
@@ -5154,16 +5134,7 @@
                 '<div class="ai-error-banner" style="margin-top: 0.75rem;"><span>GEMINI_API_KEY is not configured on the server yet. Add it to your server environment variables to enable live responses.</span></div>' :
                 "";
 
-            const reportToolbar = aiState.mode === "report" && chapters.length ?
-                '<div class="ai-context-bar"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
-                '<strong>Target chapter:</strong>' +
-                '<select class="select" id="ai-report-chapter" style="max-width: 280px; background: #fff;">' +
-                chapters.map(function(ch) {
-                    return '<option value="' + esc(ch.id) + '"' + (ch.id === aiState.reportChapterId ? " selected" : "") + ">" + esc(ch.title) + "</option>";
-                }).join("") +
-                '</select></div><button class="btn btn-pdf btn-sm" type="button" id="ai-report-pdf">Export PDF</button></div>' :
-                '<div class="ai-context-bar"><span>' + esc(modeMeta.hint) + '</span>' +
-                '<span>' + (aiState.persistence === "supabase" ? "History synced to account" : "History stored in browser") + '</span></div>';
+
 
             main.innerHTML =
                 '<div class="view-stage">' +
@@ -5173,13 +5144,7 @@
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false">History</button><div><span class="ai-chat-eyebrow">KOLEVO AI · LIVE SIWES ASSISTANT</span><strong>Live conversation</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
-                '<div class="ai-mode-bar" role="tablist" aria-label="AI Studio capabilities">' +
-                AI_MODES.map(function(m) {
-                    return '<button type="button" role="tab" aria-selected="' + String(m.id === aiState.mode) + '" class="ai-mode-btn' + (m.id === aiState.mode ? " is-active" : "") + '" data-ai-mode="' + m.id + '">' + esc(m.label) + "</button>";
-                }).join("") +
-                "</div>" +
-                reportToolbar +
+                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false">History</button><div><span class="ai-chat-eyebrow">KOLEVO AI · YOUR ACADEMIC ASSISTANT</span><strong>Ask anything about your workspace</strong></div><span class="ai-chat-context-pill"><span></span> Workspace context connected</span></div>' +
                 configNotice +
                 '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
                 (aiState.error ?
@@ -5193,20 +5158,12 @@
                     '<button class="btn btn-secondary" type="button" id="ai-stop-btn">Stop</button>' :
                     '<button class="btn btn-ai" type="submit" id="ai-send-btn">Send</button>') +
                 "</div>" +
-                '<div class="ai-composer-controls"><span class="field-hint">AI never modifies your saved records automatically. Review and confirm before saving.</span>' +
+                '<div class="ai-composer-controls"><span class="field-hint">Ask about your logbook, evidence, SIWES report, research or coursework. Your saved records are never changed without your confirmation.</span>' +
                 (aiState.streaming ? '<span class="field-hint" style="color: var(--violet-700); font-weight: 600;">Streaming response...</span>' : "") +
                 "</div></form></section></div></div>";
 
             const msgEl = document.getElementById("ai-messages");
             if (msgEl) msgEl.scrollTop = msgEl.scrollHeight;
-
-            main.querySelectorAll("[data-ai-mode]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    aiState.mode = btn.getAttribute("data-ai-mode");
-                    aiState.error = "";
-                    renderKolevoAI();
-                });
-            });
 
             const newChatBtn = document.getElementById("ai-new-chat");
             if (newChatBtn) {
@@ -5219,11 +5176,6 @@
                     renderKolevoAI();
                 });
             }
-
-            const chSel = document.getElementById("ai-report-chapter");
-            if (chSel) chSel.addEventListener("change", function() { aiState.reportChapterId = chSel.value; });
-            const pdfBtn = document.getElementById("ai-report-pdf");
-            if (pdfBtn) pdfBtn.addEventListener("click", function() { exportServicePdf("siwes", pdfBtn); });
 
             main.querySelectorAll("[data-ai-load]").forEach(function(item) {
                 item.addEventListener("click", async function(e) {
@@ -5239,7 +5191,7 @@
                         const data = await res.json().catch(function() { return {}; });
                         if (res.ok && data.conversation) {
                             aiState.conversationId = data.conversation.id;
-                            aiState.mode = data.conversation.mode || aiState.mode;
+                            aiState.mode = "assistant";
                             aiState.messages = (data.messages || []).map(function(m) {
                                 return { role: m.role, text: m.content || "", sources: Array.isArray(m.sources) ? m.sources : [] };
                             });
@@ -5250,7 +5202,7 @@
                         const local = readLocalAiConversations().find(function(c) { return c.id === id; });
                         if (local) {
                             aiState.conversationId = local.id;
-                            aiState.mode = local.mode || aiState.mode;
+                            aiState.mode = "assistant";
                             aiState.messages = Array.isArray(local.messages) ? local.messages.slice() : [];
                             aiState.error = "";
                             renderKolevoAI();
@@ -5391,7 +5343,7 @@
                 aiState.error = "";
                 aiState.lastPrompt = clean;
                 aiState.messages.push({ role: "user", text: clean });
-                const reply = { role: "assistant", text: "", sources: [], grounded: aiState.mode === "research" || aiState.mode === "diagram" };
+                const reply = { role: "assistant", text: "", sources: [], grounded: false };
                 aiState.messages.push(reply);
                 aiState.streaming = true;
                 const ctrl = new AbortController();
@@ -5409,6 +5361,7 @@
                             aiState.conversationId = meta.conversationId;
                             aiState.persistence = "supabase";
                         }
+                        if (meta && meta.grounded) reply.grounded = true;
                     },
                     onDelta: function(chunk) {
                         reply.text += chunk;

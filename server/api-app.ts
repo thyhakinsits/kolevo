@@ -13,8 +13,9 @@ import {
 } from './email.js';
 
 const ALLOWED_SERVICES = new Set(['siwes', 'swep', 'projects']);
-const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
 const ALLOWED_AI_MODES = new Set([
+  'assistant',
   'logbook',
   'research',
   'diagram',
@@ -302,6 +303,8 @@ function buildAiSystemInstruction(mode: string, workspaceJson: string): string {
       'MODE: Academic Assistant. Explain engineering, science, workplace, software, or industrial concepts, acronyms, and methodologies clearly for a university/polytechnic SIWES student.',
     dashboard_insight:
       'MODE: Dashboard Insights. Provide a concise, structured executive summary (under 180 words) strictly from the student\'s actual saved workspace records: (1) Current Progress Snapshot, (2) Documentation Gaps & Missing Evidence, (3) Priority Next Actions for This Week. Never invent numbers or entries.',
+    assistant:
+      'MODE: Unified KOLEVO Assistant. You are the student\'s single conversational assistant across the entire SIWES workspace and academic life. Understand each request from its meaning; do not ask the student to select a tool or mode. Help with daily and weekly logbook writing, refining student-provided activities, evidence organisation and explanations, SIWES report planning and drafting, technical learning, study support, workplace concepts, and general academic questions. Use authenticated workspace context when relevant. For logbook writing, preserve only facts the student supplied and never invent tasks, tools, dates, equipment, outcomes, or experiences. For reports, use saved records and clearly mark missing information for confirmation. For research or questions requiring current facts, use web search grounding, cite the sources returned, distinguish verified facts from interpretation, and state uncertainty. Give direct answers first, then useful detail. Do not claim to have saved or changed student records; ask for confirmation before any write action.',
   };
 
   const parts = [coreRules, modeRules[mode] || modeRules.academic];
@@ -1313,7 +1316,7 @@ export function createApiApp(): express.Express {
 
     const body = isPlainObject(req.body) ? req.body : {};
     const rawMode = cleanText(body.mode, 40).toLowerCase();
-    const mode = ALLOWED_AI_MODES.has(rawMode) ? rawMode : 'academic';
+    const mode = ALLOWED_AI_MODES.has(rawMode) ? rawMode : 'assistant';
     const prompt = cleanText(body.prompt, 8000);
     if (!prompt) {
       res.status(400).json({error: 'Enter a prompt or question before sending.'});
@@ -1337,7 +1340,8 @@ export function createApiApp(): express.Express {
     }
 
     const activeModel = getAiModel();
-    const useGoogleSearch = mode === 'research';
+    const deepResearchRequested = false; // Full Deep Research uses a separate durable background-job workflow; do not run it inside this request stream.
+    const useGoogleSearch = deepResearchRequested || mode === 'research' || (mode === 'assistant' && /\b(research|deep research|comprehensive research|latest|current|up.to.date|recent|today|compare sources|cite sources|references|according to|verify|fact.check|market trends|current standards)\b/i.test(prompt));
     const systemInstruction = buildAiSystemInstruction(mode, workspaceJson);
 
     // Prepare SSE stream (no-transform prevents proxy compression/buffering)
@@ -1434,20 +1438,29 @@ export function createApiApp(): express.Express {
       conversationId,
       persisted,
       grounded: useGoogleSearch,
+      deepResearch: deepResearchRequested,
     });
 
     const sourceMap = new Map<string, GroundingSource>();
     let fullText = '';
 
     try {
-      const requestConfig: Record<string, unknown> = {
-        model: activeModel,
-        input: inputPayload,
-        system_instruction: systemInstruction,
-        stream: true,
-        store: false,
-      };
-      if (useGoogleSearch) {
+      const requestConfig: Record<string, unknown> = deepResearchRequested
+        ? {
+            agent: 'deep-research-preview-04-2026',
+            input: inputPayload + '\n\nProduce a comprehensive, well-structured research report with inline citations. Separate verified findings from assumptions and explain source limitations.',
+            system_instruction: systemInstruction,
+            background: true,
+            stream: true,
+          }
+        : {
+            model: activeModel,
+            input: inputPayload,
+            system_instruction: systemInstruction,
+            stream: true,
+            store: false,
+          };
+      if (useGoogleSearch && !deepResearchRequested) {
         requestConfig.tools = [{type: 'google_search'}];
       }
 
