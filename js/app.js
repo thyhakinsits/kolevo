@@ -1332,7 +1332,7 @@
                 try {
                     if (step === "request") {
                         const email = wrap.querySelector("#fg-email").value.trim();
-                        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+                        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                             throw new Error("Enter a valid email address.");
                         }
                         await auth.requestPasswordReset(email);
@@ -1348,7 +1348,7 @@
                         const code = wrap.querySelector("#fg-code").value.trim();
                         const newPw = wrap.querySelector("#fg-newpw").value;
                         const confirmPw = wrap.querySelector("#fg-confirmpw").value;
-                        if (!/^\\d{6}$/.test(code)) {
+                        if (!/^\d{6}$/.test(code)) {
                             throw new Error("Enter the six-digit recovery code from your email.");
                         }
                         if (newPw.length < 8) {

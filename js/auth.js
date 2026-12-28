@@ -1157,10 +1157,10 @@
         const code = String((params && params.code) || "").trim();
         const password = String((params && params.password) || "");
 
-        if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             throw new Error("Enter the email address associated with your KOLEVO account.");
         }
-        if (!/^\\d{6}$/.test(code)) {
+        if (!/^\d{6}$/.test(code)) {
             throw new Error("Enter the six-digit password reset code sent to your email.");
         }
         if (password.length < 8) {
