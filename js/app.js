@@ -6085,467 +6085,65 @@
         }
 
         function renderSiwesDailyImpl() {
-            setCrumb("SIWES", "Quick Daily Record");
-            const setup = state.serviceSetup.siwes || {};
-
+            setCrumb('Workspace', 'Quick Daily Record');
             setQuickAction(null, null);
-
-            if (showDailyForm) {
-                const existing = editingDailyId ?
-                    state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; }) :
-                    null;
-                const initDate = existing ? existing.date : todayIso();
-                const initDay = getWeekdayName(initDate);
-
-                const linkedVoices = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
-
-                main.innerHTML =
-                    '<div class="view-stage">' +
-                    '<div class="view-header"><div><h1 class="view-title">' + (existing ? "Edit detailed daily record" : "Full daily record form") + '</h1><p class="view-subtitle">Complete all relevant fields, attendance times, tools, reflections, files, and voice notes.</p></div></div>' +
-                    '<form class="editor-card" id="daily-full-form">' +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">1. Date, day &amp; attendance times</p>' +
-                    '<div><span class="field-hint" style="display: block; margin-bottom: 0.4rem;">Your configured working days: ' + esc(scheduledDays.length ? scheduledDays.join(", ") : "not configured yet") + "</span>" + renderWeekdayChips(scheduledDays) + "</div>" +
-                    '<div class="form-grid-3">' +
-                    '<div class="field"><label class="field-label" for="dr-date">Record date</label><input class="input" id="dr-date" type="date" value="' + esc(initDate) + '" required /></div>' +
-                    '<div class="field"><label class="field-label" for="dr-day">Day of the week</label><input class="input" id="dr-day" type="text" value="' + esc(initDay) + '" readonly /></div>' +
-                    '<div class="field"><label class="field-label" for="dr-status">Status</label><select class="select" id="dr-status"><option value="Draft"' + (existing && existing.status === "Draft" ? " selected" : "") + '>Draft</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div>" +
-                    "</div>" +
-                    '<div id="dr-day-hint" class="field-hint"></div>' +
-                    '<div class="siwes-holiday-row" id="dr-holiday-row"></div>' +
-                    '<div class="siwes-exception-grid">' +
-                    '<div class="field"><label class="field-label" for="dr-exc-type">Day exception (optional)</label><select class="select" id="dr-exc-type">' +
-                    SIWES_EXCEPTION_TYPES.map(function(et) { return '<option value="' + esc(et.value) + '">' + esc(et.label) + '</option>'; }).join("") +
-                    '</select></div>' +
-                    '<div class="field"><label class="field-label" for="dr-exc-note">Exception note (optional)</label><input class="input" id="dr-exc-note" type="text" placeholder="e.g. Verified public holiday or site outage details" /></div>' +
-                    '</div>' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="dr-rtime">Work resumption time</label><input class="input" id="dr-rtime" type="time" value="' + esc(existing ? (existing.resumptionTime || setup.startTime || "08:00") : (setup.startTime || "08:00")) + '" required /></div>' +
-                    '<div class="field"><label class="field-label" for="dr-ctime">Work closing time</label><input class="input" id="dr-ctime" type="time" value="' + esc(existing ? (existing.closingTime || setup.endTime || "16:30") : (setup.endTime || "16:30")) + '" required /></div>' +
-                    "</div></div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">2. Activities performed &amp; observations</p>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-title">Main activities performed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-title">Draft with KOLEVO AI</button></div><input class="input" id="dr-title" type="text" value="' + esc(existing ? existing.title : "") + '" placeholder="Concise headline of tasks completed" required /></div>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-desc">Detailed description of work completed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-desc">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-desc" placeholder="Describe procedures, steps taken, and outcomes..." required>' + esc(existing ? (existing.description || "") : "") + '</textarea><div class="siwes-wc-row" id="dr-desc-wc" hidden></div></div>' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-tools">Tools and equipment used</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-tools">Suggest from my notes</button></div><input class="input" id="dr-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" placeholder="e.g. Multimeter, clamp meter" /></div>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-tech">Technologies or processes observed</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-tech">Suggest from my notes</button></div><input class="input" id="dr-tech" type="text" value="' + esc(existing ? (existing.technologies || "") : "") + '" placeholder="e.g. Protection relay logic" /></div>' +
-                    "</div></div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">3. Reflection &amp; learning</p>' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-skills">Skills acquired</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-skills">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-skills" style="min-height: 84px;" placeholder="Technical or workplace skills practised">' + esc(existing ? (existing.skills || "") : "") + "</textarea></div>" +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-challenges">Challenges encountered</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-challenges">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-challenges" style="min-height: 84px;" placeholder="Difficulties or blockers experienced">' + esc(existing ? (existing.challenges || "") : "") + "</textarea></div>" +
-                    "</div>" +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-lessons">Lessons learned</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-lessons">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-lessons" style="min-height: 84px;" placeholder="Key takeaways from today">' + esc(existing ? (existing.lessons || "") : "") + "</textarea></div>" +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="dr-notes">Student’s additional notes</label><button class="btn btn-ai-subtle btn-sm" type="button" data-daily-ai="dr-notes">Refine with KOLEVO AI</button></div><textarea class="textarea" id="dr-notes" style="min-height: 84px;" placeholder="Questions for your supervisor or follow-ups">' + esc(existing ? (existing.notes || "") : "") + "</textarea></div>" +
-                    "</div></div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">4. Integrated voice notes &amp; recording history</p>' +
-                    '<div id="dr-voice-recorder"></div>' +
-                    '<div id="dr-voice-list" class="audio-list">' +
-                    linkedVoices.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("") +
-                    "</div>" +
-                    '<div id="dr-voice-picker"></div>' +
-                    renderSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily) +
-                    "</div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">5. Photo &amp; document attachments</p>' +
-                    '<div class="field"><label class="field-label" for="dr-file-input">Attach files</label><input class="input" id="dr-file-input" type="file" multiple /><div class="upload-feedback" id="dr-upload-feedback" hidden></div></div>' +
-                    '<div class="attach-list" id="dr-attach-list">' +
-                    draftAttachments.map(function(a, i) {
-                        return '<div class="attach-item"><span>' + esc(a.name) + ' · <span class="field-hint">' + esc(a.size) + '</span></span><button class="inline-action inline-action--danger" type="button" data-rm-att="' + i + '">Remove</button></div>';
-                    }).join("") +
-                    "</div></div>" +
-                    '<div style="display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 1rem;">' +
-                    '<button class="btn btn-secondary" type="button" id="dr-cancel-btn">Cancel</button>' +
-                    '<button class="btn btn-primary" type="submit" id="dr-save-btn">Save daily record</button>' +
-                    "</div></form></div>";
-
-                const dateInp = document.getElementById("dr-date");
-                const dayInp = document.getElementById("dr-day");
-                const dayHint = document.getElementById("dr-day-hint");
-
-                function updateDayCheck() {
-                    const wd = getWeekdayName(dateInp.value);
-                    dayInp.value = wd;
-                    if (!wd || !scheduledDays.length) {
-                        dayHint.textContent = "";
-                    } else if (scheduledDays.includes(wd)) {
-                        dayHint.textContent = wd + " is one of your configured working days.";
-                        dayHint.style.color = "var(--mint-700)";
-                    } else {
-                        dayHint.textContent = wd + " is outside your configured working days (" + scheduledDays.join(", ") + "). You can still log it if you worked that day.";
-                        dayHint.style.color = "var(--status-warning)";
-                    }
-                    const holRow = document.getElementById("dr-holiday-row");
-                    const excSel = document.getElementById("dr-exc-type");
-                    const excNote = document.getElementById("dr-exc-note");
-                    const exc = getSiwesDayException(dateInp.value);
-                    if (holRow) holRow.innerHTML = renderHolidayBadgeHtml(dateInp.value);
-                    if (excSel) excSel.value = exc ? exc.type : "";
-                    if (excNote) excNote.value = exc ? (exc.note || "") : "";
-                }
-                updateDayCheck();
-                dateInp.addEventListener("change", updateDayCheck);
-                const drExcType = document.getElementById("dr-exc-type");
-                const drExcNote = document.getElementById("dr-exc-note");
-
-                function persistDrExc() {
-                    setSiwesDayException(dateInp.value, drExcType ? drExcType.value : "", drExcNote ? drExcNote.value : "");
-                    const holRow = document.getElementById("dr-holiday-row");
-                    if (holRow) holRow.innerHTML = renderHolidayBadgeHtml(dateInp.value);
-                }
-                if (drExcType) drExcType.addEventListener("change", persistDrExc);
-                if (drExcNote) drExcNote.addEventListener("change", persistDrExc);
-                wireHandwritingCounter(document.getElementById("dr-desc"), document.getElementById("dr-desc-wc"));
-                bindSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily);
-                main.querySelectorAll("[data-daily-ai]").forEach(function(btn) {
-                    btn.addEventListener("click", function() {
-                        const fieldId = btn.getAttribute("data-daily-ai");
-                        const field = document.getElementById(fieldId);
-                        if (!field) return;
-                        const dateValue = (document.getElementById("dr-date") || {}).value || todayIso();
-                        const fieldLabel = fieldId === "dr-desc" ? "detailed work description" : fieldId.replace("dr-", "").replace(/-/g, " ");
-                        const dailyDraftContext = [
-                            "Date: " + dateValue,
-                            "Main activity: " + ((document.getElementById("dr-title") || {}).value || ""),
-                            "Detailed description: " + ((document.getElementById("dr-desc") || {}).value || ""),
-                            "Tools: " + ((document.getElementById("dr-tools") || {}).value || ""),
-                            "Technologies/processes: " + ((document.getElementById("dr-tech") || {}).value || ""),
-                            "Skills: " + ((document.getElementById("dr-skills") || {}).value || ""),
-                            "Challenges: " + ((document.getElementById("dr-challenges") || {}).value || ""),
-                            "Lessons: " + ((document.getElementById("dr-lessons") || {}).value || ""),
-                            "Additional notes: " + ((document.getElementById("dr-notes") || {}).value || ""),
-                        ].join("\n");
-                        openAiDrawer({
-                            mode: "logbook",
-                            title: "Daily logbook assistant",
-                            contextLabel: "Your saved logbook and current daily record are available as context",
-                            prefill: "Refine my " + fieldLabel + " for " + dateValue + ". Use the complete current daily record as context, but return only the requested field. Use only facts I supplied. Do not invent activities, tools, results, or responsibilities. Improve clarity and professional wording while preserving meaning.\n\nCurrent daily record:\n" + dailyDraftContext + "\n\nRequested field:\n" + (field.value.trim() || "[No text entered yet. Ask me what I actually did before drafting.]"),
-                            onApply: function(draft) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); },
-                        });
-                    });
-                });
-
-                function refreshDrVoiceUI() {
-                    if (activeAudioEl) {
-                        try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
-                        activeAudioEl = null;
-                        activeAudioBtn = null;
-                    }
-                    const vList = document.getElementById("dr-voice-list");
-                    const vPicker = document.getElementById("dr-voice-picker");
-                    const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
-                    const unlinked = state.data.siwes.voiceNotes.filter(function(v) { return !draftVoiceIds.includes(v.id); });
-                    if (vList) {
-                        vList.innerHTML = linked.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("");
-                        bindAudioCards(vList, "siwes", {
-                            onDetach: function(id) {
-                                draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; });
-                                refreshDrVoiceUI();
-                            },
-                            onChanged: refreshDrVoiceUI,
-                        });
-                    }
-                    if (vPicker) {
-                        vPicker.innerHTML = unlinked.length ?
-                            '<details class="recording-history-details"><summary class="recording-history-summary"><span>Saved recording history (' + unlinked.length + ' available to play or attach)</span><span>Toggle</span></summary>' +
-                            '<div class="recording-history-body"><div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">' +
-                            '<select class="select" id="dr-attach-vn-select" style="max-width: 300px;"><option value="">Select recording to attach...</option>' +
-                            unlinked.map(function(v) { return '<option value="' + v.id + '">' + esc(v.title) + "</option>"; }).join("") +
-                            '</select><button class="btn btn-secondary btn-sm" type="button" id="dr-attach-vn-btn">Attach</button></div>' +
-                            '<div class="audio-list" id="dr-history-list">' + unlinked.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div></div></details>" :
-                            "";
-                        const attachVnBtn = document.getElementById("dr-attach-vn-btn");
-                        if (attachVnBtn) {
-                            attachVnBtn.addEventListener("click", function() {
-                                const sel = document.getElementById("dr-attach-vn-select").value;
-                                if (!sel) return;
-                                if (!draftVoiceIds.includes(sel)) draftVoiceIds.push(sel);
-                                refreshDrVoiceUI();
-                            });
-                        }
-                        const hList = document.getElementById("dr-history-list");
-                        if (hList) bindAudioCards(hList, "siwes", { onChanged: refreshDrVoiceUI });
-                    }
-                }
-
-                function refreshDrAttachUI() {
-                    const aList = document.getElementById("dr-attach-list");
-                    if (!aList) return;
-                    aList.innerHTML = draftAttachments.map(function(a, i) {
-                        return '<div class="attach-item"><span>' + esc(a.name) + ' · <span class="field-hint">' + esc(a.size) + '</span></span><button class="inline-action inline-action--danger" type="button" data-rm-att="' + i + '">Remove</button></div>';
-                    }).join("");
-                    aList.querySelectorAll("[data-rm-att]").forEach(function(b) {
-                        b.addEventListener("click", function() {
-                            draftAttachments.splice(Number(b.getAttribute("data-rm-att")), 1);
-                            refreshDrAttachUI();
-                        });
-                    });
-                }
-
-                mountVoiceRecorder(document.getElementById("dr-voice-recorder"), "siwes", {
-                    defaultPrefix: "Daily record note",
-                    onSaved: function(entry) {
-                        draftVoiceIds.push(entry.id);
-                        refreshDrVoiceUI();
-                    },
-                });
-                refreshDrVoiceUI();
-                refreshDrAttachUI();
-
-                document.getElementById("dr-file-input").addEventListener("change", function(e) {
-                    const files = Array.from(e.target.files || []);
-                    const fb = document.getElementById("dr-upload-feedback");
-                    if (!files.length) return;
-                    files.forEach(function(file, idx) {
-                        showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
-                        draftAttachments.push({
-                            id: uid("att"),
-                            name: file.name,
-                            size: formatFileSize(file.size),
-                            type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
-                            previewUrl: "",
-                        });
-                    });
-                    showInlineUploadProgress(fb, 100, files.length + " file(s) attached to this record.", "is-success");
-                    e.target.value = "";
-                    refreshDrAttachUI();
-                });
-
-                document.getElementById("dr-cancel-btn").addEventListener("click", function() {
-                    showDailyForm = false;
-                    editingDailyId = null;
-                    draftAttachments = [];
-                    draftVoiceIds = [];
-                    renderSiwesDaily();
-                });
-
-                document.getElementById("daily-full-form").addEventListener("submit", function(e) {
-                    e.preventDefault();
-                    const btn = document.getElementById("dr-save-btn");
-                    const payload = {
-                        id: existing ? existing.id : uid("dr"),
-                        entryType: "detailed",
-                        date: dateInp.value,
-                        dayOfWeek: getWeekdayName(dateInp.value),
-                        resumptionTime: document.getElementById("dr-rtime").value,
-                        closingTime: document.getElementById("dr-ctime").value,
-                        title: document.getElementById("dr-title").value.trim(),
-                        description: document.getElementById("dr-desc").value.trim(),
-                        tools: document.getElementById("dr-tools").value.trim(),
-                        technologies: document.getElementById("dr-tech").value.trim(),
-                        skills: document.getElementById("dr-skills").value.trim(),
-                        challenges: document.getElementById("dr-challenges").value.trim(),
-                        lessons: document.getElementById("dr-lessons").value.trim(),
-                        notes: document.getElementById("dr-notes").value.trim(),
-                        status: document.getElementById("dr-status").value,
-                        attachments: draftAttachments.slice(),
-                        voiceNoteIds: draftVoiceIds.slice(),
-                    };
-                    if (!payload.title || !payload.description) return;
-                    window.KOLEVO_UI.setButtonLoading(btn, true);
-                    window.setTimeout(function() {
-                        if (existing) Object.assign(existing, payload);
-                        else state.data.siwes.dailyRecords.unshift(payload);
-
-                        showDailyForm = false;
-                        editingDailyId = null;
-                        draftAttachments = [];
-                        draftVoiceIds = [];
-                        saveAndRefresh();
-                        toast("Daily record saved.", "success");
-                    }, 180);
-                });
-                return;
-            }
-
-            // DEFAULT VIEW: Streamlined Quick Daily Record + Saved Records List
-            const editingQuick = editingDailyId ?
-                state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; }) :
-                null;
-            const qInitDate = editingQuick ? editingQuick.date : todayIso();
-            const qInitNote = editingQuick ? (editingQuick.description || editingQuick.title || "") : "";
-
-            const rows = state.data.siwes.dailyRecords.slice().sort(function(a, b) {
-                return String(b.date).localeCompare(String(a.date));
-            });
-            const totalVoiceHistory = state.data.siwes.voiceNotes.length;
+            const editing = editingDailyId ? (state.data.siwes.dailyRecords || []).find(function(item) { return item.id === editingDailyId; }) : null;
+            const noteText = editing ? String(editing.description || editing.details || editing.title || '') : '';
+            const recordDate = editing && editing.date ? editing.date : todayIso();
+            const rows = (state.data.siwes.dailyRecords || []).slice().sort(function(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+            draftVoiceIds = editing && Array.isArray(editing.voiceNoteIds) ? editing.voiceNoteIds.slice() : [];
 
             main.innerHTML =
-                '<div class="view-stage">' +
-                '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES / Industrial Training</span><h1 class="view-title">Quick Daily Record</h1></div></div>' +
-                '<section class="quick-record-card" aria-labelledby="qr-heading">' +
-                '<div class="quick-record-head"><h2 class="panel-title" id="qr-heading">' + (editingQuick ? "Edit daily record" : "Daily record") + '</h2></div>' +
-                '<form class="auth-form" id="quick-daily-form">' +
-                '<div class="field"><label class="field-label" for="qr-note">Daily activity</label><textarea class="textarea" id="qr-note" style="min-height: 150px;" placeholder="Record the work you completed or observed today..." required>' + esc(qInitNote) + '</textarea></div>' +
-                '<div id="qr-voice-recorder"></div>' +
-                '<div id="qr-voice-list" class="audio-list"></div>' +
-                '<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; padding-top: 0.4rem;">' +
-                (editingQuick ? '<button class="btn btn-secondary btn-sm" type="button" id="qr-cancel-edit">Cancel</button>' : "") +
-                '<button class="btn btn-primary" type="submit" id="qr-save-final">Save daily record</button>' +
-                "</div></form></section>" +
-                '<div class="view-header" style="margin-top: 1.5rem; margin-bottom: 0.85rem;"><div><h2 style="font-size: 1.15rem;">Saved daily records</h2><p class="field-hint">' + rows.length + " record(s) · " + totalVoiceHistory + " voice recording(s) saved locally</p></div></div>" +
-                (rows.length ?
-                    '<div style="display: grid; gap: 1rem;">' +
-                    rows.map(function(r) {
-                        const attachedVoices = state.data.siwes.voiceNotes.filter(function(v) {
-                            return (r.voiceNoteIds || []).includes(v.id);
-                        });
-                        const isQuick = r.entryType === "quick";
-                        return (
-                            '<article class="panel" style="margin-bottom: 0;">' +
-                            '<div class="panel-head">' +
-                            '<div><h3 class="panel-title">' + esc(r.title) + '</h3><div class="meta-line" style="margin-top: 0.2rem;"><span>' + esc(r.dayOfWeek || getWeekdayName(r.date)) + ", " + esc(formatDate(r.date)) + '</span>' +
-                            (!isQuick && r.resumptionTime ? '<span class="meta-sep">·</span><span>' + esc(r.resumptionTime) + " – " + esc(r.closingTime || "--:--") + "</span>" : "") +
-                            '<span class="meta-sep">·</span><span class="record-type-tag">' + (isQuick ? "Quick" : "Detailed") + '</span><span class="meta-sep">·</span><span class="status-text ' + (r.status === "Completed" ? "status-text--done" : "status-text--draft") + '">' + esc(r.status) + "</span></div>" +
-                            (renderHolidayBadgeHtml(r.date) ? '<div class="siwes-holiday-row">' + renderHolidayBadgeHtml(r.date) + '</div>' : '') +
-                            "</div>" +
-                            '<div class="entry-actions"><button class="inline-action" type="button" data-edit-dr="' + r.id + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-del-dr="' + r.id + '">Delete</button></div>' +
-                            "</div>" +
-                            '<div class="panel-body">' +
-                            '<p style="font-size: 0.92rem; color: var(--ink-body); line-height: 1.55;">' + esc(r.description || r.details || "") + "</p>" +
-                            (!isQuick && (r.tools || r.technologies || r.skills || r.challenges || r.lessons || r.notes) ?
-                                '<div class="daily-detail-grid">' +
-                                (r.tools ? '<div><span class="summary-label">Tools &amp; equipment</span><p style="font-size: 0.85rem;">' + esc(r.tools) + "</p></div>" : "") +
-                                (r.technologies ? '<div><span class="summary-label">Technologies / processes</span><p style="font-size: 0.85rem;">' + esc(r.technologies) + "</p></div>" : "") +
-                                (r.skills ? '<div><span class="summary-label">Skills acquired</span><p style="font-size: 0.85rem;">' + esc(r.skills) + "</p></div>" : "") +
-                                (r.challenges ? '<div><span class="summary-label">Challenges</span><p style="font-size: 0.85rem;">' + esc(r.challenges) + "</p></div>" : "") +
-                                (r.lessons ? '<div><span class="summary-label">Lessons learned</span><p style="font-size: 0.85rem;">' + esc(r.lessons) + "</p></div>" : "") +
-                                (r.notes ? '<div><span class="summary-label">Additional notes</span><p style="font-size: 0.85rem;">' + esc(r.notes) + "</p></div>" : "") +
-                                "</div>" :
-                                "") +
-                            (attachedVoices.length ?
-                                '<div style="margin-top: 1rem;"><span class="summary-label" style="margin-bottom: 0.45rem;">Attached voice notes</span><div class="audio-list" data-dr-audio="' + r.id + '">' +
-                                attachedVoices.map(function(v) { return renderAudioCardMarkup(v); }).join("") +
-                                "</div></div>" :
-                                "") +
-                            ((r.attachments || []).length ?
-                                '<div style="margin-top: 0.85rem;"><span class="summary-label" style="margin-bottom: 0.4rem;">Attachments</span><div class="attach-list">' +
-                                r.attachments.map(function(a) { return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + "</span></div>"; }).join("") +
-                                "</div></div>" :
-                                "") +
-                            "</div></article>"
-                        );
-                    }).join("") +
-                    "</div>" :
-                    renderEmpty("No daily records recorded yet", "Save your first entry using the Quick Daily Record card above.", null, null)) +
-                "</div>";
+                '<div class="view-stage lb-page lb-daily-page">' +
+                '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Quick Daily Record</h1></div><span class="lb-date-chip">' + esc(formatDate(recordDate)) + '</span></div>' +
+                '<section class="lb-quick-card"><form id="quick-daily-form"><label class="field-label" for="qr-note">Daily activity</label><textarea class="textarea lb-quick-textarea" id="qr-note" rows="5" placeholder="Write what you worked on or observed today..." required>' + esc(noteText) + '</textarea><div class="lb-quick-voice"><div><strong>Voice note</strong><p>Record a short audio summary or upload an existing recording.</p></div><div id="qr-voice-recorder"></div><div class="audio-list" id="qr-voice-list">' + draftVoiceIds.map(function(id) { const voice = (state.data.siwes.voiceNotes || []).find(function(item) { return item.id === id; }); return voice ? renderAudioCardMarkup(voice, {}) : ''; }).join('') + '</div></div><div class="lb-form-actions">' + (editing ? '<button class="btn btn-secondary" type="button" id="qr-cancel-edit">Cancel</button>' : '') + '<button class="btn btn-primary" type="submit" id="qr-save-final">' + (editing ? 'Update record' : 'Save daily record') + '</button></div></form></section>' +
+                '<div class="lb-saved-head"><div><h2>Saved daily records</h2><p>' + rows.length + ' saved entr' + (rows.length === 1 ? 'y' : 'ies') + '</p></div></div>' +
+                (rows.length ? '<div class="lb-daily-list">' + rows.map(function(item) {
+                    const voices = (state.data.siwes.voiceNotes || []).filter(function(voice) { return (item.voiceNoteIds || []).indexOf(voice.id) !== -1; });
+                    return '<article class="lb-daily-card"><div class="lb-daily-card-head"><span>' + esc(formatDate(item.date || todayIso())) + '</span><div><button class="inline-action" type="button" data-edit-dr="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-del-dr="' + esc(item.id) + '">Delete</button></div></div><p>' + esc(item.description || item.details || item.title || '') + '</p>' + (voices.length ? '<div class="audio-list" data-dr-audio="' + esc(item.id) + '">' + voices.map(function(voice) { return renderAudioCardMarkup(voice, {}); }).join('') + '</div>' : '') + '</article>';
+                }).join('') + '</div>' : renderEmpty('No daily records yet', 'Your saved daily activities will appear here.', '', '')) +
+                '</div>';
 
-            function refreshQrVoiceUI() {
-                if (activeAudioEl) {
-                    try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
-                    activeAudioEl = null;
-                    activeAudioBtn = null;
-                }
-                const vList = document.getElementById("qr-voice-list");
-                const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
-                if (vList) {
-                    vList.innerHTML = linked.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("");
-                    bindAudioCards(vList, "siwes", {
-                        onDetach: function(id) {
-                            draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; });
-                            refreshQrVoiceUI();
-                        },
-                        onChanged: refreshQrVoiceUI,
-                    });
-                }
+            const voiceList = document.getElementById('qr-voice-list');
+            function refreshVoiceList() {
+                if (!voiceList) return;
+                const voices = (state.data.siwes.voiceNotes || []).filter(function(voice) { return draftVoiceIds.indexOf(voice.id) !== -1; });
+                voiceList.innerHTML = voices.map(function(voice) { return renderAudioCardMarkup(voice, { onDetach: true }); }).join('');
+                bindAudioCards(voiceList, 'siwes', { onDetach: function(id) { draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; }); refreshVoiceList(); } });
             }
-
-            mountVoiceRecorder(document.getElementById("qr-voice-recorder"), "siwes", {
-                defaultPrefix: "Quick record note",
-                onSaved: function(entry) {
-                    draftVoiceIds.push(entry.id);
-                    refreshQrVoiceUI();
-                },
+            mountVoiceRecorder(document.getElementById('qr-voice-recorder'), 'siwes', {
+                title: 'Daily voice note',
+                defaultPrefix: 'Daily record',
+                onSaved: function(voice) { if (voice && voice.id && draftVoiceIds.indexOf(voice.id) === -1) draftVoiceIds.push(voice.id); refreshVoiceList(); },
             });
-            refreshQrVoiceUI();
-
-            const cancelEditBtn = document.getElementById("qr-cancel-edit");
-            if (cancelEditBtn) {
-                cancelEditBtn.addEventListener("click", function() {
-                    editingDailyId = null;
-                    draftAttachments = [];
-                    draftVoiceIds = [];
-                    renderSiwesDaily();
-                });
-            }
-
-            function saveQuickEntry(statusValue, triggerBtn) {
-                const noteText = document.getElementById("qr-note").value.trim();
-                if (!noteText) {
-                    toast("Write a short activity note before saving.", "error");
-                    document.getElementById("qr-note").focus();
-                    return;
-                }
-                const headline = noteText.split(/[\n.!?]/)[0].trim().slice(0, 72) || "Quick daily entry";
+            refreshVoiceList();
+            const cancel = document.getElementById('qr-cancel-edit');
+            if (cancel) cancel.addEventListener('click', function() { editingDailyId = null; draftVoiceIds = []; renderSiwesDaily(); });
+            document.getElementById('quick-daily-form').addEventListener('submit', function(event) {
+                event.preventDefault();
+                const value = document.getElementById('qr-note').value.trim();
+                if (!value) { toast('Write your daily activity before saving.', 'error'); return; }
                 const payload = {
-                    id: editingQuick ? editingQuick.id : uid("dr"),
-                    entryType: "quick",
-                    date: qInitDate || todayIso(),
-                    dayOfWeek: getWeekdayName(qInitDate || todayIso()),
-                    resumptionTime: "",
-                    closingTime: "",
-                    title: headline,
-                    description: noteText,
-                    tools: "",
-                    technologies: "",
-                    skills: "",
-                    challenges: "",
-                    lessons: "",
-                    notes: "",
-                    status: statusValue,
-                    attachments: [],
+                    id: editing ? editing.id : uid('dr'),
+                    entryType: 'quick',
+                    date: recordDate,
+                    dayOfWeek: getWeekdayName(recordDate),
+                    title: value.split(/[\n.!?]/)[0].trim().slice(0, 72) || 'Daily activity',
+                    description: value,
+                    status: 'Completed',
                     voiceNoteIds: draftVoiceIds.slice(),
+                    attachments: editing && Array.isArray(editing.attachments) ? editing.attachments.slice() : [],
                 };
-                window.KOLEVO_UI.setButtonLoading(triggerBtn, true);
-                window.setTimeout(function() {
-                    if (editingQuick) Object.assign(editingQuick, payload);
-                    else state.data.siwes.dailyRecords.unshift(payload);
-                    editingDailyId = null;
-                    draftAttachments = [];
-                    draftVoiceIds = [];
-                    saveAndRefresh();
-                    toast(statusValue === "Draft" ? "Quick record saved as draft." : "Quick daily record saved.", "success");
-                }, 160);
-            }
-
-            document.getElementById("quick-daily-form").addEventListener("submit", function(e) {
-                e.preventDefault();
-                saveQuickEntry("Completed", document.getElementById("qr-save-final"));
+                if (editing) Object.assign(editing, payload); else state.data.siwes.dailyRecords.unshift(payload);
+                editingDailyId = null;
+                draftVoiceIds = [];
+                saveAndRefresh();
+                toast('Daily record saved.', 'success');
             });
-
-            main.querySelectorAll("[data-dr-audio]").forEach(function(el) { bindAudioCards(el, "siwes", { onChanged: renderSiwesDaily }); });
-            main.querySelectorAll("[data-edit-dr]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    editingDailyId = btn.getAttribute("data-edit-dr");
-                    const rec = state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; });
-                    draftAttachments = rec && rec.attachments ? rec.attachments.slice() : [];
-                    draftVoiceIds = rec && rec.voiceNoteIds ? rec.voiceNoteIds.slice() : [];
-                    showDailyForm = !(rec && rec.entryType === "quick");
-                    renderSiwesDaily();
-                });
-            });
-            main.querySelectorAll("[data-del-dr]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const id = btn.getAttribute("data-del-dr");
-                    confirmAction("Delete daily record?", "Remove this daily record permanently from local browser storage?", "Delete", function() {
-                        state.data.siwes.dailyRecords = state.data.siwes.dailyRecords.filter(function(x) { return x.id !== id; });
-                        if (editingDailyId === id) {
-                            editingDailyId = null;
-                            draftAttachments = [];
-                            draftVoiceIds = [];
-                        }
-                        saveAndRefresh();
-                        toast("Daily record deleted.");
-                    });
-                });
-            });
-        }
-
-        /* ----------------------------------------------------------------------
+            main.querySelectorAll('[data-dr-audio]').forEach(function(el) { bindAudioCards(el, 'siwes', {}); });
+            main.querySelectorAll('[data-edit-dr]').forEach(function(button) { button.addEventListener('click', function() { editingDailyId = button.getAttribute('data-edit-dr'); renderSiwesDaily(); }); });
+            main.querySelectorAll('[data-del-dr]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-del-dr'); confirmAction('Delete daily record?', 'This removes the saved daily entry. Any separately saved voice notes remain in your voice library.', 'Delete record', function() { state.data.siwes.dailyRecords = state.data.siwes.dailyRecords.filter(function(item) { return item.id !== id; }); saveAndRefresh(); toast('Daily record deleted.', 'success'); }); }); });
+        }       /* ----------------------------------------------------------------------
            4. Weekly Working-Day LOGBOOK Editor (Dynamic Configured Days)
            ---------------------------------------------------------------------- */
         function addDaysIso(iso, offset) {
@@ -6600,53 +6198,29 @@
 
         function buildSiwesLogbookTabsHtml() {
             const siwes = state.data.siwes || {};
-            const wkCount = (siwes.logbook || []).length;
-            const drCount = (siwes.dailyRecords || []).length;
-            const vnCount = (siwes.voiceNotes || []).length;
-            const dgCount = (siwes.logbook || []).filter(function(w) { return Boolean(w.diagram); }).length;
             const tabs = [
-                { id: "weekly", label: "Logbook", count: wkCount },
-                { id: "daily", label: "Daily Records", count: drCount },
-                { id: "voice", label: "Weekly Summary (Voice)", count: vnCount },
+                { id: 'weekly', label: 'Logbook', count: (siwes.logbook || []).length },
+                { id: 'daily', label: 'Quick Daily Record', count: (siwes.dailyRecords || []).length },
+                { id: 'voice', label: 'Weekly Summary', count: (siwes.voiceNotes || []).length },
             ];
-            return (
-                '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem;">' +
-                '<div class="seg-tabs" style="margin-bottom: 0;" role="tablist" aria-label="Logbook sections">' +
-                tabs.map(function(t) {
-                    return '<button type="button" role="tab" aria-selected="' + String(siwesLogbookTab === t.id) + '" class="seg-tab' + (siwesLogbookTab === t.id ? " is-active" : "") + '" data-lb-tab="' + t.id + '">' +
-                        esc(t.label) + ' <span class="seg-tab-count">' + t.count + "</span></button>";
-                }).join("") +
-                '</div>' +
-                '<button class="btn btn-ai-subtle btn-sm" type="button" id="lb-ask-ai-btn">' + ICONS.sparkles + ' Ask KOLEVO AI</button>' +
-                '</div>'
-            );
+            return '<div class="lb-tabs" role="tablist" aria-label="Logbook sections">' + tabs.map(function(tab) {
+                return '<button type="button" role="tab" aria-selected="' + String(siwesLogbookTab === tab.id) + '" class="lb-tab' + (siwesLogbookTab === tab.id ? ' is-active' : '') + '" data-lb-tab="' + tab.id + '">' + esc(tab.label) + '<span>' + tab.count + '</span></button>';
+            }).join('') + '</div>';
         }
 
         function bindSiwesLogbookTabs() {
-            main.querySelectorAll("[data-lb-tab]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const next = btn.getAttribute("data-lb-tab");
+            main.querySelectorAll('[data-lb-tab]').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    const next = button.getAttribute('data-lb-tab');
                     if (next === siwesLogbookTab) return;
                     siwesLogbookTab = next;
                     showLogbookForm = false;
                     editingLogbookId = null;
-                    showDailyForm = false;
                     editingDailyId = null;
+                    draftVoiceIds = [];
                     renderSiwesLogbook();
                 });
             });
-            const askBtn = document.getElementById("lb-ask-ai-btn");
-            if (askBtn) {
-                askBtn.addEventListener("click", function() {
-                    openAiDrawer({
-                        mode: siwesLogbookTab === "diagrams" ? "diagram" : "logbook",
-                        title: siwesLogbookTab === "diagrams" ? "Diagram Assistant" : "Logbook Assistant",
-                        contextLabel: "Your saved SIWES logbook and daily records are attached as context",
-                        prefill: siwesLogbookTab === "diagrams" ?
-                            "Suggest an ITF black-and-white technical schematic based on my recent recorded activities." : "Help improve the clarity and technical tone of my latest entry without inventing any facts.",
-                    });
-                });
-            }
         }
 
         function injectLogbookTabsIntoMain() {
@@ -6659,27 +6233,15 @@
         }
 
         function renderSiwesVoiceTab() {
-            setCrumb("SIWES", "Logbook · Voice Notes");
+            setCrumb('Workspace', 'Weekly Summary');
             setQuickAction(null, null);
             const notes = state.data.siwes.voiceNotes || [];
-            main.innerHTML =
-                '<div class="view-stage">' +
-                buildSiwesLogbookTabsHtml() +
-                '<div class="cmd-header" style="padding-bottom: 1rem; margin-bottom: 1rem;">' +
-                '<div><span class="cmd-eyebrow">Logbook</span><h1 class="cmd-title">Voice Notes</h1>' +
-                '<p class="cmd-meta">Record quick audio observations right from the field. Audio stays stored locally in this browser via IndexedDB.</p></div></div>' +
-                '<div id="lb-voice-recorder-slot"></div>' +
-                '<div class="panel"><div class="panel-head"><h2 class="panel-title">Saved recordings (' + notes.length + ')</h2></div>' +
-                '<div class="panel-body" id="lb-voice-list-slot">' +
-                (notes.length ?
-                    notes.map(function(v) { return renderAudioCardMarkup(v, {}); }).join("") :
-                    '<p class="field-hint">No voice notes recorded yet. Click Record above to save your first audio note.</p>') +
-                '</div></div></div>';
+            main.innerHTML = '<div class="view-stage lb-page">' + buildSiwesLogbookTabsHtml() + '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Weekly Summary</h1><p class="cmd-meta">Record and manage voice summaries of your SIWES weeks.</p></div></div><section class="lb-quick-card"><div id="lb-voice-recorder-slot"></div></section><div class="lb-saved-head"><div><h2>Saved voice summaries</h2><p>' + notes.length + ' recording(s)</p></div></div><div class="audio-list" id="lb-voice-list-slot">' + (notes.length ? notes.map(function(note) { return renderAudioCardMarkup(note, {}); }).join('') : '<p class="field-hint">No voice summaries recorded yet.</p>') + '</div></div>';
             bindSiwesLogbookTabs();
-            const recSlot = document.getElementById("lb-voice-recorder-slot");
-            if (recSlot) mountVoiceRecorder(recSlot, "siwes", { onSaved: renderSiwesVoiceTab });
-            const listSlot = document.getElementById("lb-voice-list-slot");
-            if (listSlot && notes.length) bindAudioCards(listSlot, "siwes", { onChanged: renderSiwesVoiceTab });
+            const recorder = document.getElementById('lb-voice-recorder-slot');
+            if (recorder) mountVoiceRecorder(recorder, 'siwes', { title: 'Weekly summary voice note', defaultPrefix: 'Weekly summary', onSaved: renderSiwesVoiceTab });
+            const list = document.getElementById('lb-voice-list-slot');
+            if (list && notes.length) bindAudioCards(list, 'siwes', { onChanged: renderSiwesVoiceTab });
         }
 
         function formatEmailNotifyHint(syncMeta) {
@@ -7214,627 +6776,199 @@
         }
 
         function renderSiwesLogbookWeekly() {
-            setCrumb("SIWES", "Logbook");
+            setCrumb("Workspace", "Logbook");
             const setup = state.serviceSetup.siwes || {};
             const configuredDays = normalizeDays(setup.workingDays);
+            const workingDays = configuredDays.length ? configuredDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const records = (state.data.siwes.logbook || []).slice().sort(function(a, b) { return Number(a.week || 0) - Number(b.week || 0); });
+            const maxWeek = records.reduce(function(max, item) { return Math.max(max, Number(item.week) || 0); }, 0);
 
-            function getWeekStartForNumber(weekNum) {
-                const wn = Math.max(1, Number(weekNum) || 1);
-                return setup.startDate ?
-                    getMondayIso(addDaysIso(setup.startDate, (wn - 1) * 7)) :
-                    getMondayIso(addDaysIso(todayIso(), (wn - 1) * 7));
+            function weekStartFor(weekNo) {
+                const base = setup.startDate || todayIso();
+                return getMondayIso(addDaysIso(base, (Math.max(1, Number(weekNo) || 1) - 1) * 7));
+            }
+            function slotsFor(weekNo, start) {
+                return computeWeekWorkingSlots(start || weekStartFor(weekNo), workingDays);
+            }
+            function entryText(entry) {
+                if (typeof entry === "string") return entry;
+                return entry && typeof entry === "object" ? String(entry.text || "") : "";
+            }
+            function weekStatus(dayEntries, slots) {
+                return slots.length && slots.every(function(slot) { return String(dayEntries[slot.day] || "").trim(); }) ? "Completed" : "In progress";
+            }
+            function cleanRefinedStatement(value) {
+                return String(value || "").replace(/^```(?:text|markdown)?\s*/i, "").replace(/\s*```$/, "").replace(/^(?:refined statement|refined entry|here(?:'s| is) the refined statement)\s*:\s*/i, "").trim().split(/\n\s*\n/)[0].trim();
             }
 
-            setQuickAction(showLogbookForm ? "Back to logbook" : "New weekly entry", function() {
+            setQuickAction(showLogbookForm ? "Back to Logbook" : "New weekly entry", function() {
                 if (showLogbookForm) {
                     showLogbookForm = false;
                     editingLogbookId = null;
-                    renderSiwesLogbook();
+                    draftVoiceIds = [];
                 } else {
                     editingLogbookId = null;
-                    draftAttachments = [];
                     draftVoiceIds = [];
                     showLogbookForm = true;
-                    renderSiwesLogbook();
                 }
+                renderSiwesLogbook();
             });
 
             if (showLogbookForm) {
-                const existing = editingLogbookId ?
-                    state.data.siwes.logbook.find(function(x) { return x.id === editingLogbookId; }) :
-                    null;
-
-                const nextWeekNum = existing ?
-                    existing.week :
-                    (state.data.siwes.logbook.reduce(function(m, x) { return Math.max(m, Number(x.week) || 0); }, 0) + 1);
-                let weekStartIso = existing && existing.weekStart ?
-                    existing.weekStart :
-                    getWeekStartForNumber(nextWeekNum);
-
-                // Seed per-day drafts from existing.dayEntries OR matching saved daily records by date
-                const draftDayEntries = {};
-                const preservedDayVoices = {};
-                configuredDays.forEach(function(dayName) {
-                    const prev = existing && existing.dayEntries && existing.dayEntries[dayName];
-                    draftDayEntries[dayName] = prev ? String(prev.text || "") : "";
-                    preservedDayVoices[dayName] = prev && Array.isArray(prev.voiceNoteIds) ? prev.voiceNoteIds.slice() : [];
-                });
-
-                // Helper to auto-fill blank day slots from saved dailyRecords matching that week's dates
-                function seedMatchingDailyRecords(slots) {
-                    slots.forEach(function(sl) {
-                        if (!draftDayEntries[sl.day]) {
-                            const dr = state.data.siwes.dailyRecords.find(function(d) { return d.date === sl.date; });
-                            if (dr) {
-                                draftDayEntries[sl.day] = [dr.title, dr.description].filter(Boolean).join(" — ");
-                                if (Array.isArray(dr.voiceNoteIds) && dr.voiceNoteIds.length && !preservedDayVoices[sl.day].length) {
-                                    preservedDayVoices[sl.day] = dr.voiceNoteIds.slice();
-                                }
-                            }
-                        }
-                    });
-                }
-
-                let currentSlots = computeWeekWorkingSlots(weekStartIso, configuredDays);
-                if (!existing) seedMatchingDailyRecords(currentSlots);
-
-                let draftDiagram = existing && existing.diagram && typeof existing.diagram === "object" ?
-                    Object.assign({}, existing.diagram, { labels: Array.isArray(existing.diagram.labels) ? existing.diagram.labels.slice() : SIWES_DIAGRAM_TEMPLATES[existing.diagram.type || "flowchart"].defaultLabels.slice() }) : { enabled: false, includeInPdf: true, type: "flowchart", title: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultTitle, caption: "", labels: SIWES_DIAGRAM_TEMPLATES.flowchart.defaultLabels.slice() };
-
-                const initialRange = existing && existing.dateRange && !currentSlots.length ?
-                    existing.dateRange :
-                    formatWeekRangeLabel(currentSlots);
+                const existing = editingLogbookId ? records.find(function(item) { return item.id === editingLogbookId; }) : null;
+                const weekNo = existing ? Number(existing.week) : maxWeek + 1;
+                const weekStart = existing && existing.weekStart ? existing.weekStart : weekStartFor(weekNo);
+                const slots = slotsFor(weekNo, weekStart);
+                const savedEntries = existing && existing.dayEntries ? existing.dayEntries : {};
+                const dayDraft = {};
+                slots.forEach(function(slot) { dayDraft[slot.day] = entryText(savedEntries[slot.day]); });
+                let toolsDraft = existing ? String(existing.tools || "") : "";
+                let challengesDraft = existing ? String(existing.challenges || "") : "";
+                draftVoiceIds = existing && Array.isArray(existing.voiceNoteIds) ? existing.voiceNoteIds.slice() : [];
+                const rangeLabel = existing && existing.dateRange ? existing.dateRange : formatWeekRangeLabel(slots);
+                const currentStatus = weekStatus(dayDraft, slots);
 
                 main.innerHTML =
-                    '<div class="view-stage">' +
-                    '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES Logbook</span><h1 class="view-title">' + (existing ? "Edit Week " + existing.week : "New weekly logbook entry") + '</h1><p class="view-subtitle">Record what you worked on during each configured working day. Add a voice note if you prefer to speak your weekly summary.</p></div></div>' +
-                    (!configuredDays.length ?
-                        '<div class="notice notice--info" style="margin-bottom: 1.25rem;"><span>No working days are selected in Placement yet. Choose your actual working days so this weekly logbook shows the exact days you work.</span><button class="btn btn-secondary btn-sm" type="button" id="lb-go-placement" style="margin-left: auto;">Open Placement</button></div>' :
-                        "") +
-                    '<form class="editor-card" id="lb-full-form">' +
-                    '<div class="editor-section">' +
-                    '<div class="logbook-week-meta"><strong>Week ' + esc(existing ? existing.week : nextWeekNum) + '</strong><input id="lb-week" type="hidden" value="' + esc(existing ? existing.week : nextWeekNum) + '" /></div>' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-status">Status</label><select class="select" id="lb-status"><option value="Draft"' + (existing && existing.status === "Draft" ? " selected" : "") + '>Draft</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div>" +
-                    '<div class="field"><label class="field-label" for="lb-range">Calculated date range</label><input class="input" id="lb-range" type="text" value="' + esc(initialRange) + '" placeholder="Calculated from your placement start date" readonly required />' +
-                    '<span class="field-hint">' + (setup.startDate ? "Automatically calculated from your placement start date (" + esc(formatDate(setup.startDate)) + "). " : "Set your placement start date in Placement for exact weekly dates. ") + 'Showing ' + (configuredDays.length ? configuredDays.length + " configured working day(s): " + esc(configuredDays.join(", ")) : "no working days configured") + '.</span></div>' +
-                    "</div>" +
-                    '<div class="editor-section">' +
-                                        '<div class="week-days-list" id="lb-days-container"></div>' +
-                    "</div>" +
-                    '<div class="editor-section" hidden>' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
-                    '<p class="editor-section-title">Weekly summary &amp; notes</p>' +
-                    '<button class="btn btn-secondary btn-sm" type="button" id="lb-gen-summary-btn">Generate summary from daily entries</button>' +
-                    "</div>" +
-                    '<details class="siwes-ai-details" style="margin-top: 0.4rem;">' +
-                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Weekly Note Formatter</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
-                    '<div class="siwes-ai-panel-body">' +
-                    '<p class="siwes-ai-note">Paste rough notes or bullet points below. This formatter organises <strong>your exact points</strong> into structured past-tense logbook sections without adding invented tasks.</p>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-exp-raw">Rough notes or bullet points</label><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-rough-ai">Help me structure notes</button></div><textarea class="textarea" id="lb-exp-raw" style="min-height: 84px;" placeholder="- Record what you actually did&#10;- Add tools, observations, or outcomes"></textarea></div>' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-exp-tools">Tools / technologies (optional)</label><input class="input" id="lb-exp-tools" type="text" placeholder="e.g. Digital multimeter, Excel log sheet" /></div>' +
-                    '<div class="field"><label class="field-label" for="lb-exp-skills">Skills applied (optional)</label><input class="input" id="lb-exp-skills" type="text" placeholder="e.g. Load monitoring, HSE compliance" /></div>' +
-                    '</div>' +
-                    '<div class="field"><label class="field-label" for="lb-exp-chal">Challenges / lessons (optional)</label><input class="input" id="lb-exp-chal" type="text" placeholder="e.g. Faded cable tags resolved with supervisor" /></div>' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">' +
-                    '<button class="btn btn-secondary btn-sm" type="button" id="lb-exp-btn">Prepare structured draft</button>' +
-                    '</div>' +
-                    '<div class="siwes-ai-output" id="lb-exp-out" hidden>' +
-                    '<div class="siwes-ai-output-head"><span class="siwes-ai-pill siwes-ai-pill--draft">Draft · Edit before saving</span></div>' +
-                    '<textarea class="textarea" id="lb-exp-preview" style="min-height: 120px;"></textarea>' +
-                    '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-exp-apply">Copy into Weekly Summary</button></div>' +
-                    '</div>' +
-                    '</div></details>' +
-                    '<div class="field"><label class="field-label" for="lb-sum">Weekly summary</label><textarea class="textarea" id="lb-sum">' + esc(existing ? existing.summary : "") + "</textarea></div></div>" +
-                    '<div class="editor-section"><div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-tools">Tools &amp; equipment used</label><input class="input" id="lb-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" /></div>' +
-                    '<div class="field"><label class="field-label" for="lb-chal">Challenges and lessons</label><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
-                    "</div></div>" +
-                    '<div class="editor-section">' +
-                    '<p class="editor-section-title">4. Supporting images &amp; documents</p>' +
-                    '<input class="input" id="lb-file-input" type="file" multiple /><div class="upload-feedback" id="lb-upload-feedback" hidden></div>' +
-                    '<div class="attach-list" id="lb-attach-list">' +
-                    draftAttachments.map(function(a, i) {
-                        return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + '</span><button class="inline-action inline-action--danger" type="button" data-lb-rm-att="' + i + '">Remove</button></div>';
-                    }).join("") +
-                    "</div></div>" +
-                    '<div class="editor-section" hidden>' +
-                    '<p class="editor-section-title">5. Technical Diagram (Black &amp; White ITF Logbook Style)</p>' +
-                    '<p class="field-hint">Optional clean monochrome schematic you can copy into your physical ITF logbook and include in PDF exports.</p>' +
-                    '<label class="siwes-switch" style="margin-bottom: 0.75rem;"><input type="checkbox" id="lb-diag-enabled"' + (draftDiagram.enabled ? " checked" : "") + ' /><span>Attach a black-and-white technical diagram to Week ' + esc(nextWeekNum) + '</span></label>' +
-                    '<div id="lb-diag-editor"' + (draftDiagram.enabled ? "" : " hidden") + ' style="display: grid; gap: 0.75rem;">' +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-diag-type">Diagram template</label><select class="select" id="lb-diag-type">' +
-                    Object.keys(SIWES_DIAGRAM_TEMPLATES).map(function(k) {
-                        return '<option value="' + esc(k) + '"' + (draftDiagram.type === k ? " selected" : "") + '>' + esc(SIWES_DIAGRAM_TEMPLATES[k].name) + '</option>';
-                    }).join("") +
-                    '</select></div>' +
-                    '<div class="field"><label class="field-label" for="lb-diag-title">Diagram title</label><input class="input" id="lb-diag-title" type="text" value="' + esc(draftDiagram.title || "") + '" placeholder="e.g. Feeder Inspection Flowchart" /></div>' +
-                    '</div>' +
-                    '<div class="field"><label class="field-label" for="lb-diag-caption">Figure caption (shown under diagram &amp; in PDF)</label><input class="input" id="lb-diag-caption" type="text" value="' + esc(draftDiagram.caption || "") + '" placeholder="e.g. Workflow followed during preventive maintenance checks" /></div>' +
-                    '<div class="form-grid-3" id="lb-diag-labels-wrap"></div>' +
-                    '<label class="siwes-switch"><input type="checkbox" id="lb-diag-pdf"' + (draftDiagram.includeInPdf !== false ? " checked" : "") + ' /><span>Include this diagram in SIWES PDF export</span></label>' +
-                    '<details class="siwes-ai-details" style="margin-bottom: 0;">' +
-                    '<summary class="siwes-ai-summary"><span class="siwes-ai-summary-left"><span>Diagram Template Matcher</span><span class="siwes-ai-pill siwes-ai-pill--draft">Included</span></span><span class="siwes-ai-summary-right">Toggle</span></summary>' +
-                    '<div class="siwes-ai-panel-body">' +
-                    '<p class="siwes-ai-note">Describe your week’s process below to match a recommended monochrome template.</p>' +
-                    '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;"><input class="input" id="lb-diag-prompt" type="text" placeholder="Optional diagram focus" style="flex: 1 1 240px;" /><button class="btn btn-secondary btn-sm" type="button" id="lb-diag-suggest-btn">Suggest template</button><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-diag-ai-suggest-btn">Generate from logbook</button></div><div class="field-hint" id="lb-diag-ai-status" style="margin-top:0.35rem;">AI diagram suggestions use the activities currently entered above. Review before saving.</div>' +
-                    '</div></details>' +
-                    '<div class="siwes-diagram-card">' +
-                    '<div class="siwes-diagram-canvas" id="lb-diag-preview"></div>' +
-                    '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
-                    '<span class="siwes-diagram-caption" id="lb-diag-caption-preview"></span>' +
-                    '<button class="btn btn-secondary btn-sm" type="button" id="lb-diag-download-svg">Download SVG</button>' +
-                    '</div></div></div></div>' +
-                    '<div style="display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 1rem;">' +
-                    '<button class="btn btn-secondary" type="button" id="lb-cancel-btn">Cancel</button>' +
-                    '<button class="btn btn-primary" type="submit" id="lb-save-btn">Save weekly entry</button>' +
-                    "</div></form></div>";
+                    '<div class="view-stage lb-page">' +
+                    '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">' + (existing ? 'Edit Week ' + esc(weekNo) : 'New weekly entry') + '</h1><p class="cmd-meta">Document your actual activities for each working day. Your dates are calculated from your placement setup.</p></div><div class="lb-head-actions"><span class="lb-status-pill" id="lb-status-pill">' + esc(currentStatus) + '</span></div></div>' +
+                    '<div class="lb-week-meta-grid"><div class="lb-meta-tile"><span>Week</span><strong>' + esc(weekNo) + '</strong></div><div class="lb-meta-tile"><span>Status</span><strong id="lb-status-value">' + esc(currentStatus) + '</strong></div><div class="lb-meta-tile lb-meta-tile--range"><span>Calculated date range</span><strong>' + esc(rangeLabel || 'Set placement dates to calculate') + '</strong></div></div>' +
+                    '<form id="lb-simple-form" class="lb-editor">' +
+                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Daily activities</h2><p>Write what you actually worked on each day.</p></div><span class="lb-count">' + slots.length + ' working days</span></div>' +
+                    '<div class="lb-day-list" id="lb-simple-days">' + slots.map(function(slot) {
+                        const value = dayDraft[slot.day] || "";
+                        const filled = Boolean(value.trim());
+                        return '<article class="lb-day-entry" data-lb-day="' + esc(slot.day) + '"><div class="lb-day-entry-head"><div><strong>' + esc(slot.day) + '</strong><span>' + esc(formatDate(slot.date)) + '</span></div><span class="lb-day-state' + (filled ? ' is-filled' : '') + '" data-lb-day-state="' + esc(slot.day) + '">' + (filled ? 'Recorded' : 'Not recorded') + '</span></div><textarea class="textarea lb-day-text" data-lb-day-text="' + esc(slot.day) + '" rows="3" placeholder="Describe the work you completed or observed on ' + esc(slot.day) + '...">' + esc(value) + '</textarea><div class="lb-day-tools"><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-refine="' + esc(slot.day) + '">Refine with KOLEVO AI</button></div></article>';
+                    }).join('') + '</div>' +
+                    (slots.length ? '' : '<p class="field-hint">No working days are configured. Monday to Friday are being used for this draft. You can update your placement working days in your account.</p>') +
+                    '</section>' +
+                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Tools and equipment used</h2><p>Optional details about equipment or systems used during the week.</p></div></div><textarea class="textarea" id="lb-simple-tools" rows="3" placeholder="List tools, equipment or systems used...">' + esc(toolsDraft) + '</textarea></section>' +
+                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Challenges encountered</h2><p>Optional notes about difficulties or blockers.</p></div></div><textarea class="textarea" id="lb-simple-challenges" rows="3" placeholder="Describe any challenges encountered...">' + esc(challengesDraft) + '</textarea></section>' +
+                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Weekly voice summary</h2><p>Record or upload a voice note summarising your week.</p></div></div><div id="lb-simple-recorder"></div><div class="audio-list" id="lb-simple-voice-list">' + draftVoiceIds.map(function(id) { const note = (state.data.siwes.voiceNotes || []).find(function(v) { return v.id === id; }); return note ? renderAudioCardMarkup(note, {}) : ''; }).join('') + '</div></section>' +
+                    '<div class="lb-form-actions"><button class="btn btn-secondary" type="button" id="lb-simple-cancel">Cancel</button><button class="btn btn-primary" type="submit" id="lb-simple-save">Save weekly entry</button></div>' +
+                    '</form></div>';
 
-                const goPlace = document.getElementById("lb-go-placement");
-                if (goPlace) goPlace.addEventListener("click", function() { navigate("placement"); });
-
-                function renderDayEntryRows() {
-                    const container = document.getElementById("lb-days-container");
-                    if (!container) return;
-                    if (!currentSlots.length) {
-                        container.innerHTML = '<p class="field-hint">Configure your working days in Placement to unlock individual daily slots for this week.</p>';
-                        return;
-                    }
-                    container.innerHTML = currentSlots.map(function(sl) {
-                        const val = draftDayEntries[sl.day] || "";
-                        const hasSaved = val.trim().length > 0;
-                        const holBadge = renderHolidayBadgeHtml(sl.date);
-                        return (
-                            '<div class="week-day-row' + (hasSaved ? " is-saved" : "") + '" data-day-row="' + esc(sl.day) + '">' +
-                            '<div class="week-day-head">' +
-                            '<span class="week-day-title">' + esc(sl.day) + ' <span class="week-day-date">' + esc(formatDate(sl.date)) + "</span></span>" +
-                            '<span class="week-day-state ' + (hasSaved ? "week-day-state--saved" : "week-day-state--empty") + '" data-day-badge="' + esc(sl.day) + '">' + (hasSaved ? "Filled" : "Empty") + "</span>" +
-                            "</div>" +
-                            (holBadge ? '<div class="siwes-holiday-row">' + holBadge + "</div>" : "") +
-                            '<textarea class="textarea" data-day-text="' + esc(sl.day) + '" style="min-height: 76px;" placeholder="Describe what you worked on ' + esc(sl.day) + ' (' + esc(formatDate(sl.date)) + ')">' + esc(val) + "</textarea>" +
-                            '<div class="logbook-ai-inline"><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-day-ai="' + esc(sl.day) + '">Refine with KOLEVO AI</button></div>' +
-                            "</div>"
-                        );
-                    }).join("");
-
-                    container.querySelectorAll("[data-day-text]").forEach(function(ta) {
-                        ta.addEventListener("input", function() {
-                            const d = ta.getAttribute("data-day-text");
-                            draftDayEntries[d] = ta.value;
-                            const filled = ta.value.trim().length > 0;
-                            const row = container.querySelector('[data-day-row="' + d + '"]');
-                            const badge = container.querySelector('[data-day-badge="' + d + '"]');
-                            if (row) row.classList.toggle("is-saved", filled);
-                            if (badge) {
-                                badge.textContent = filled ? "Filled" : "Empty";
-                                badge.className = "week-day-state " + (filled ? "week-day-state--saved" : "week-day-state--empty");
-                            }
-                        });
+                function refreshStatus() {
+                    const status = weekStatus(dayDraft, slots);
+                    const value = document.getElementById('lb-status-value');
+                    const pill = document.getElementById('lb-status-pill');
+                    if (value) value.textContent = status;
+                    if (pill) { pill.textContent = status; pill.classList.toggle('is-complete', status === 'Completed'); }
+                }
+                const dayContainer = document.getElementById('lb-simple-days');
+                dayContainer.querySelectorAll('[data-lb-day-text]').forEach(function(field) {
+                    field.addEventListener('input', function() {
+                        const day = field.getAttribute('data-lb-day-text');
+                        dayDraft[day] = field.value;
+                        const badge = dayContainer.querySelector('[data-lb-day-state="' + day + '"]');
+                        const filled = Boolean(field.value.trim());
+                        if (badge) { badge.textContent = filled ? 'Recorded' : 'Not recorded'; badge.classList.toggle('is-filled', filled); }
+                        refreshStatus();
                     });
-                    container.querySelectorAll("[data-lb-day-ai]").forEach(function(btn) {
-                        btn.addEventListener("click", function() {
-                            const day = btn.getAttribute("data-lb-day-ai");
-                            const field = container.querySelector('[data-day-text="' + day + '"]');
-                            if (!field) return;
-                            const currentText = field.value.trim();
-                            const slot = currentSlots.find(function(item) { return item.day === day; });
-                            const dateLabel = slot ? formatDate(slot.date) : "";
-                            const weekNo = Number((document.getElementById("lb-week") || {}).value) || nextWeekNum;
-                            const currentWeekDraft = currentSlots.map(function(item) { return item.day + ": " + (draftDayEntries[item.day] || ""); }).join("\n");
-                            openAiDrawer({
-                                mode: "logbook",
-                                title: day + " logbook assistant",
-                                contextLabel: "Your saved logbook and current Week " + weekNo + " draft are available as context",
-                                prefill: "Refine ONLY the target SIWES logbook statement below. Preserve all facts and do not add activities, tools, outcomes, headings, greetings, labels or commentary. Improve grammar, clarity and professional past-tense wording. Return exactly the refined statement as plain text in one paragraph, with no introduction or conclusion. If the statement is empty, ask one concise question about what the student actually did.\n\nTarget day: " + day + " (" + dateLabel + "), Week " + weekNo + "\nOriginal statement:\n" + (currentText || "[No entry written yet.]"),
-                                onApply: function(draft) {
-                                    const refined = String(draft || "").replace(/^```(?:text|markdown)?\s*/i, "").replace(/\s*```$/, "").replace(/^(?:refined statement|refined entry|here(?:'s| is) the refined statement)\s*:\s*/i, "").trim().split(/\n\s*\n/)[0].trim();
-                                    field.value = refined;
-                                    draftDayEntries[day] = field.value;
-                                    field.dispatchEvent(new Event("input", { bubbles: true }));
-                                },
-                            });
-                        });
-                    });
-                }
-
-                function refreshLbAttachUI() {
-                    const aList = document.getElementById("lb-attach-list");
-                    if (!aList) return;
-                    aList.innerHTML = draftAttachments.map(function(a, i) {
-                        return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + '</span><button class="inline-action inline-action--danger" type="button" data-lb-rm-att="' + i + '">Remove</button></div>';
-                    }).join("");
-                    aList.querySelectorAll("[data-lb-rm-att]").forEach(function(b) {
-                        b.addEventListener("click", function() {
-                            draftAttachments.splice(Number(b.getAttribute("data-lb-rm-att")), 1);
-                            refreshLbAttachUI();
-                        });
-                    });
-                }
-
-                renderDayEntryRows();
-                refreshLbAttachUI();
-
-                // Weekly Note Formatter binding
-                const expBtn = document.getElementById("lb-exp-btn");
-                if (expBtn) {
-                    expBtn.addEventListener("click", function() {
-                        const rawEl = document.getElementById("lb-exp-raw");
-                        const notesVal = rawEl ? rawEl.value.trim() : "";
-                        const toolsVal = (document.getElementById("lb-exp-tools") || {}).value || "";
-                        const skillsVal = (document.getElementById("lb-exp-skills") || {}).value || "";
-                        const chalVal = (document.getElementById("lb-exp-chal") || {}).value || "";
-                        if (!notesVal && !toolsVal.trim() && !skillsVal.trim() && !chalVal.trim()) {
-                            toast("Enter rough notes or bullet points first.", "error");
-                            if (rawEl) rawEl.focus();
-                            return;
-                        }
-                        const outEl = document.getElementById("lb-exp-out");
-                        const previewEl = document.getElementById("lb-exp-preview");
-                        if (previewEl) {
-                            previewEl.value = formatNotesIntoPastTenseDraft({
-                                notes: notesVal,
-                                tools: toolsVal.trim(),
-                                skills: skillsVal.trim(),
-                                challenges: chalVal.trim(),
-                            });
-                        }
-                        if (outEl) outEl.hidden = false;
-                        toast("Structured draft ready for review.", "success");
-                    });
-                }
-                const expApply = document.getElementById("lb-exp-apply");
-                if (expApply) {
-                    expApply.addEventListener("click", function() {
-                        const previewEl = document.getElementById("lb-exp-preview");
-                        const sumEl = document.getElementById("lb-sum");
-                        if (!previewEl || !sumEl || !previewEl.value.trim()) return;
-                        sumEl.value = previewEl.value.trim();
-                        toast("Copied into Weekly Summary. Edit freely before saving.", "success");
-                    });
-                }
-
-                // Black-and-white ITF Diagram editor bindings
-                function renderDiagramLabelsAndPreview() {
-                    const wrap = document.getElementById("lb-diag-labels-wrap");
-                    const prev = document.getElementById("lb-diag-preview");
-                    const capPrev = document.getElementById("lb-diag-caption-preview");
-                    if (wrap) {
-                        wrap.innerHTML = draftDiagram.labels.map(function(lv, idx) {
-                            return '<div class="field"><label class="field-label" for="lb-diag-lbl-' + idx + '">Label ' + (idx + 1) + '</label><input class="input" id="lb-diag-lbl-' + idx + '" type="text" data-diag-lbl="' + idx + '" value="' + esc(lv) + '" /></div>';
-                        }).join("");
-                        wrap.querySelectorAll("[data-diag-lbl]").forEach(function(inp) {
-                            inp.addEventListener("input", function() {
-                                draftDiagram.labels[Number(inp.getAttribute("data-diag-lbl"))] = inp.value;
-                                if (prev) prev.innerHTML = buildBwDiagramSvg(draftDiagram);
-                            });
-                        });
-                    }
-                    if (prev) prev.innerHTML = buildBwDiagramSvg(draftDiagram);
-                    if (capPrev) capPrev.textContent = draftDiagram.caption ? ("Caption: " + draftDiagram.caption) : "Figure caption optional (recommended for PDF).";
-                }
-                const diagEnabledEl = document.getElementById("lb-diag-enabled");
-                const diagEditorEl = document.getElementById("lb-diag-editor");
-                const diagTypeEl = document.getElementById("lb-diag-type");
-                const diagTitleEl = document.getElementById("lb-diag-title");
-                const diagCapEl = document.getElementById("lb-diag-caption");
-                const diagPdfEl = document.getElementById("lb-diag-pdf");
-                const diagSuggestBtn = document.getElementById("lb-diag-suggest-btn");
-                const diagDlSvgBtn = document.getElementById("lb-diag-download-svg");
-                if (diagEnabledEl && diagEditorEl) {
-                    diagEnabledEl.addEventListener("change", function() {
-                        draftDiagram.enabled = diagEnabledEl.checked;
-                        diagEditorEl.hidden = !draftDiagram.enabled;
-                        if (draftDiagram.enabled) renderDiagramLabelsAndPreview();
-                    });
-                }
-                if (diagTypeEl) {
-                    diagTypeEl.addEventListener("change", function() {
-                        const tplKey = diagTypeEl.value;
-                        draftDiagram.type = tplKey;
-                        draftDiagram.title = SIWES_DIAGRAM_TEMPLATES[tplKey].defaultTitle;
-                        draftDiagram.labels = SIWES_DIAGRAM_TEMPLATES[tplKey].defaultLabels.slice();
-                        if (diagTitleEl) diagTitleEl.value = draftDiagram.title;
-                        renderDiagramLabelsAndPreview();
-                    });
-                }
-                if (diagTitleEl) {
-                    diagTitleEl.addEventListener("input", function() {
-                        draftDiagram.title = diagTitleEl.value;
-                        const prev = document.getElementById("lb-diag-preview");
-                        if (prev) prev.innerHTML = buildBwDiagramSvg(draftDiagram);
-                    });
-                }
-                if (diagCapEl) {
-                    diagCapEl.addEventListener("input", function() {
-                        draftDiagram.caption = diagCapEl.value;
-                        const capPrev = document.getElementById("lb-diag-caption-preview");
-                        if (capPrev) capPrev.textContent = draftDiagram.caption ? ("Caption: " + draftDiagram.caption) : "Figure caption optional (recommended for PDF).";
-                    });
-                }
-                if (diagPdfEl) {
-                    diagPdfEl.addEventListener("change", function() { draftDiagram.includeInPdf = diagPdfEl.checked; });
-                }
-                main.querySelectorAll("[data-weekly-ai]").forEach(function(btn) {
-                    btn.addEventListener("click", function() {
-                        const fieldId = btn.getAttribute("data-weekly-ai");
-                        const field = document.getElementById(fieldId);
+                });
+                dayContainer.querySelectorAll('[data-lb-refine]').forEach(function(button) {
+                    button.addEventListener('click', function() {
+                        const day = button.getAttribute('data-lb-refine');
+                        const field = dayContainer.querySelector('[data-lb-day-text="' + day + '"]');
                         if (!field) return;
-                        const draftEntries = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).join("\n");
-                        const fieldLabel = fieldId === "lb-tools" ? "tools and equipment used" : "challenges and lessons";
+                        const original = field.value.trim();
+                        if (!original) { toast('Enter your actual activity before asking AI to refine it.', 'error'); field.focus(); return; }
                         openAiDrawer({
-                            mode: "logbook",
-                            title: "Weekly logbook assistant",
-                            contextLabel: "Your saved logbook and current weekly draft are available as context",
-                            prefill: "Complete my " + fieldLabel + " field using only information clearly supported by these current weekly entries. Do not guess or add equipment, incidents, or outcomes. If the entries do not support an answer, say that more information is needed. Return only the field content.\n\nDaily entries:\n" + draftEntries + "\n\nCurrent value:\n" + (field.value.trim() || "[Empty]"),
-                            onApply: function(draft) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); },
+                            mode: 'logbook',
+                            title: day + ' entry refinement',
+                            contextLabel: 'Your saved SIWES records are available as context',
+                            prefill: 'Refine only the statement below. Preserve every fact. Do not add activities, tools, outcomes, headings, labels, greetings or commentary. Return only one polished statement in plain text.\n\n' + original,
+                            onApply: function(result) { const refined = cleanRefinedStatement(result); if (!refined) return; field.value = refined; dayDraft[day] = refined; field.dispatchEvent(new Event('input', { bubbles: true })); },
                         });
                     });
                 });
-                const roughAiBtn = document.getElementById("lb-rough-ai");
-                if (roughAiBtn) roughAiBtn.addEventListener("click", function() {
-                    const field = document.getElementById("lb-exp-raw");
-                    openAiDrawer({
-                        mode: "logbook",
-                        title: "Logbook notes assistant",
-                        contextLabel: "Your saved logbook and current weekly draft are available as context",
-                        prefill: "Help me organise these rough notes into clear activity points. Ask for missing facts rather than inventing them. Keep all work details faithful to my notes.\n\n" + ((field && field.value.trim()) || "[No rough notes entered yet.]"),
-                        onApply: function(draft) { if (field) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); } },
-                    });
-                });
-                const summaryAiBtn = document.getElementById("lb-summary-ai");
-                if (summaryAiBtn) summaryAiBtn.addEventListener("click", function() {
-                    const field = document.getElementById("lb-sum");
-                    const dailyText = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).filter(function(x) { return x.split(": ").slice(1).join(": ").trim(); }).join("\n");
-                    openAiDrawer({
-                        mode: "logbook",
-                        title: "Weekly summary assistant",
-                        contextLabel: "Your saved logbook and current weekly draft are available as context",
-                        prefill: "Prepare a concise weekly summary strictly from these current daily entries. Do not invent work, tools, outcomes, or skills. Use professional past tense.\n\nDaily entries:\n" + dailyText + "\n\nCurrent weekly summary:\n" + ((field && field.value.trim()) || "[Not written yet]"),
-                        onApply: function(draft) { if (field) { field.value = draft.trim(); field.dispatchEvent(new Event("input", { bubbles: true })); } },
-                    });
-                });
-                const aiDiagBtn = document.getElementById("lb-diag-ai-suggest-btn");
-                if (aiDiagBtn) aiDiagBtn.addEventListener("click", async function() {
-                    const activityLines = currentSlots.map(function(sl) { return sl.day + ": " + (draftDayEntries[sl.day] || ""); }).filter(function(x) { return x.split(": ").slice(1).join(": ").trim(); });
-                    const summary = (document.getElementById("lb-sum") || {}).value || "";
-                    const tools = (document.getElementById("lb-tools") || {}).value || "";
-                    const challenges = (document.getElementById("lb-chal") || {}).value || "";
-                    const activityText = [activityLines.join("\n"), "Weekly summary: " + summary, "Tools: " + tools, "Challenges: " + challenges].filter(Boolean).join("\n\n").trim();
-                    const status = document.getElementById("lb-diag-ai-status");
-                    if (!activityLines.length && !summary.trim()) {
-                        toast("Enter some real logbook activities before generating a diagram.", "error");
-                        return;
-                    }
-                    aiDiagBtn.disabled = true;
-                    if (status) status.textContent = "KOLEVO AI is analysing the current logbook entries...";
-                    let raw = "";
-                    await streamKolevoAi({
-                        mode: "diagram_suggest",
-                        prompt: [
-                            "Create 2 relevant black-and-white technical diagram suggestions based only on this student's current, unsaved SIWES logbook draft.",
-                            "Department: " + ((state.academic && state.academic.department) || "Not specified"),
-                            "Host organisation: " + ((state.serviceSetup.siwes && state.serviceSetup.siwes.orgName) || "Not specified"),
-                            "Current logbook activities:", activityText.slice(0, 3500),
-                            "Return ONLY a fenced ```diagram-suggestions JSON block. Each suggestion must include title, category, relevantActivity, whyRelevant, and spec with title, caption, template, nodes and edges. Labels must accurately reflect the supplied activities. Never invent equipment or procedures."
-                        ].join("\n"),
-                        onDelta: function(chunk) { raw += chunk; },
-                        onError: function(msg) { if (status) status.textContent = msg || "Could not generate a diagram. Try again."; },
-                        onDone: function() {
-                            const suggestions = extractDiagramSuggestions(raw);
-                            if (!suggestions.length) {
-                                if (status) status.textContent = "No usable diagram was returned. Add more activity detail and try again.";
-                                return;
-                            }
-                            const picked = suggestions[0];
-                            const tplKey = ["flowchart", "block", "network", "workshop"].indexOf(picked.spec.template) !== -1 ? picked.spec.template : "flowchart";
-                            draftDiagram.enabled = true;
-                            draftDiagram.type = tplKey;
-                            draftDiagram.includeInPdf = true;
-                            draftDiagram.title = picked.title || picked.spec.title;
-                            draftDiagram.caption = picked.whyRelevant || picked.spec.caption || "Based on recorded Week " + (Number((document.getElementById("lb-week") || {}).value) || nextWeekNum) + " activities.";
-                            const templateLabels = SIWES_DIAGRAM_TEMPLATES[tplKey].defaultLabels;
-                            draftDiagram.labels = templateLabels.map(function(_, idx) { return picked.spec.nodes[idx] ? picked.spec.nodes[idx].label : templateLabels[idx]; });
-                            if (diagEnabledEl) diagEnabledEl.checked = true;
-                            if (diagEditorEl) diagEditorEl.hidden = false;
-                            if (diagTypeEl) diagTypeEl.value = tplKey;
-                            if (diagTitleEl) diagTitleEl.value = draftDiagram.title;
-                            if (diagCapEl) diagCapEl.value = draftDiagram.caption;
-                            renderDiagramLabelsAndPreview();
-                            if (status) status.textContent = "Suggested: " + picked.title + ". Review the labels and caption before saving this week.";
-                            toast("A diagram draft was generated from your current logbook entries.", "success");
-                        },
-                    });
-                    aiDiagBtn.disabled = false;
-                });
-                if (diagSuggestBtn) {
-                    diagSuggestBtn.addEventListener("click", function() {
-                        const p = ((document.getElementById("lb-diag-prompt") || {}).value || "").toLowerCase();
-                        let pick = "flowchart";
-                        if (/network|api|server|database|cloud|router|socket|web|data flow/.test(p)) pick = "network";
-                        else if (/block|sensor|control|feedback|microcontroller|circuit|signal|power/.test(p)) pick = "block";
-                        else if (/workshop|machine|lathe|weld|fabricat|assembly|safety|ppe/.test(p)) pick = "workshop";
-                        draftDiagram.type = pick;
-                        draftDiagram.title = SIWES_DIAGRAM_TEMPLATES[pick].defaultTitle;
-                        draftDiagram.labels = SIWES_DIAGRAM_TEMPLATES[pick].defaultLabels.slice();
-                        if (diagTypeEl) diagTypeEl.value = pick;
-                        if (diagTitleEl) diagTitleEl.value = draftDiagram.title;
-                        renderDiagramLabelsAndPreview();
-                        toast("Suggested template: " + SIWES_DIAGRAM_TEMPLATES[pick].name + ".", "success");
-                    });
-                }
-                if (diagDlSvgBtn) {
-                    diagDlSvgBtn.addEventListener("click", function() {
-                        const svgStr = buildBwDiagramSvg(draftDiagram);
-                        const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = "siwes-week-" + (document.getElementById("lb-week").value || "1") + "-diagram.svg";
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        window.setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-                    });
-                }
-                if (draftDiagram.enabled) renderDiagramLabelsAndPreview();
 
-                document.getElementById("lb-week").addEventListener("change", function(e) {
-                    const wn = Math.max(1, Number(e.target.value) || 1);
-                    e.target.value = String(wn);
-                    if (setup.startDate || !existing) {
-                        weekStartIso = getWeekStartForNumber(wn);
-                        currentSlots = computeWeekWorkingSlots(weekStartIso, configuredDays);
-                        if (currentSlots.length) {
-                            document.getElementById("lb-range").value = formatWeekRangeLabel(currentSlots);
-                        }
-                        if (!existing) seedMatchingDailyRecords(currentSlots);
-                        renderDayEntryRows();
-                    }
+                mountVoiceRecorder(document.getElementById('lb-simple-recorder'), 'siwes', {
+                    title: 'Weekly summary voice note',
+                    weekNumber: weekNo,
+                    defaultPrefix: 'Week ' + weekNo + ' summary',
+                    onSaved: function(note) {
+                        if (note && note.id && draftVoiceIds.indexOf(note.id) === -1) draftVoiceIds.push(note.id);
+                        const list = document.getElementById('lb-simple-voice-list');
+                        if (list && note) { list.insertAdjacentHTML('beforeend', renderAudioCardMarkup(note, {})); bindAudioCards(list, 'siwes', {}); }
+                    },
                 });
-                document.getElementById("lb-gen-summary-btn").addEventListener("click", function() {
-                    const obj = {};
-                    currentSlots.forEach(function(sl) { obj[sl.day] = { text: draftDayEntries[sl.day] || "" }; });
-                    const gen = buildSummaryFromDayEntries(obj, currentSlots);
-                    if (!gen) {
-                        toast("Add at least one daily activity entry first.", "error");
-                        return;
-                    }
-                    document.getElementById("lb-sum").value = gen;
-                    toast("Summary generated from your daily entries.", "success");
-                });
-                document.getElementById("lb-file-input").addEventListener("change", async function(e) {
-                    const files = Array.from(e.target.files || []);
-                    const fb = document.getElementById("lb-upload-feedback");
-                    if (!files.length) return;
-                    const wn = Math.max(1, Number((document.getElementById("lb-week") || {}).value) || nextWeekNum);
-                    let uploadedCount = 0;
-                    for (let idx = 0; idx < files.length; idx++) {
-                        const file = files[idx];
-                        if (authUser && !state.isSample) {
-                            showInlineUploadProgress(fb, 10, "Uploading " + file.name + "...");
-                            try {
-                                const upRes = await uploadFileToCloudStorage(file, {
-                                    category: "attachment",
-                                    service: "siwes",
-                                    weekNumber: wn,
-                                    caption: file.name,
-                                }, function(p) {
-                                    showInlineUploadProgress(fb, p, "Uploading " + file.name + " (" + p + "%)...");
-                                });
-                                if (!upRes.ok || !upRes.file) {
-                                    showInlineUploadProgress(fb, 100, upRes.error || ("Failed to upload " + file.name), "is-error");
-                                    toast(upRes.error || ("Could not upload " + file.name), "error");
-                                    continue;
-                                }
-                                draftAttachments.push({
-                                    id: uid("att"),
-                                    fileId: upRes.file.id,
-                                    storagePath: upRes.file.storage_path,
-                                    name: file.name,
-                                    size: formatFileSize(file.size),
-                                    type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
-                                    cloudBacked: true,
-                                });
-                                uploadedCount++;
-                            } catch (err) {
-                                showInlineUploadProgress(fb, 100, (err && err.message) || ("Upload failed for " + file.name), "is-error");
-                            }
-                        } else {
-                            showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
-                            draftAttachments.push({
-                                id: uid("att"),
-                                name: file.name,
-                                size: formatFileSize(file.size),
-                                type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
-                            });
-                            uploadedCount++;
-                        }
-                    }
-                    if (uploadedCount > 0) {
-                        showInlineUploadProgress(fb, 100, uploadedCount + " file(s) attached to Week " + wn + ".", "is-success");
-                    }
-                    e.target.value = "";
-                    refreshLbAttachUI();
-                });
-                document.getElementById("lb-cancel-btn").addEventListener("click", function() {
-                    showLogbookForm = false;
-                    editingLogbookId = null;
-                    draftAttachments = [];
-                    draftVoiceIds = [];
-                    renderSiwesLogbook();
-                });
-                document.getElementById("lb-full-form").addEventListener("submit", function(e) {
-                    e.preventDefault();
-                    const dayEntriesPayload = {};
-                    currentSlots.forEach(function(sl) {
-                        dayEntriesPayload[sl.day] = {
-                            date: sl.date,
-                            text: String(draftDayEntries[sl.day] || "").trim(),
-                            // Silently preserve any previously linked voice note IDs without exposing editor controls
-                            voiceNoteIds: (preservedDayVoices[sl.day] || []).slice(),
-                        };
-                    });
-                    let summaryVal = document.getElementById("lb-sum").value.trim();
-                    if (!summaryVal) summaryVal = buildSummaryFromDayEntries(dayEntriesPayload, currentSlots);
-                    if (!summaryVal) {
-                        toast("Enter at least one daily activity or write a weekly summary.", "error");
-                        return;
-                    }
-                    const preservedWeekVoices = existing && Array.isArray(existing.voiceNoteIds) ?
-                        existing.voiceNoteIds.slice() :
-                        draftVoiceIds.slice();
+                const cancel = document.getElementById('lb-simple-cancel');
+                cancel.addEventListener('click', function() { showLogbookForm = false; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
+                document.getElementById('lb-simple-form').addEventListener('submit', function(event) {
+                    event.preventDefault();
+                    const hasActivity = slots.some(function(slot) { return String(dayDraft[slot.day] || '').trim(); });
+                    if (!hasActivity) { toast('Add at least one daily activity before saving this week.', 'error'); return; }
+                    const dayEntries = {};
+                    slots.forEach(function(slot) { dayEntries[slot.day] = { date: slot.date, text: String(dayDraft[slot.day] || '').trim(), voiceNoteIds: [] }; });
+                    const summary = buildSummaryFromDayEntries(dayEntries, slots);
                     const payload = {
-                        id: existing ? existing.id : uid("lb"),
-                        week: Math.max(1, Number(document.getElementById("lb-week").value) || 1),
-                        weekStart: weekStartIso,
-                        dateRange: document.getElementById("lb-range").value.trim(),
-                        status: document.getElementById("lb-status").value,
-                        summary: summaryVal,
-                        tools: document.getElementById("lb-tools").value.trim(),
-                        skills: existing ? (existing.skills || "") : "",
+                        id: existing ? existing.id : uid('lb'),
+                        week: weekNo,
+                        weekStart: weekStart,
+                        dateRange: rangeLabel,
+                        status: weekStatus(dayDraft, slots),
+                        summary: summary,
+                        tools: document.getElementById('lb-simple-tools').value.trim(),
+                        skills: existing ? (existing.skills || '') : '',
+                        challenges: document.getElementById('lb-simple-challenges').value.trim(),
+                        dayEntries: dayEntries,
+                        voiceNoteIds: draftVoiceIds.slice(),
                         dailyRecordIds: existing && Array.isArray(existing.dailyRecordIds) ? existing.dailyRecordIds.slice() : [],
-                        challenges: document.getElementById("lb-chal").value.trim(),
-                        dayEntries: dayEntriesPayload,
-                        voiceNoteIds: preservedWeekVoices,
-                        attachments: draftAttachments.slice(),
-                        diagram: draftDiagram.enabled ? {
-                            enabled: true,
-                            includeInPdf: draftDiagram.includeInPdf !== false,
-                            type: draftDiagram.type,
-                            title: String(draftDiagram.title || "").trim() || SIWES_DIAGRAM_TEMPLATES[draftDiagram.type].defaultTitle,
-                            caption: String(draftDiagram.caption || "").trim(),
-                            labels: draftDiagram.labels.slice(),
-                        } : null,
+                        attachments: existing && Array.isArray(existing.attachments) ? existing.attachments.slice() : [],
+                        diagram: existing ? (existing.diagram || null) : null,
                     };
-                    if (existing) Object.assign(existing, payload);
-                    else state.data.siwes.logbook.push(payload);
+                    if (existing) Object.assign(existing, payload); else state.data.siwes.logbook.push(payload);
                     showLogbookForm = false;
                     editingLogbookId = null;
-                    draftAttachments = [];
                     draftVoiceIds = [];
                     saveAndRefresh();
-                    toast("Weekly logbook entry saved.", "success");
+                    toast('Weekly logbook entry saved.', 'success');
                 });
                 return;
             }
 
-            const q = searchFilter.toLowerCase();
-            const siwesState = ensureSiwesMeta();
-            const inferredWeeks = inferPlacementDurationWeeks(setup);
-            const selectedPlanDuration = [12, 16, 24].indexOf(Number(siwesState.curriculumPlan.durationWeeks)) !== -1 ?
-                Number(siwesState.curriculumPlan.durationWeeks) :
-                inferredWeeks;
-            const planWeeks = Array.isArray(siwesState.curriculumPlan.weeks) ? siwesState.curriculumPlan.weeks : [];
-            const rows = state.data.siwes.logbook
-                .filter(function(x) { return !q || (x.summary + " " + x.dateRange + " " + (x.tools || "")).toLowerCase().includes(q); })
-                .sort(function(a, b) { return a.week - b.week; });
+            const q = (searchFilter || '').trim().toLowerCase();
+            const filtered = records.filter(function(item) {
+                const text = [item.week, item.dateRange, item.summary, item.tools, item.challenges].join(' ').toLowerCase();
+                return !q || text.indexOf(q) !== -1;
+            });
+            const completed = records.filter(function(item) { return item.status === 'Completed'; }).length;
+            main.innerHTML =
+                '<div class="view-stage lb-page">' +
+                '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Logbook</h1><p class="cmd-meta">Your weekly SIWES records, organised by placement week.</p></div><button class="btn btn-primary" type="button" id="lb-new-week">New weekly entry</button></div>' +
+                '<div class="lb-overview-strip"><div><strong>' + records.length + '</strong><span>Weeks recorded</span></div><div><strong>' + completed + '</strong><span>Completed weeks</span></div><div><strong>' + (state.data.siwes.voiceNotes || []).length + '</strong><span>Voice summaries</span></div></div>' +
+                '<div class="lb-list-toolbar"><label class="lb-search"><span class="sr-only">Search weekly logbook</span><input class="input" id="lb-week-search" type="search" placeholder="Search your weekly records..." value="' + esc(searchFilter || '') + '"></label><span class="field-hint">' + filtered.length + ' of ' + records.length + ' weeks</span></div>' +
+                (filtered.length ? '<div class="lb-week-list">' + filtered.map(function(item) {
+                    const entries = item.dayEntries || {};
+                    const dayRows = Object.keys(entries).map(function(day) { const val = entryText(entries[day]); return val ? '<div class="lb-saved-day"><strong>' + esc(day) + '</strong><p>' + esc(val) + '</p></div>' : ''; }).filter(Boolean).join('');
+                    const voiceCount = (item.voiceNoteIds || []).length;
+                    return '<article class="lb-week-card"><div class="lb-week-card-head"><div><span class="lb-week-number">WEEK ' + esc(item.week) + '</span><h2>' + esc(item.dateRange || (item.weekStart ? formatDate(item.weekStart) : 'Date range unavailable')) + '</h2></div><span class="lb-status-pill' + (item.status === 'Completed' ? ' is-complete' : '') + '">' + esc(item.status || 'In progress') + '</span></div>' +
+                        (dayRows ? '<div class="lb-saved-days">' + dayRows + '</div>' : (item.summary ? '<p class="lb-week-summary">' + esc(item.summary) + '</p>' : '<p class="field-hint">No daily activities recorded in this week yet.</p>')) +
+                        '<div class="lb-week-card-foot"><span>' + (voiceCount ? voiceCount + ' voice summary note(s)' : 'No voice summary') + '</span><div><button class="inline-action" type="button" data-edit-week="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-delete-week="' + esc(item.id) + '">Delete</button></div></div></article>';
+                }).join('') + '</div>' : renderEmpty(records.length ? 'No matching weekly records' : 'Your Logbook is ready', records.length ? 'Try another search term.' : 'Create your first weekly entry to start documenting your SIWES experience.', records.length ? '' : 'Create weekly entry', 'lb-empty-create')) +
+                '</div>';
+
+            document.getElementById('lb-new-week').addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
+            const emptyCreate = document.getElementById('lb-empty-create');
+            if (emptyCreate) emptyCreate.addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
+            const search = document.getElementById('lb-week-search');
+            if (search) search.addEventListener('input', function() { const pos = search.selectionStart || 0; searchFilter = search.value; renderSiwesLogbook(); const next = document.getElementById('lb-week-search'); if (next) { next.focus(); next.setSelectionRange(pos, pos); } });
+            main.querySelectorAll('[data-edit-week]').forEach(function(button) { button.addEventListener('click', function() { editingLogbookId = button.getAttribute('data-edit-week'); showLogbookForm = true; renderSiwesLogbook(); }); });
+            main.querySelectorAll('[data-delete-week]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-delete-week'); confirmAction('Delete this weekly record?', 'This removes the weekly logbook entry. Evidence files and voice notes remain in your library.', 'Delete week', function() { state.data.siwes.logbook = state.data.siwes.logbook.filter(function(item) { return item.id !== id; }); saveAndRefresh(); toast('Weekly record deleted.', 'success'); }); }); });
+        }
+
+        function renderAcademicSetup() {
+            setCrumb("Account", "Academic Setup");
+            setQuickAction(null, null);
+            const a = state.academic;
+            const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
+            const showPlacementLink = primaryKey === "siwes" || primaryKey === "swep";
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES / Industrial Training</span><h1 class="view-title">Logbook</h1></div>' +
-                '<div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="lb-download-pdf">Download PDF</button></div></div>' +
+                '<div class="module-header module-header--indigo"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Academic Setup</h1><p class="view-subtitle">Manage your institution and academic record details.</p></div>' +
+                (showPlacementLink ? '<div class="module-actions"><button class="btn btn-secondary btn-sm" type="button" id="ac-open-placement">Placement</button></div>' : "") + '</div>' +
+                '<form id="ac-form" style="display: grid; gap: 1.25rem; max-width: 820px;">' +
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Institution &amp; academic record</h2></div><div class="panel-body auth-form">' +
                 '<div class="form-grid-2">' +
                 '<div class="field"><label class="field-label" for="ac-inst">Institution</label>' +
@@ -7916,7 +7050,213 @@
             });
         }
 
-        function renderPlacementSetup() {
+        function openEvidenceModal(key) {
+            const isSiwesEv = key === "siwes";
+            const weeks = isSiwesEv ?
+                (state.data.siwes.logbook || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); }) : [];
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="ev-form">' +
+                '<div class="field"><label class="field-label" for="ev-title">Evidence title</label><input class="input" id="ev-title" type="text" required /></div>' +
+                '<div class="field"><label class="field-label" for="ev-file">Upload from device' + (authUser ? " (private KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
+                '<div class="camera-capture-panel"><div class="camera-capture-head"><div><strong>Take a live photo</strong><p class="field-hint">Use your camera to photograph evidence directly into this entry.</p></div><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-start">Open camera</button></div><video id="ev-camera-video" class="camera-preview" autoplay playsinline muted hidden></video><canvas id="ev-camera-canvas" hidden></canvas><div class="camera-capture-actions" id="ev-camera-actions" hidden><button class="btn btn-primary btn-sm" type="button" id="ev-camera-capture">Capture photo</button><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-stop">Stop camera</button></div><p class="field-hint" id="ev-camera-status" role="status"></p><input id="ev-camera-fallback" type="file" accept="image/*" capture="environment" hidden /></div>' +
+                (isSiwesEv ?
+                    '<div class="field"><label class="field-label" for="ev-week">Link to logbook week (optional)</label><select class="select" id="ev-week"><option value="">Not linked yet</option>' +
+                    weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
+                    "</select></div>" :
+                    "") +
+                '<div class="field"><label class="field-label" for="ev-note">Description</label><input class="input" id="ev-note" type="text" /></div>' +
+                '<div class="modal-footer"><button class="btn btn-primary" type="submit" id="ev-save-btn">Save evidence</button></div></form>';
+            const modal = openModal({ title: "Attach evidence", content: wrap, onClose: stopEvidenceCamera });
+            const fb = wrap.querySelector("#ev-upload-feedback");
+            const cameraVideo = wrap.querySelector("#ev-camera-video");
+            const cameraCanvas = wrap.querySelector("#ev-camera-canvas");
+            const cameraStatus = wrap.querySelector("#ev-camera-status");
+            const cameraActions = wrap.querySelector("#ev-camera-actions");
+            let evidenceCameraStream = null;
+            function stopEvidenceCamera() {
+                if (evidenceCameraStream) evidenceCameraStream.getTracks().forEach(function(track) { track.stop(); });
+                evidenceCameraStream = null;
+                if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.hidden = true; }
+                if (cameraActions) cameraActions.hidden = true;
+            }
+            wrap.querySelector("#ev-camera-start").addEventListener("click", async function() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    cameraStatus.textContent = "Live camera is unavailable in this browser. Opening your device camera instead.";
+                    wrap.querySelector("#ev-camera-fallback").click();
+                    return;
+                }
+                try {
+                    stopEvidenceCamera();
+                    evidenceCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+                    cameraVideo.srcObject = evidenceCameraStream;
+                    cameraVideo.hidden = false;
+                    cameraActions.hidden = false;
+                    cameraStatus.textContent = "Camera ready. Frame your evidence and capture when ready.";
+                    await cameraVideo.play();
+                } catch (err) {
+                    cameraStatus.textContent = "Camera access was blocked or unavailable. You can still upload a photo from your device.";
+                    wrap.querySelector("#ev-camera-fallback").click();
+                }
+            });
+            wrap.querySelector("#ev-camera-stop").addEventListener("click", function() { stopEvidenceCamera(); cameraStatus.textContent = "Camera stopped."; });
+            wrap.querySelector("#ev-camera-fallback").addEventListener("change", function(event) {
+                const picked = event.target.files && event.target.files[0];
+                if (!picked) return;
+                const transfer = new DataTransfer();
+                transfer.items.add(picked);
+                wrap.querySelector("#ev-file").files = transfer.files;
+                if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
+                cameraStatus.textContent = "Photo selected. Save evidence to upload it.";
+            });
+            wrap.querySelector("#ev-camera-capture").addEventListener("click", function() {
+                if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) { cameraStatus.textContent = "Camera is not ready yet. Try again in a moment."; return; }
+                cameraCanvas.width = cameraVideo.videoWidth;
+                cameraCanvas.height = cameraVideo.videoHeight;
+                const ctx = cameraCanvas.getContext("2d");
+                ctx.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+                cameraCanvas.toBlob(function(blob) {
+                    if (!blob) { cameraStatus.textContent = "Could not capture this photo. Try again."; return; }
+                    const photo = new File([blob], "kolevo-evidence-" + todayIso() + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+                    const transfer = new DataTransfer();
+                    transfer.items.add(photo);
+                    wrap.querySelector("#ev-file").files = transfer.files;
+                    if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
+                    stopEvidenceCamera();
+                    cameraStatus.textContent = "Photo captured and attached. Save evidence to upload it.";
+                }, "image/jpeg", 0.9);
+            });
+            wrap.querySelector("#ev-form").addEventListener("submit", async function(e) {
+                e.preventDefault();
+                const file = wrap.querySelector("#ev-file").files[0];
+                const saveBtn = wrap.querySelector("#ev-save-btn");
+                const weekEl = wrap.querySelector("#ev-week");
+                const linkedWeek = weekEl && weekEl.value ? Number(weekEl.value) : null;
+                const evTitle = wrap.querySelector("#ev-title").value.trim();
+                const evNote = wrap.querySelector("#ev-note").value.trim();
+
+                const commitLocal = function(url, fallbackNote, cloudFile) {
+                    const isImg = Boolean((file && (file.type || "").indexOf("image/") === 0) || (cloudFile && String(cloudFile.mime_type || "").indexOf("image/") === 0));
+                    const entry = {
+                        id: uid("ev"),
+                        fileId: cloudFile ? cloudFile.id : undefined,
+                        bucketName: cloudFile ? cloudFile.bucket_name : undefined,
+                        storagePath: cloudFile ? cloudFile.storage_path : undefined,
+                        mimeType: cloudFile ? cloudFile.mime_type : (file ? file.type : ""),
+                        cloudBacked: Boolean(cloudFile),
+                        signedUrl: cloudFile ? (cloudFile.signedUrl || "") : "",
+                        title: evTitle,
+                        fileName: file ? file.name : "manual-record.txt",
+                        fileSize: file ? formatFileSize(file.size) : "",
+                        fileType: isImg ? "image" : (url ? "image" : "document"),
+                        linkedWeek: linkedWeek,
+                        note: evNote || fallbackNote || "Supporting record",
+                        date: todayIso(),
+                        previewUrl: cloudFile ? "" : (url || ""),
+                    };
+                    state.data[key].evidence.unshift(entry);
+                    if (!writeState(state) && entry.previewUrl) {
+                        entry.previewUrl = "";
+                        entry.note = entry.note + " (Preview omitted due to browser storage limit.)";
+                        writeState(state);
+                        toast("Evidence saved without inline preview due to browser storage limit.", "info");
+                    } else {
+                        toast(cloudFile ? "Evidence uploaded to cloud storage." : "Evidence saved.", "success");
+                    }
+                    scheduleCloudWorkspaceSync();
+                    stopEvidenceCamera();
+                    modal.close();
+                    renderView();
+                };
+
+                if (file && authUser && !state.isSample) {
+                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                    showInlineUploadProgress(fb, 10, "Preparing private upload for " + file.name + "...");
+                    try {
+                        const upRes = await uploadFileToCloudStorage(file, {
+                            category: "evidence",
+                            service: key,
+                            weekNumber: linkedWeek,
+                            caption: evTitle || evNote || file.name,
+                        }, function(p) {
+                            showInlineUploadProgress(fb, p, p < 100 ? "Uploading " + file.name + " (" + p + "%)..." : "Confirming upload...", p === 100 ? "is-success" : "");
+                        });
+                        if (!upRes.ok || !upRes.file) {
+                            showInlineUploadProgress(fb, 100, upRes.error || "Upload failed. Try again.", "is-error");
+                            toast(upRes.error || "Could not upload evidence.", "error");
+                            return;
+                        }
+                        commitLocal("", "", upRes.file);
+                    } catch (err) {
+                        showInlineUploadProgress(fb, 100, (err && err.message) || "Upload failed.", "is-error");
+                        toast((err && err.message) || "Could not upload evidence.", "error");
+                    } finally {
+                        if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                    }
+                    return;
+                }
+
+                if (file) {
+                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                    showInlineUploadProgress(fb, 15, "Reading " + file.name + "...");
+                    const isImg = (file.type || "").indexOf("image/") === 0;
+                    if (isImg) {
+                        readFileWithProgress(file, {
+                            onProgress: function(p) { showInlineUploadProgress(fb, p, p < 100 ? "Reading image (" + p + "%)..." : "Saving evidence...", p === 100 ? "is-success" : ""); },
+                            onDone: function(dataUrl) { commitLocal(dataUrl); },
+                            onError: function() {
+                                showInlineUploadProgress(fb, 100, "Could not preview image; saving file details instead.", "is-error");
+                                if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                                commitLocal("", "File reference saved (preview unavailable in browser).");
+                            },
+                        });
+                    } else {
+                        showInlineUploadProgress(fb, 100, "File attached locally (" + formatFileSize(file.size) + ").", "is-success");
+                        commitLocal("");
+                    }
+                } else {
+                    commitLocal("");
+                }
+            });
+        }
+
+        function renderEvidence(key) {
+            const isSiwes = key === 'siwes';
+            setCrumb('Workspace', isSiwes ? 'Evidence Library' : 'Evidence');
+            setQuickAction('Add evidence', function() { openEvidenceModal(key); });
+            const allItems = (state.data[key] && state.data[key].evidence) || [];
+            const query = String(searchFilter || '').trim().toLowerCase();
+            const filtered = allItems.filter(function(item) {
+                const isImage = item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || Boolean(item.previewUrl);
+                if (evidenceFilter === 'image' && !isImage) return false;
+                if (evidenceFilter === 'document' && isImage) return false;
+                const haystack = [item.title, item.note, item.fileName, item.linkedWeek].join(' ').toLowerCase();
+                return !query || haystack.indexOf(query) !== -1;
+            }).slice().sort(function(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+            const weeks = isSiwes ? (state.data.siwes.logbook || []).slice().sort(function(a, b) { return Number(a.week || 0) - Number(b.week || 0); }) : [];
+            main.innerHTML = '<div class="view-stage ev-page">' +
+                '<div class="ev-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Evidence Library</h1><p class="cmd-meta">Keep your placement photos and documents organised in one place.</p></div><button class="btn btn-primary" type="button" id="ev-add-btn">Add evidence</button></div>' +
+                '<div class="ev-library-stats"><div><strong>' + allItems.length + '</strong><span>Saved files</span></div><div><strong>' + allItems.filter(function(item) { return item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || Boolean(item.previewUrl); }).length + '</strong><span>Images</span></div><div><strong>' + allItems.filter(function(item) { return item.fileType !== 'image' && !/^image\//i.test(item.mimeType || '') && !item.previewUrl; }).length + '</strong><span>Documents</span></div></div>' +
+                '<div class="ev-toolbar"><div class="ev-filters" role="group" aria-label="Filter evidence">' + [['all','All files'],['image','Images'],['document','Documents']].map(function(filter) { return '<button type="button" class="ev-filter-btn' + (evidenceFilter === filter[0] ? ' is-active' : '') + '" data-ev-filter="' + filter[0] + '">' + filter[1] + '</button>'; }).join('') + '</div><input class="input ev-search" id="ev-search" type="search" placeholder="Search files..." value="' + esc(searchFilter || '') + '"></div>' +
+                (filtered.length ? '<div class="ev-grid">' + filtered.map(function(item) {
+                    const src = item.signedUrl || item.previewUrl || '';
+                    const isImage = Boolean(src && (item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || /^data:image\//i.test(src)));
+                    const weekControl = isSiwes && weeks.length ? '<label class="ev-week-link"><span>Logbook week</span><select class="select" data-ev-link="' + esc(item.id) + '"><option value="">Choose week</option>' + weeks.map(function(week) { return '<option value="' + esc(week.week) + '"' + (Number(item.linkedWeek) === Number(week.week) ? ' selected' : '') + '>Week ' + esc(week.week) + '</option>'; }).join('') + '</select></label>' : '';
+                    return '<article class="ev-card"><div class="ev-preview">' + (isImage ? '<img src="' + esc(src) + '" alt="' + esc(item.title || item.fileName || 'Evidence image') + '" loading="lazy" referrerpolicy="no-referrer">' : '<div class="ev-file-icon">' + ICONS.file + '<span>' + (item.fileName && item.fileName.split('.').pop() ? esc(item.fileName.split('.').pop().toUpperCase().slice(0,5)) : 'FILE') + '</span></div>') + '</div><div class="ev-card-body"><div class="ev-card-title-row"><h2>' + esc(item.title || item.fileName || 'Untitled evidence') + '</h2><span class="ev-type-tag">' + (isImage ? 'Image' : 'Document') + '</span></div><p class="ev-description">' + esc(item.note || 'No description added.') + '</p><p class="ev-file-meta">' + esc(item.fileName || 'Uploaded file') + (item.fileSize ? ' · ' + esc(item.fileSize) : '') + '</p><p class="ev-file-date">' + esc(formatDate(item.date || todayIso())) + (item.cloudBacked ? ' · Private cloud storage' : ' · Local record') + '</p>' + weekControl + '</div><div class="ev-card-actions">' + (item.fileId && authUser ? '<button class="inline-action" type="button" data-open-ev="' + esc(item.id) + '">Download</button>' : '') + '<button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(item.id) + '">Delete</button></div></article>';
+                }).join('') + '</div>' : renderEmpty(allItems.length ? 'No matching files' : 'Your Evidence Library is empty', allItems.length ? 'Try another search or filter.' : 'Upload a document or capture a photo to start building your evidence library.', allItems.length ? '' : 'Add evidence', 'ev-empty-add')) + '</div>';
+
+            document.getElementById('ev-add-btn').addEventListener('click', function() { openEvidenceModal(key); });
+            const emptyAdd = document.getElementById('ev-empty-add');
+            if (emptyAdd) emptyAdd.addEventListener('click', function() { openEvidenceModal(key); });
+            const searchInput = document.getElementById('ev-search');
+            if (searchInput) searchInput.addEventListener('input', function() { const pos = searchInput.selectionStart || 0; searchFilter = searchInput.value; renderEvidence(key); const next = document.getElementById('ev-search'); if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_e) {} } });
+            main.querySelectorAll('[data-ev-filter]').forEach(function(button) { button.addEventListener('click', function() { evidenceFilter = button.getAttribute('data-ev-filter'); renderEvidence(key); }); });
+            main.querySelectorAll('[data-ev-link]').forEach(function(select) { select.addEventListener('change', function() { const item = allItems.find(function(entry) { return entry.id === select.getAttribute('data-ev-link'); }); if (!item) return; item.linkedWeek = select.value ? Number(select.value) : null; writeState(state); scheduleCloudWorkspaceSync(); toast(item.linkedWeek ? 'Evidence linked to Week ' + item.linkedWeek + '.' : 'Evidence week link cleared.', 'success'); renderEvidence(key); }); });
+            main.querySelectorAll('[data-open-ev]').forEach(function(button) { button.addEventListener('click', async function() { const item = allItems.find(function(entry) { return entry.id === button.getAttribute('data-open-ev'); }); if (!item || !item.fileId) return; const url = await fetchFreshSignedUrl(item.fileId); if (!url) { toast('Could not retrieve the download link.', 'error'); return; } item.signedUrl = url; const anchor = document.createElement('a'); anchor.href = url; anchor.download = item.fileName || 'evidence'; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; document.body.appendChild(anchor); anchor.click(); anchor.remove(); }); });
+            main.querySelectorAll('[data-del-ev]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-del-ev'); const item = allItems.find(function(entry) { return entry.id === id; }); confirmAction('Delete this evidence?', 'This removes the evidence record' + (item && item.fileId ? ' and its private cloud file' : '') + '.', 'Delete evidence', async function() { if (item && item.fileId && authUser) { const result = await deleteCloudFile(item.fileId); if (!result.ok) { toast(result.error || 'Could not delete the cloud file.', 'error'); return; } } state.data[key].evidence = state.data[key].evidence.filter(function(entry) { return entry.id !== id; }); saveAndRefresh(); toast('Evidence deleted.', 'success'); }); }); });
+        }
+
+                function renderPlacementSetup() {
             setCrumb("Account", "Placement");
             setQuickAction(null, null);
             const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
