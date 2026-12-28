@@ -5144,7 +5144,7 @@
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Open conversation history">History</button><div class="ai-chat-brand"><span>KOLEVO AI</span></div><span class="ai-chat-context-pill"><span></span> Connected</span></div>' +
+                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Open conversation history">History</button><span class="ai-chat-context-pill"><span></span> Connected</span></div>' +
                 configNotice +
                 '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
                 (aiState.error ?
@@ -5481,31 +5481,248 @@
         }
 
         function exportServicePdf(key, button) {
-            const JsPDF=window.jspdf&&window.jspdf.jsPDF;
-            if(!JsPDF){toast('PDF export library is unavailable. Refresh the page and try again.','error');return;}
-            const original=button&&button.innerHTML;if(button){button.disabled=true;button.textContent='Preparing PDF…';}
+            const JsPDF = window.jspdf && window.jspdf.jsPDF;
+            if (!JsPDF) {
+                toast("PDF export is unavailable. Check your internet connection, refresh, and try again.", "error");
+                return;
+            }
+
+            const original = button ? button.innerHTML : "";
+            if (button) {
+                button.disabled = true;
+                button.textContent = "Preparing PDF…";
+            }
+
             try {
-                const doc=new JsPDF({orientation:'portrait',unit:'mm',format:'a4'});const acad=state.academic||{};const setup=(state.serviceSetup&&state.serviceSetup[key])||{};const isSiwes=key==='siwes';
-                const title=isSiwes?'SIWES INDUSTRIAL TRAINING LOGBOOK':'SWEP PROGRAMME REPORT';
-                doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(title,14,18);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Generated from saved KOLEVO workspace records',14,24);
-                const info=[['Student name',state.account&&state.account.fullName||''],['Institution',acad.institution||''],['Department',acad.department||''],['Level',acad.level||''],['Matric number',acad.matricId||''],['Organisation / programme venue',setup.orgName||''],['Department / unit',setup.unit||''],['Supervisor',setup.supervisor||''],['Start date',setup.startDate||''],['End date',setup.endDate||''],['Working days',normalizeDays(setup.workingDays).join(', ')]];
-                doc.autoTable({startY:30,head:[['STUDENT & PLACEMENT DETAILS','']],body:info,theme:'grid',styles:{fontSize:8,cellPadding:2.2},headStyles:{fillColor:[36,87,245]},columnStyles:{0:{fontStyle:'bold',cellWidth:58},1:{cellWidth:120}}});
-                let y=doc.lastAutoTable.finalY+8;
-                if(isSiwes){
-                    const weeks=(state.data.siwes.logbook||[]).slice().sort(function(a,b){return (Number(a.week)||0)-(Number(b.week)||0);});
-                    weeks.forEach(function(w){const entries=w.dayEntries&&typeof w.dayEntries==='object'?w.dayEntries:{};const body=[];Object.keys(entries).forEach(function(day){const value=typeof entries[day]==='string'?entries[day]:entries[day]&&entries[day].text||'';if(String(value).trim()){body.push([day,String(value).trim()]);}});if(!body.length)return;if(y>245){doc.addPage();y=18;}doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('WEEK '+String(w.week||''),14,y);y+=3;doc.autoTable({startY:y,head:[['Working day','Recorded activity']],body:body,theme:'grid',styles:{fontSize:8,cellPadding:2.3,overflow:'linebreak'},headStyles:{fillColor:[36,87,245]},columnStyles:{0:{cellWidth:35,fontStyle:'bold'},1:{cellWidth:143}},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+7;});
-                    if(y===doc.lastAutoTable.finalY+8 || !weeks.length){if(y>260){doc.addPage();y=18;}doc.setFontSize(9);doc.text('No saved daily logbook activities are available for export.',14,y);}
+                const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+                const acad = state.academic || {};
+                const setup = (state.serviceSetup && state.serviceSetup[key]) || {};
+                const isSiwes = key === "siwes";
+                const title = isSiwes ? "SIWES INDUSTRIAL TRAINING LOGBOOK" : "SWEP PROGRAMME REPORT";
+
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(16);
+                doc.setTextColor(23, 32, 51);
+                doc.text(title, 14, 18);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(9);
+                doc.setTextColor(89, 101, 121);
+                doc.text("Generated from saved KOLEVO workspace records", 14, 24);
+
+                const info = [
+                    ["Student name", state.account && state.account.fullName || ""],
+                    ["Institution", acad.institution || ""],
+                    ["Department", acad.department || ""],
+                    ["Level", acad.level || ""],
+                    ["Matric number", acad.matricId || ""],
+                    ["Organisation / programme venue", setup.orgName || ""],
+                    ["Department / unit", setup.unit || ""],
+                    ["Supervisor", setup.supervisor || ""],
+                    ["Start date", setup.startDate ? formatDate(setup.startDate) : ""],
+                    ["End date", setup.endDate ? formatDate(setup.endDate) : ""],
+                    ["Working days", normalizeDays(setup.workingDays).join(", ")],
+                ];
+
+                doc.autoTable({
+                    startY: 30,
+                    head: [["STUDENT & PLACEMENT DETAILS", ""]],
+                    body: info,
+                    theme: "grid",
+                    styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, textColor: [35, 45, 62] },
+                    headStyles: { fillColor: [36, 87, 245], textColor: 255 },
+                    columnStyles: { 0: { fontStyle: "bold", cellWidth: 58 }, 1: { cellWidth: 120 } },
+                    margin: { left: 14, right: 14 },
+                });
+
+                let y = doc.lastAutoTable.finalY + 8;
+
+                if (isSiwes) {
+                    const weeks = (state.data.siwes.logbook || [])
+                        .slice()
+                        .sort((a, b) => (Number(a.week) || 0) - (Number(b.week) || 0));
+                    const workingDays = normalizeDays(setup.workingDays);
+                    const dayOffsets = {
+                        Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3,
+                        Friday: 4, Saturday: 5, Sunday: 6,
+                    };
+                    let exportedRows = 0;
+
+                    weeks.forEach(function (weekRecord) {
+                        const entries = weekRecord.dayEntries && typeof weekRecord.dayEntries === "object"
+                            ? weekRecord.dayEntries
+                            : {};
+                        const weekNumber = Number(weekRecord.week) || 0;
+                        const savedWeekStart = weekRecord.weekStart || "";
+                        const fallbackWeekStart = setup.startDate && weekNumber
+                            ? getMondayIso(addDaysIso(setup.startDate, (weekNumber - 1) * 7))
+                            : "";
+                        const monday = savedWeekStart || fallbackWeekStart;
+                        const daysToExport = workingDays.length
+                            ? workingDays
+                            : Object.keys(entries);
+
+                        const rows = [];
+                        daysToExport.forEach(function (day) {
+                            const entry = entries[day];
+                            const activity = typeof entry === "string"
+                                ? entry
+                                : entry && typeof entry === "object" ? String(entry.text || "") : "";
+                            if (!activity.trim()) return;
+
+                            let isoDate = entry && typeof entry === "object" && entry.date
+                                ? String(entry.date)
+                                : "";
+                            if (!isoDate && monday && Object.prototype.hasOwnProperty.call(dayOffsets, day)) {
+                                isoDate = addDaysIso(getMondayIso(monday), dayOffsets[day]);
+                            }
+
+                            // Keep the PDF within the placement dates when those dates are configured.
+                            if (isoDate && setup.startDate && isoDate < setup.startDate) return;
+                            if (isoDate && setup.endDate && isoDate > setup.endDate) return;
+
+                            rows.push([
+                                isoDate ? formatDate(isoDate) : "Date not recorded",
+                                day,
+                                activity.trim(),
+                            ]);
+                        });
+
+                        if (!rows.length) return;
+                        exportedRows += rows.length;
+
+                        if (y > 240) {
+                            doc.addPage();
+                            y = 18;
+                        }
+
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(10);
+                        doc.setTextColor(23, 32, 51);
+                        doc.text("WEEK " + (weekNumber || ""), 14, y);
+
+                        doc.autoTable({
+                            startY: y + 3,
+                            head: [["Date", "Working day", "Recorded activity"]],
+                            body: rows,
+                            theme: "grid",
+                            styles: {
+                                font: "helvetica",
+                                fontSize: 8,
+                                cellPadding: 2.3,
+                                overflow: "linebreak",
+                                valign: "top",
+                                textColor: [35, 45, 62],
+                            },
+                            headStyles: { fillColor: [36, 87, 245], textColor: 255 },
+                            columnStyles: {
+                                0: { cellWidth: 31 },
+                                1: { cellWidth: 31, fontStyle: "bold" },
+                                2: { cellWidth: 116 },
+                            },
+                            margin: { left: 14, right: 14 },
+                            didDrawPage: function () {
+                                // AutoTable repeats the column headings when a week continues onto another page.
+                            },
+                        });
+                        y = doc.lastAutoTable.finalY + 7;
+                    });
+
+                    if (!exportedRows) {
+                        if (y > 265) {
+                            doc.addPage();
+                            y = 18;
+                        }
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(9);
+                        doc.setTextColor(89, 101, 121);
+                        doc.text("No saved weekly daily activities are available for this placement period.", 14, y);
+                    }
                 } else {
-                    const records=(state.data.swep.programmeRecords||[]).map(function(r){return [r.week||'',r.station||'',r.supervisor||'',r.summary||'',r.status||''];});
-                    const activities=(state.data.swep.activities||[]).slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''));}).map(function(a){return [a.date||'',a.title||'',a.type||'',a.notes||'',a.status||''];});
-                    if(records.length){doc.autoTable({startY:y,head:[['Week','Station / rotation','Instructor','Work covered','Status']],body:records,theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[36,87,245]},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+8;}
-                    if(activities.length){if(y>245){doc.addPage();y=18;}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('PRACTICAL ACTIVITIES',14,y);doc.autoTable({startY:y+3,head:[['Date','Activity','Type','Details / outcome','Status']],body:activities,theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[36,87,245]},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+6;}
-                    if(!records.length&&!activities.length){doc.setFontSize(9);doc.text('No saved SWEP programme records or activities are available for export.',14,y);}
+                    const records = (state.data.swep.programmeRecords || []).map(function (record) {
+                        return [
+                            record.week || "",
+                            record.station || "",
+                            record.supervisor || "",
+                            record.summary || "",
+                            record.status || "",
+                        ];
+                    });
+                    const activities = (state.data.swep.activities || [])
+                        .slice()
+                        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))
+                        .map(function (activity) {
+                            return [
+                                activity.date ? formatDate(activity.date) : "",
+                                activity.title || "",
+                                activity.type || "",
+                                activity.notes || "",
+                                activity.status || "",
+                            ];
+                        });
+
+                    if (records.length) {
+                        doc.autoTable({
+                            startY: y,
+                            head: [["Week", "Station / rotation", "Instructor", "Work covered", "Status"]],
+                            body: records,
+                            theme: "grid",
+                            styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak", valign: "top" },
+                            headStyles: { fillColor: [36, 87, 245], textColor: 255 },
+                            margin: { left: 14, right: 14 },
+                        });
+                        y = doc.lastAutoTable.finalY + 8;
+                    }
+
+                    if (activities.length) {
+                        if (y > 245) {
+                            doc.addPage();
+                            y = 18;
+                        }
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(11);
+                        doc.text("PRACTICAL ACTIVITIES", 14, y);
+                        doc.autoTable({
+                            startY: y + 3,
+                            head: [["Date", "Activity", "Type", "Details / outcome", "Status"]],
+                            body: activities,
+                            theme: "grid",
+                            styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak", valign: "top" },
+                            headStyles: { fillColor: [36, 87, 245], textColor: 255 },
+                            margin: { left: 14, right: 14 },
+                        });
+                        y = doc.lastAutoTable.finalY + 6;
+                    }
+
+                    if (!records.length && !activities.length) {
+                        doc.setFontSize(9);
+                        doc.text("No saved SWEP programme records or activities are available for export.", 14, y);
+                    }
                 }
-                const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(110);doc.text('KOLEVO · '+i+' / '+pages,196,289,{align:'right'});}
-                const safe=(state.account&&state.account.fullName||'Student').trim().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'');doc.save((isSiwes?'SIWES':'SWEP')+'-'+(safe||'Student')+'-Report.pdf');toast('PDF generated from saved records.','success');
-            } catch(err){console.error('PDF export failed',err);toast('Could not generate the PDF. Please try again.','error');}
-            finally{if(button){button.disabled=false;button.innerHTML=original||'Download PDF';}}
+
+                const pageCount = doc.getNumberOfPages();
+                for (let page = 1; page <= pageCount; page += 1) {
+                    doc.setPage(page);
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(8);
+                    doc.setTextColor(110, 118, 130);
+                    doc.text("KOLEVO  |  " + page + " / " + pageCount, 196, 289, { align: "right" });
+                }
+
+                const safeName = (state.account && state.account.fullName || "Student")
+                    .trim()
+                    .replace(/[^a-z0-9]+/gi, "-")
+                    .replace(/^-|-$/g, "");
+                doc.save((isSiwes ? "SIWES-" : "SWEP-") + (safeName || "Student") + "-Report.pdf");
+                toast("PDF generated from saved records.", "success");
+            } catch (error) {
+                console.error("PDF export failed", error);
+                toast("Could not generate the PDF. Please try again.", "error");
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = original || "Download PDF";
+                }
+            }
         }
 
         /* ----------------------------------------------------------------------

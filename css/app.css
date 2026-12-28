@@ -6596,8 +6596,6 @@ button:disabled,
   border-bottom: 1px solid #eceef2 !important;
   background: #fff !important;
 }
-.ai-chat-brand { display:flex; align-items:center; gap:.65rem; color:#25334a; font-size:.9rem; font-weight:750; letter-spacing:.015em; }
-.ai-brand-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:#edf2ff; color:#2457f5; font-weight:800; }
 .ai-chat-eyebrow, .ai-chat-topline strong { display:none !important; }
 .ai-chat-context-pill { border-color:#edf0f4 !important; background:#fff !important; color:#7b8493 !important; }
 .ai-studio .ai-messages { background:#fff; }
@@ -6672,7 +6670,6 @@ button:disabled,
   .ai-studio .ai-composer { width:calc(100% - 1rem) !important; }
   .ai-studio .ai-composer-row { min-height:66px; padding:.55rem .6rem .55rem .85rem !important; border-radius:18px !important; }
   .ai-send-control { flex-basis:43px; width:43px; height:42px; border-radius:13px; }
-  .ai-chat-brand { font-size:.82rem; }
   .lb-week-expand > summary { padding:.85rem; }
   .lb-week-expanded-content { padding:0 .85rem .85rem; }
   .lb-week-summary-meta { gap:.45rem; }

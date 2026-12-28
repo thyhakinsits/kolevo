@@ -560,7 +560,8 @@
         notice.id = "pwa-update-notice";
         notice.className = "pwa-update-notice";
         notice.setAttribute("role", "status");
-        notice.innerHTML = '<span>A KOLEVO update is available. Refresh to use the latest version.</span><button type="button" class="btn btn-primary btn-sm" id="pwa-refresh-btn">Refresh now</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update notice">×</button>';
+        notice.setAttribute("aria-live", "polite");
+        notice.innerHTML = '<span><strong>KOLEVO has an update.</strong> Refresh this page to load the latest version.</span><button type="button" class="btn btn-primary btn-sm" id="pwa-refresh-btn">Refresh KOLEVO</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update notice">×</button>';
         document.body.appendChild(notice);
         document.getElementById("pwa-refresh-btn").addEventListener("click", function() { window.location.reload(); });
         notice.querySelector(".pwa-update-dismiss").addEventListener("click", function() { notice.remove(); });

@@ -1,5 +1,5 @@
 /* KOLEVO app-shell cache. Authenticated API data is never cached here. */
-const CACHE_NAME = "kolevo-shell-v4";
+const CACHE_NAME = "kolevo-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",

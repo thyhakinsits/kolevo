@@ -1,7 +1,0 @@
-{
-    "name": "KOLEVO",
-    "description": "Your academic work. One connected workspace. A professional academic productivity platform for university and polytechnic students across Africa.",
-    "requestFramePermissions": [],
-    "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-    }
-}

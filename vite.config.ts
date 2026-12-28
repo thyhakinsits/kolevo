@@ -2,6 +2,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import {defineConfig} from 'vite';
 
 function getScriptVersion(filePath: string): string {
@@ -51,7 +54,6 @@ export default defineConfig(() => {
           login: path.resolve(__dirname, 'login.html'),
           register: path.resolve(__dirname, 'register.html'),
           app: path.resolve(__dirname, 'app.html'),
-          admin: path.resolve(__dirname, 'admin.html'),
         },
       },
     },
