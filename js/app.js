@@ -4087,7 +4087,6 @@
         const AI_MODES = [
             { id: "logbook", label: "Logbook Assistant", hint: "Refine descriptions strictly from activities you actually performed. Confirm before saving." },
             { id: "research", label: "Technical Research", hint: "Web-grounded technical standards, tools, and terminology with verified citations." },
-            { id: "diagram", label: "Diagram Studio", hint: "Generate editable black-and-white ITF technical schematics and attach them to a week." },
             { id: "report", label: "Report Studio", hint: "Draft SIWES report chapters strictly from your saved academic, placement, and logbook records." },
             { id: "progress", label: "Progress Intelligence", hint: "Audit completed weeks, documentation gaps, and missing evidence across your workspace." },
             { id: "academic", label: "Academic Assistant", hint: "Clear explanations of engineering, workplace, and technical concepts." },
@@ -4101,10 +4100,6 @@
             research: [
                 "What standard safety checks apply during electrical panel inspection?",
                 "Explain the difference between preventive and corrective maintenance workflows.",
-            ],
-            diagram: [
-                "Create a flowchart diagram for inspecting, testing, and logging equipment maintenance.",
-                "Create a block diagram showing a sensor-controller-actuator feedback loop.",
             ],
             report: [
                 "Draft Chapter 1 Introduction strictly from my saved academic profile and placement setup.",
@@ -4811,8 +4806,7 @@
                 '<p class="cmd-meta">Your SIWES workspace at a glance.</p></div>' +
                 '<div class="cmd-quick-bar">' +
                 '<button class="btn btn-primary btn-sm" type="button" data-dash-nav="daily">Log Daily Entry</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="weekly">Weekly Logbook</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="evidence">Attach Evidence</button>' +
+                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="weekly">Logbook</button>' +
                 '<button class="btn btn-ai-subtle btn-sm" type="button" data-dash-nav="ai">' + ICONS.sparkles + ' Ask KOLEVO AI</button>' +
                 "</div></div>" +
                 (missingSetup ?
@@ -4822,8 +4816,6 @@
                 '<div class="cmd-stat-strip" role="region" aria-label="SIWES metrics">' +
                 '<div class="cmd-stat"><span class="cmd-stat-label">Completed weeks</span><span class="cmd-stat-value">' + completedWeeks + '<span style="font-size: 1rem; color: var(--ink-muted); font-weight: 600;"> / ' + totalWeeks + '</span></span><span class="cmd-stat-sub">' + draftWeeks + ' draft week(s)</span></div>' +
                 '<div class="cmd-stat"><span class="cmd-stat-label">Daily records</span><span class="cmd-stat-value">' + dailies.length + '</span><span class="cmd-stat-sub">' + voices.length + ' voice note(s)</span></div>' +
-                '<div class="cmd-stat"><span class="cmd-stat-label">Evidence items</span><span class="cmd-stat-value">' + evidence.length + '</span><span class="cmd-stat-sub">' + recordedWithoutEvidence.length + ' week(s) need evidence</span></div>' +
-                '<div class="cmd-stat"><span class="cmd-stat-label">Open tasks</span><span class="cmd-stat-value">' + openReminders.length + '</span><span class="cmd-stat-sub">' + (openReminders.length ? "Next due " + esc(formatDate(openReminders[0].due)) : "No pending deadlines") + '</span></div>' +
                 "</div>" +
                 // Asymmetric 2-column command grid
                 '<div class="cmd-grid">' +
@@ -4848,20 +4840,6 @@
                     }).join("") + "</div>" :
                     '<div class="cmd-card-body"><p class="field-hint">No activities recorded yet. Log your first daily entry or weekly record to build your timeline.</p></div>') +
                 "</section>" +
-                // 5. Evidence Coverage Summary
-                '<section class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Evidence summary</h2><button class="inline-action" type="button" data-dash-nav="evidence">Open library</button></div>' +
-                '<div class="cmd-card-body">' +
-                (recordedWithoutEvidence.length ?
-                    '<p style="font-size: 0.86rem; color: var(--amber-700); margin: 0 0 0.65rem;">' + recordedWithoutEvidence.length + ' recorded week(s) currently have no linked photo, document, or technical diagram: ' +
-                    recordedWithoutEvidence.slice(0, 6).map(function(w) { return "Week " + w.week; }).join(", ") +
-                    (recordedWithoutEvidence.length > 6 ? "…" : "") + ".</p>" :
-                    (logbook.length ?
-                        '<p style="font-size: 0.86rem; color: var(--blue-700); margin: 0 0 0.65rem;">Every recorded logbook week has supporting evidence or a technical diagram attached.</p>' :
-                        '<p class="field-hint" style="margin: 0 0 0.65rem;">Upload signed sheets, site photos, or technical documents and link them to your logbook weeks.</p>')) +
-                '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="evidence">Manage Evidence Library</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="diagrams">View Diagrams</button>' +
-                "</div></div></section>" +
                 "</div>" +
                 // Right Secondary Column
                 '<div class="cmd-col">' +
@@ -4890,25 +4868,6 @@
                 '<div><span class="cmd-kv-label">Start date</span><span class="cmd-kv-value">' + esc(setup.startDate ? formatDate(setup.startDate) : "Not set") + '</span></div>' +
                 '<div><span class="cmd-kv-label">End date</span><span class="cmd-kv-value">' + esc(setup.endDate ? formatDate(setup.endDate) : "Not set") + '</span></div>' +
                 "</div></div></section>" +
-                // 8. Outstanding Tasks & Upcoming Milestones (owned inline in Dashboard)
-                '<section class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Tasks &amp; milestones</h2><span class="field-hint">' + openReminders.length + ' open</span></div>' +
-                (!showDashReminders ?
-                    '<div class="cmd-card-body"><p class="field-hint">Reminders display is turned off in <button class="inline-action" type="button" data-go="settings">Settings</button>.</p></div>' :
-                    (reminders.length ?
-                        '<div class="cmd-list">' + reminders.slice(0, 8).map(function(r) {
-                            return '<div class="cmd-list-row" style="align-items: center;">' +
-                                '<label class="checkbox-label" style="flex: 1; min-width: 0;"><input type="checkbox" data-dash-rm-toggle="' + esc(r.id) + '"' + (r.done ? " checked" : "") + ' />' +
-                                '<span style="min-width: 0;"><span class="cmd-list-title" style="' + (r.done ? "text-decoration: line-through; opacity: 0.6;" : "") + '">' + esc(r.title) + '</span>' +
-                                '<span class="cmd-list-meta" style="display: block;">Due ' + esc(formatDate(r.due)) + '</span></span></label>' +
-                                '<button class="inline-action inline-action--danger" type="button" data-dash-rm-del="' + esc(r.id) + '">Remove</button></div>';
-                        }).join("") + "</div>" :
-                        '<div class="cmd-card-body"><p class="field-hint">Add supervisor sign-offs, chapter drafts, or evidence follow-ups below.</p></div>') +
-                    '<form class="cmd-inline-form" id="dash-rm-form">' +
-                    '<input class="input" id="dash-rm-title" type="text" placeholder="Add milestone or task..." required />' +
-                    '<input class="input" id="dash-rm-due" type="date" value="' + todayIso() + '" style="max-width: 145px;" required />' +
-                    '<button class="btn btn-secondary btn-sm" type="submit">Add</button>' +
-                    "</form>") +
-                "</section>" +
                 "</div></div></div>";
 
             // Navigation handlers
@@ -4925,9 +4884,6 @@
                     } else if (dest === "weekly") {
                         siwesLogbookTab = "weekly";
                         showLogbookForm = false;
-                        navigate("siwes-logbook");
-                    } else if (dest === "diagrams") {
-                        siwesLogbookTab = "diagrams";
                         navigate("siwes-logbook");
                     } else if (dest === "evidence") { navigate("siwes-evidence"); } else if (dest === "ai") { navigate("siwes-ai"); }
                 });
@@ -5094,6 +5050,7 @@
         }
 
         function renderKolevoAI() {
+            if (aiState.mode === "diagram") aiState.mode = "logbook";
             setCrumb("Intelligence", "KOLEVO AI");
             setQuickAction("New conversation", function() {
                 if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
@@ -5130,7 +5087,7 @@
                     if (m.role === "user") {
                         return '<div class="ai-msg ai-msg--user">' + esc(m.text) + "</div>";
                     }
-                    const spec = extractDiagramSpec(m.text);
+                    const spec = null;
                     const diagramHtml = spec ?
                         '<div class="ai-diagram-box">' +
                         '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem;">' +
@@ -5212,7 +5169,7 @@
                 '<div class="ai-hero">' +
                 '<div class="ai-hero-copy"><span class="ai-hero-kicker"><span class="ai-hero-dot"></span> INTELLIGENCE WORKSPACE</span>' +
                 '<h1>KOLEVO AI</h1>' +
-                '<p>Your academic workspace, understood. Work with your logbook, shape technical diagrams, research confidently, and prepare reports with context from your saved records.</p>' +
+                '<p>A live AI workspace for your SIWES logbook, workplace questions, research and report preparation.</p>' +
                 '<div class="ai-hero-tags"><span>Logbook-aware</span><span>Contextual assistance</span><span>Review before saving</span></div></div>' +
                 '<div class="ai-hero-mark" aria-hidden="true"><div class="ai-hero-orbit ai-hero-orbit-a"></div><div class="ai-hero-orbit ai-hero-orbit-b"></div><div class="ai-hero-core">K</div><span class="ai-hero-spark ai-hero-spark-a"></span><span class="ai-hero-spark ai-hero-spark-b"></span></div>' +
                 '</div>' +
@@ -5222,7 +5179,7 @@
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><div><span class="ai-chat-eyebrow">KOLEVO AI · SIWES ASSISTANT</span><strong>Academic workspace chat</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
+                '<div class="ai-chat-topline"><div><span class="ai-chat-eyebrow">KOLEVO AI · LIVE SIWES ASSISTANT</span><strong>Live conversation</strong></div><span class="ai-chat-context-pill"><span></span> Logbook context available</span></div>' +
                 '<div class="ai-mode-bar" role="tablist" aria-label="AI Studio capabilities">' +
                 AI_MODES.map(function(m) {
                     return '<button type="button" role="tab" aria-selected="' + String(m.id === aiState.mode) + '" class="ai-mode-btn' + (m.id === aiState.mode ? " is-active" : "") + '" data-ai-mode="' + m.id + '">' + esc(m.label) + "</button>";
@@ -5237,7 +5194,7 @@
                     "") +
                 '<form class="ai-composer" id="ai-composer-form">' +
                 '<div class="ai-composer-row">' +
-                '<textarea class="textarea" id="ai-prompt-input" rows="2" placeholder="Ask about your ' + esc(modeMeta.label.toLowerCase()) + ' task..."' + (aiState.streaming ? " disabled" : "") + '></textarea>' +
+                '<textarea class="textarea" id="ai-prompt-input" rows="2" placeholder="Message KOLEVO AI..."' + (aiState.streaming ? " disabled" : "") + '></textarea>' +
                 (aiState.streaming ?
                     '<button class="btn btn-secondary" type="button" id="ai-stop-btn">Stop</button>' :
                     '<button class="btn btn-ai" type="submit" id="ai-send-btn">Send</button>') +
@@ -5599,7 +5556,7 @@
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(label) + ' actions</h2></div>' +
                 '<div class="panel-body" style="display: grid; gap: 0.65rem;">' +
                 '<button class="btn ' + (isSiwes ? "btn-accent" : "btn-primary") + '" ' + (isSiwes ? "" : 'style="background: var(--mint-600);" ') + 'type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-activities") + '">' + (isSiwes ? "Add Quick Daily Record" : "Add Practical Activity") + "</button>" +
-                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Weekly Logbook" : "Open Programme Records") + "</button>" +
+                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Logbook" : "Open Programme Records") + "</button>" +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-evidence">Manage Evidence</button>' +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-reports">Open Report Builder</button>' +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-reminders">View Reminders</button>' +
@@ -6778,10 +6735,9 @@
             const vnCount = (siwes.voiceNotes || []).length;
             const dgCount = (siwes.logbook || []).filter(function(w) { return Boolean(w.diagram); }).length;
             const tabs = [
-                { id: "weekly", label: "Weekly Logbook", count: wkCount },
+                { id: "weekly", label: "Logbook", count: wkCount },
                 { id: "daily", label: "Daily Records", count: drCount },
-                { id: "voice", label: "Voice Notes", count: vnCount },
-                { id: "diagrams", label: "Technical Diagrams", count: dgCount },
+                { id: "voice", label: "Weekly Summary (Voice)", count: vnCount },
             ];
             return (
                 '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem;">' +
@@ -7383,10 +7339,6 @@
                 renderSiwesVoiceTab();
                 return;
             }
-            if (siwesLogbookTab === "diagrams") {
-                renderSiwesDiagramsTab();
-                return;
-            }
             renderSiwesLogbookWeekly();
             injectLogbookTabsIntoMain();
         }
@@ -7465,27 +7417,24 @@
 
                 main.innerHTML =
                     '<div class="view-stage">' +
-                    '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES Logbook</span><h1 class="view-title">' + (existing ? "Edit Week " + existing.week : "New weekly logbook entry") + '</h1><p class="view-subtitle">Record activities for each of your configured working days and prepare your weekly summary.</p></div></div>' +
+                    '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES Logbook</span><h1 class="view-title">' + (existing ? "Edit Week " + existing.week : "New weekly logbook entry") + '</h1><p class="view-subtitle">Record what you worked on during each configured working day. Add a voice note if you prefer to speak your weekly summary.</p></div></div>' +
                     (!configuredDays.length ?
                         '<div class="notice notice--info" style="margin-bottom: 1.25rem;"><span>No working days are selected in Placement yet. Choose your actual working days so this weekly logbook shows the exact days you work.</span><button class="btn btn-secondary btn-sm" type="button" id="lb-go-placement" style="margin-left: auto;">Open Placement</button></div>' :
                         "") +
                     '<form class="editor-card" id="lb-full-form">' +
                     '<div class="editor-section">' +
-                    '<p class="editor-section-title">1. Week schedule &amp; status</p>' +
+                    '<div class="logbook-week-meta"><strong>Week ' + esc(existing ? existing.week : nextWeekNum) + '</strong><input id="lb-week" type="hidden" value="' + esc(existing ? existing.week : nextWeekNum) + '" /></div>' +
                     '<div class="form-grid-2">' +
-                    '<div class="field"><label class="field-label" for="lb-week">Week number</label><input class="input tabular" id="lb-week" type="number" min="1" value="' + esc(nextWeekNum) + '" required /></div>' +
                     '<div class="field"><label class="field-label" for="lb-status">Status</label><select class="select" id="lb-status"><option value="Draft"' + (existing && existing.status === "Draft" ? " selected" : "") + '>Draft</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div>" +
-                    "</div>" +
                     '<div class="field"><label class="field-label" for="lb-range">Calculated date range</label><input class="input" id="lb-range" type="text" value="' + esc(initialRange) + '" placeholder="Calculated from your placement start date" readonly required />' +
                     '<span class="field-hint">' + (setup.startDate ? "Automatically calculated from your placement start date (" + esc(formatDate(setup.startDate)) + "). " : "Set your placement start date in Placement for exact weekly dates. ") + 'Showing ' + (configuredDays.length ? configuredDays.length + " configured working day(s): " + esc(configuredDays.join(", ")) : "no working days configured") + '.</span></div>' +
                     "</div>" +
                     '<div class="editor-section">' +
-                    '<p class="editor-section-title">2. Daily working-day entries</p>' +
-                    '<div class="week-days-list" id="lb-days-container"></div>' +
+                                        '<div class="week-days-list" id="lb-days-container"></div>' +
                     "</div>" +
-                    '<div class="editor-section">' +
+                    '<div class="editor-section" hidden>' +
                     '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
-                    '<p class="editor-section-title">3. Weekly summary &amp; notes</p>' +
+                    '<p class="editor-section-title">Weekly summary &amp; notes</p>' +
                     '<button class="btn btn-secondary btn-sm" type="button" id="lb-gen-summary-btn">Generate summary from daily entries</button>' +
                     "</div>" +
                     '<details class="siwes-ai-details" style="margin-top: 0.4rem;">' +
@@ -7507,10 +7456,10 @@
                     '<div style="display: flex; justify-content: flex-end; gap: 0.5rem;"><button class="btn btn-primary btn-sm" type="button" id="lb-exp-apply">Copy into Weekly Summary</button></div>' +
                     '</div>' +
                     '</div></details>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-sum">Summary of weekly activities</label><button class="btn btn-ai-subtle btn-sm" type="button" id="lb-summary-ai">Refine with KOLEVO AI</button></div><textarea class="textarea" id="lb-sum" placeholder="Click Generate summary above, or write a concise overview of the week">' + esc(existing ? existing.summary : "") + "</textarea></div>" +
-                    '<div class="form-grid-2">' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-tools">Tools &amp; equipment used</label><button class="btn btn-ai-subtle btn-sm" type="button" data-weekly-ai="lb-tools">Suggest from entries</button></div><input class="input" id="lb-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" /></div>' +
-                    '<div class="field"><div class="logbook-field-head"><label class="field-label" for="lb-chal">Challenges and lessons</label><button class="btn btn-ai-subtle btn-sm" type="button" data-weekly-ai="lb-chal">Refine with AI</button></div><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
+                    '<div class="field"><label class="field-label" for="lb-sum">Weekly summary</label><textarea class="textarea" id="lb-sum">' + esc(existing ? existing.summary : "") + "</textarea></div></div>" +
+                    '<div class="editor-section"><div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="lb-tools">Tools &amp; equipment used</label><input class="input" id="lb-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" /></div>' +
+                    '<div class="field"><label class="field-label" for="lb-chal">Challenges and lessons</label><input class="input" id="lb-chal" type="text" value="' + esc(existing ? (existing.challenges || "") : "") + '" placeholder="Key obstacles faced and how they were resolved" /></div>' +
                     "</div></div>" +
                     '<div class="editor-section">' +
                     '<p class="editor-section-title">4. Supporting images &amp; documents</p>' +
@@ -7520,7 +7469,7 @@
                         return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + '</span><button class="inline-action inline-action--danger" type="button" data-lb-rm-att="' + i + '">Remove</button></div>';
                     }).join("") +
                     "</div></div>" +
-                    '<div class="editor-section">' +
+                    '<div class="editor-section" hidden>' +
                     '<p class="editor-section-title">5. Technical Diagram (Black &amp; White ITF Logbook Style)</p>' +
                     '<p class="field-hint">Optional clean monochrome schematic you can copy into your physical ITF logbook and include in PDF exports.</p>' +
                     '<label class="siwes-switch" style="margin-bottom: 0.75rem;"><input type="checkbox" id="lb-diag-enabled"' + (draftDiagram.enabled ? " checked" : "") + ' /><span>Attach a black-and-white technical diagram to Week ' + esc(nextWeekNum) + '</span></label>' +
@@ -7575,7 +7524,7 @@
                             "</div>" +
                             (holBadge ? '<div class="siwes-holiday-row">' + holBadge + "</div>" : "") +
                             '<textarea class="textarea" data-day-text="' + esc(sl.day) + '" style="min-height: 76px;" placeholder="Describe what you worked on ' + esc(sl.day) + ' (' + esc(formatDate(sl.date)) + ')">' + esc(val) + "</textarea>" +
-                            '<div class="logbook-ai-inline"><span>Need help structuring this entry?</span><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-day-ai="' + esc(sl.day) + '">Refine with KOLEVO AI</button></div>' +
+                            '<div class="logbook-ai-inline"><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-day-ai="' + esc(sl.day) + '">Refine with KOLEVO AI</button></div>' +
                             "</div>"
                         );
                     }).join("");
@@ -7608,9 +7557,10 @@
                                 mode: "logbook",
                                 title: day + " logbook assistant",
                                 contextLabel: "Your saved logbook and current Week " + weekNo + " draft are available as context",
-                                prefill: "Help me refine this " + day + " (" + dateLabel + ") logbook entry for Week " + weekNo + ". Use the other current entries only as context. Preserve only activities and facts I supplied. Do not invent tasks, tools, outcomes, or responsibilities. Improve clarity, sequence, grammar, and professional past-tense wording. Return only the revised entry.\n\nCurrent week draft:\n" + currentWeekDraft + "\n\nTarget entry:\n" + (currentText || "[No entry written yet. Ask me what I actually did before drafting.]"),
+                                prefill: "Refine ONLY the target SIWES logbook statement below. Preserve all facts and do not add activities, tools, outcomes, headings, greetings, labels or commentary. Improve grammar, clarity and professional past-tense wording. Return exactly the refined statement as plain text in one paragraph, with no introduction or conclusion. If the statement is empty, ask one concise question about what the student actually did.\n\nTarget day: " + day + " (" + dateLabel + "), Week " + weekNo + "\nOriginal statement:\n" + (currentText || "[No entry written yet.]"),
                                 onApply: function(draft) {
-                                    field.value = draft.trim();
+                                    const refined = String(draft || "").replace(/^```(?:text|markdown)?\s*/i, "").replace(/\s*```$/, "").replace(/^(?:refined statement|refined entry|here(?:'s| is) the refined statement)\s*:\s*/i, "").trim().split(/\n\s*\n/)[0].trim();
+                                    field.value = refined;
                                     draftDayEntries[day] = field.value;
                                     field.dispatchEvent(new Event("input", { bubbles: true }));
                                 },
@@ -8080,7 +8030,6 @@
                             '<span class="lb-acc-toggle-label"><span data-lb-tlabel="' + r.id + '">' + (isOpen ? "Collapse" : "Expand") + '</span>' + ICONS.chevronDown + '</span>' +
                             '</button></div>' +
                             '<div class="lb-acc-body-wrap" id="lb-panel-' + r.id + '"><div class="lb-acc-body-inner"><div class="lb-acc-body">' +
-                            '<div><span class="summary-label" style="margin-bottom: 0.3rem;">Weekly summary</span><p style="font-size: 0.92rem; color: var(--ink-body); line-height: 1.58; white-space: pre-line;">' + esc(r.summary) + "</p></div>" +
                             (slots.length ?
                                 '<div><span class="summary-label" style="margin-bottom: 0.45rem;">Working days &amp; daily activity</span><div class="week-days-list">' + slots.map(function(sl) {
                                     const de = r.dayEntries && r.dayEntries[sl.day];
@@ -8095,14 +8044,6 @@
                                         "</div>";
                                 }).join("") + "</div></div>" :
                                 "") +
-                            (r.diagram && r.diagram.enabled ?
-                                '<div class="siwes-diagram-card">' +
-                                '<div class="siwes-diagram-canvas">' + buildBwDiagramSvg(r.diagram) + '</div>' +
-                                '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">' +
-                                '<span class="siwes-diagram-caption">' + esc(r.diagram.caption || r.diagram.title || "ITF Logbook Technical Diagram") + (r.diagram.includeInPdf === false ? " (excluded from PDF)" : " (included in PDF)") + '</span>' +
-                                '<button class="btn btn-secondary btn-sm" type="button" data-dl-wk-svg="' + esc(r.id) + '">Download SVG</button>' +
-                                '</div></div>' :
-                                "") +
                             ((r.tools || r.challenges) ?
                                 '<div class="daily-detail-grid" style="margin-top: 0;">' +
                                 (r.tools ? '<div><span class="summary-label">Tools &amp; equipment</span><p style="font-size: 0.85rem;">' + esc(r.tools) + "</p></div>" : "") +
@@ -8110,7 +8051,6 @@
                                 "</div>" :
                                 "") +
                             '<div class="weekly-voice-slot" data-wk-voice-slot="' + esc(r.id) + '"></div>' +
-                            '<div class="weekly-diag-slot" data-wk-diag-slot="' + esc(r.id) + '"></div>' +
                             ((r.attachments || []).length ?
                                 '<div><span class="summary-label" style="margin-bottom: 0.35rem;">Supporting attachments</span><div class="attach-list">' +
                                 r.attachments.map(function(a) { return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + (a.cloudBacked ? " · Cloud" : "") + "</span></div>"; }).join("") +
@@ -8650,7 +8590,6 @@
                 const isImg = it.fileType === "image" || Boolean(it.previewUrl);
                 if (evidenceFilter === "image" && !isImg) return false;
                 if (evidenceFilter === "document" && isImg) return false;
-                if (evidenceFilter === "unlinked" && it.linkedWeek) return false;
                 if (!q) return true;
                 return ((it.title || "") + " " + (it.fileName || "") + " " + (it.note || "")).toLowerCase().indexOf(q) !== -1;
             });
@@ -8661,7 +8600,6 @@
                 '<div><span class="cmd-eyebrow">Workspace</span><h1 class="cmd-title">Evidence Library</h1>' +
                 '<p class="cmd-meta">Organise photographs, signed sheets, and supporting documents linked directly to your weekly logbook entries.</p></div>' +
                 '<div class="cmd-quick-bar">' +
-                '<button class="btn btn-ai-subtle btn-sm" type="button" id="ev-ask-ai">' + ICONS.sparkles + ' Check gaps with AI</button>' +
                 '<button class="btn btn-primary btn-sm" type="button" id="ev-add-btn">Attach evidence</button>' +
                 '</div></div>' +
                 (missingWeeks.length ?
@@ -8673,7 +8611,6 @@
                     ["all", "All"],
                     ["image", "Images"],
                     ["document", "Documents"],
-                    ["unlinked", "Unlinked"]
                 ].map(function(f) {
                     return '<button type="button" class="ev-filter-btn' + (evidenceFilter === f[0] ? " is-active" : "") + '" data-ev-filter="' + f[0] + '">' + f[1] + "</button>";
                 }).join("") +
@@ -8686,7 +8623,7 @@
                         const showImg = Boolean(imgSrc && (it.fileType === "image" || /^data:image\//i.test(imgSrc)));
                         const weekSelect = weeks.length ?
                             '<select class="select" data-ev-link="' + esc(it.id) + '" style="margin-top: 0.45rem; font-size: 0.78rem; padding: 0.3rem 0.5rem;">' +
-                            '<option value="">Unlinked</option>' +
+                            (!it.linkedWeek ? '<option value="" selected disabled>Not linked</option>' : '') +
                             weeks.map(function(w) {
                                 return '<option value="' + esc(w.week) + '"' + (Number(it.linkedWeek) === Number(w.week) ? " selected" : "") + '>Linked to Week ' + esc(w.week) + "</option>";
                             }).join("") +
@@ -8771,7 +8708,7 @@
                         }
                         writeState(state);
                         scheduleCloudWorkspaceSync();
-                        toast(item.linkedWeek ? "Linked to Week " + item.linkedWeek + "." : "Unlinked evidence.", "success");
+                        toast(item.linkedWeek ? "Linked to Week " + item.linkedWeek + "." : "Evidence updated.", "success");
                         renderEvidence(key);
                     }
                 });
@@ -10542,8 +10479,8 @@
                 addTable(["Field", "Details"], orgInfoRows, [58, CW - 58], { headFill: NAVY });
 
                 if (isSiwes) {
-                    // 2. Weekly Logbook Records
-                    addSection("2", "Weekly Logbook Records");
+                    // 2. Logbook Records
+                    addSection("2", "Logbook Records");
                     const weeks = (state.data.siwes.logbook || []).slice().sort(function(a, b) {
                         return (Number(a.week) || 0) - (Number(b.week) || 0);
                     });
@@ -11686,13 +11623,6 @@
                 '<div class="view-stage">' +
                 '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
                 '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
-                // 0. Quick links to Academic & Placement Setup (no extra sidebar pages)
-                '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Academic &amp; placement setup</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
-                '<p class="field-hint" style="margin: 0;">Update your institution, department, host organisation, supervisor, placement dates, or working days.</p>' +
-                '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
-                '<button class="btn btn-secondary btn-sm" type="button" id="set-go-academic">Academic setup</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" id="set-go-placement">Placement details</button>' +
-                '</div></div></section>' +
                 // 1. Personal Info & Profile Photo
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Personal information &amp; profile photo</h2></div><div class="panel-body">' +
                 '<div class="settings-photo-row">' +
@@ -11744,10 +11674,10 @@
                 "</select></div></div></section>" +
                 // 4. Session, Data & Account Management
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Session &amp; account</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">' +
-                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Sign out or manage your stored data</p><p class="field-hint">Resetting removes local browser records. Deleting your account removes your KOLEVO profile and authentication account permanently.</p></div>' +
+                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out of your KOLEVO account or permanently delete your account.</p></div>' +
                 '<div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">' +
                 '<button class="btn btn-secondary btn-sm" type="button" id="set-signout-btn">Sign out</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" id="reset-btn">Reset local data</button>' +
+                '' +
                 (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="delete-account-btn" style="color: var(--coral-700);">Delete account</button>' : "") +
                 "</div></div></section>" +
                 "</div></div>";
@@ -12034,18 +11964,6 @@
                     }
                 }
                 window.location.replace("./login.html");
-            });
-            document.getElementById("reset-btn").addEventListener("click", function() {
-                confirmAction("Reset local data?", "This clears your locally stored records, photos, and voice notes.", "Reset", async function() {
-                    localStorage.removeItem(STORAGE_KEY);
-                    if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
-                    setSessionActive(false, true);
-                    if (auth && auth.isAuthenticated()) {
-                        await auth.signOut({ redirectUrl: "./register.html" });
-                        return;
-                    }
-                    window.location.replace("./register.html");
-                });
             });
             const deleteAcctBtn = document.getElementById("delete-account-btn");
             if (deleteAcctBtn && auth && authUser) {

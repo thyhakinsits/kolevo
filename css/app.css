@@ -6070,3 +6070,176 @@ button:disabled,
   .ai-composer-row .btn { align-self: flex-end; }
   .ai-composer-controls { align-items: flex-start; }
 }
+
+/* KOLEVO AI — live conversation workspace refinement */
+.ai-studio {
+  gap: 1rem;
+  align-items: stretch;
+}
+.ai-history {
+  border: 1px solid #e6ebf5;
+  border-radius: 20px;
+  background: #fbfcff;
+  box-shadow: 0 12px 34px rgba(25, 48, 95, .045);
+}
+.ai-history-head {
+  padding: 1rem 1.05rem;
+  border-bottom: 1px solid #e9edf5;
+}
+.ai-history-item {
+  margin: .35rem .55rem;
+  padding: .7rem .75rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.ai-history-item:hover,
+.ai-history-item.is-active {
+  background: #eef3ff;
+  border-color: #dce6ff;
+}
+.ai-main-pane {
+  min-height: 690px;
+  overflow: hidden;
+  border: 1px solid #e5eaf4;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fff 0%, #fcfdff 100%);
+  box-shadow: 0 18px 50px rgba(26, 53, 105, .07);
+}
+.ai-chat-topline {
+  min-height: 72px;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #edf0f6;
+  background: rgba(255,255,255,.92);
+}
+.ai-chat-topline strong { display: block; margin-top: .2rem; color: #17233d; font-size: 1rem; letter-spacing: -.02em; }
+.ai-mode-bar {
+  padding: .75rem 1rem;
+  gap: .45rem;
+  border-bottom: 1px solid #edf0f6;
+  background: #fbfcff;
+}
+.ai-mode-btn {
+  padding: .48rem .78rem;
+  border-radius: 999px;
+  border: 1px solid #e5eaf3;
+  background: #fff;
+  color: #64718a;
+  font-size: .76rem;
+  font-weight: 650;
+}
+.ai-mode-btn.is-active {
+  border-color: #cddaff;
+  background: #edf2ff;
+  color: #2457f5;
+  box-shadow: inset 0 0 0 1px rgba(36,87,245,.04);
+}
+.ai-context-bar {
+  margin: .85rem 1.1rem 0;
+  padding: .65rem .85rem;
+  border: 1px solid #e8edf7;
+  border-radius: 12px;
+  background: #f8faff;
+  color: #73809a;
+  font-size: .73rem;
+}
+.ai-messages {
+  min-height: 380px;
+  max-height: min(62vh, 680px);
+  padding: 1.35rem clamp(1rem, 3vw, 2rem);
+  gap: 1rem;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(237,242,255,.52), transparent 48%),
+    #fff;
+}
+.ai-msg {
+  max-width: min(88%, 760px);
+  padding: 1rem 1.1rem;
+  border-radius: 18px;
+  line-height: 1.7;
+  box-shadow: 0 5px 18px rgba(20, 42, 85, .045);
+  animation: kolevoMessageIn .22s ease both;
+}
+.ai-msg--user {
+  margin-left: auto;
+  border: 1px solid #2457f5;
+  border-bottom-right-radius: 6px;
+  background: linear-gradient(135deg, #2e63ff, #2457f5);
+  color: #fff;
+}
+.ai-msg--assistant {
+  margin-right: auto;
+  border: 1px solid #e8edf5;
+  border-bottom-left-radius: 6px;
+  background: #fff;
+  color: #26334b;
+}
+.ai-msg-role { color: #315fe0; font-size: .68rem; font-weight: 800; letter-spacing: .08em; }
+.ai-msg-body { font-size: .9rem; line-height: 1.75; }
+.ai-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: .9rem 1rem 1rem;
+  border-top: 1px solid #e9edf5;
+  background: rgba(255,255,255,.97);
+  backdrop-filter: blur(14px);
+}
+.ai-composer-row {
+  align-items: flex-end;
+  gap: .65rem;
+  padding: .5rem;
+  border: 1px solid #dfe6f2;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(28,55,112,.065);
+}
+.ai-composer-row:focus-within {
+  border-color: #9bb4ff;
+  box-shadow: 0 0 0 3px rgba(36,87,245,.09), 0 8px 24px rgba(28,55,112,.065);
+}
+.ai-composer-row textarea {
+  min-height: 48px;
+  max-height: 180px;
+  border: 0 !important;
+  box-shadow: none !important;
+  resize: vertical;
+}
+.ai-composer-row .btn-ai { min-height: 44px; padding-inline: 1.1rem; border-radius: 12px; }
+.ai-composer-controls { padding: .55rem .25rem 0; }
+.ai-hero { border-radius: 22px; }
+@keyframes kolevoMessageIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) {
+  .ai-main-pane { min-height: 620px; border-radius: 16px; }
+  .ai-chat-topline { padding: .85rem; }
+  .ai-messages { min-height: 340px; max-height: 58vh; padding: 1rem .8rem; }
+  .ai-msg { max-width: 94%; padding: .85rem .9rem; }
+  .ai-composer { padding: .7rem; }
+  .ai-composer-row { gap: .4rem; }
+  .ai-composer-row .btn-ai { min-height: 42px; padding-inline: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-msg { animation: none; }
+  .ai-history-item { transition: none; }
+}
+
+/* Compact SIWES logbook metadata */
+.logbook-week-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: .8rem;
+  color: #2457f5;
+  font-size: .88rem;
+  font-weight: 750;
+}
+.logbook-week-meta strong {
+  padding: .35rem .7rem;
+  border: 1px solid #dce6ff;
+  border-radius: 999px;
+  background: #f1f5ff;
+}
+.week-days-list .week-day-row { border-radius: 14px; }
+.week-days-list .week-day-head { margin-bottom: .55rem; }
+.week-days-list .logbook-ai-inline { justify-content: flex-end; margin-top: .5rem; }
+.week-days-list .logbook-ai-inline .btn { min-height: 34px; }
