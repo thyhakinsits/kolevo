@@ -554,25 +554,41 @@
        ------------------------------------------------------------------------ */
     let deferredInstallPrompt = null;
 
+    function showPwaUpdateNotice() {
+        if (document.getElementById("pwa-update-notice")) return;
+        const notice = document.createElement("div");
+        notice.id = "pwa-update-notice";
+        notice.className = "pwa-update-notice";
+        notice.setAttribute("role", "status");
+        notice.innerHTML = '<span>A KOLEVO update is available. Refresh to use the latest version.</span><button type="button" class="btn btn-primary btn-sm" id="pwa-refresh-btn">Refresh now</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update notice">×</button>';
+        document.body.appendChild(notice);
+        document.getElementById("pwa-refresh-btn").addEventListener("click", function() { window.location.reload(); });
+        notice.querySelector(".pwa-update-dismiss").addEventListener("click", function() { notice.remove(); });
+    }
+
     function initPwa() {
-        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-            window.addEventListener("load", function() {
-                navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(function(error) {
-                    console.warn("KOLEVO offline shell could not be registered:", error);
+        if (!("serviceWorker" in navigator) || !(location.protocol === "https:" || location.hostname === "localhost")) return;
+
+        window.addEventListener("load", function() {
+            navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).then(function(registration) {
+                registration.addEventListener("updatefound", function() {
+                    const installing = registration.installing;
+                    if (!installing) return;
+                    installing.addEventListener("statechange", function() {
+                        if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                            showPwaUpdateNotice();
+                        }
+                    });
                 });
-            }, { once: true });
-        }
+                registration.update().catch(function() {});
+            }).catch(function(error) {
+                console.warn("KOLEVO offline shell could not be registered:", error);
+            });
+        }, { once: true });
 
-        const installButton = document.getElementById("pwa-install-btn");
-        if (!installButton) return;
-
-        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-        if (isStandalone) {
-            installButton.hidden = true;
-            return;
-        }
-
-        installButton.addEventListener("click", async function() {
+        document.addEventListener("click", async function(event) {
+            const installButton = event.target.closest("#pwa-install-btn");
+            if (!installButton) return;
             if (!deferredInstallPrompt) {
                 const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent);
                 const message = isAppleMobile
@@ -591,10 +607,8 @@
         window.addEventListener("beforeinstallprompt", function(event) {
             event.preventDefault();
             deferredInstallPrompt = event;
-            installButton.hidden = false;
         });
         window.addEventListener("appinstalled", function() {
-            installButton.hidden = true;
             deferredInstallPrompt = null;
             if (window.KOLEVO_UI && window.KOLEVO_UI.showToast) window.KOLEVO_UI.showToast("KOLEVO has been installed on this device.", "success");
         });
