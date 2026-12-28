@@ -6677,3 +6677,18 @@ button:disabled,
 @media(prefers-reduced-motion:reduce) {
   .ai-send-control,.lb-expand-chevron { transition:none; }
 }
+
+/* KOLEVO AI composer: hide the native textarea resize grip on mobile and desktop. */
+.ai-composer-row textarea,
+.ai-composer-row textarea.textarea {
+  resize: none !important;
+  overflow-y: auto;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ai-composer-row textarea::-webkit-resizer { display: none; }
+.lb-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .lb-toolbar-actions { width: 100%; justify-content: space-between; }
+  #lb-download-pdf { width: 100%; }
+}

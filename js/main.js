@@ -561,9 +561,13 @@
         notice.className = "pwa-update-notice";
         notice.setAttribute("role", "status");
         notice.setAttribute("aria-live", "polite");
-        notice.innerHTML = '<span><strong>KOLEVO has an update.</strong> Refresh this page to load the latest version.</span><button type="button" class="btn btn-primary btn-sm" id="pwa-refresh-btn">Refresh KOLEVO</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update notice">×</button>';
+        notice.innerHTML = '<span><strong>A new version of KOLEVO is available.</strong> Refresh the page to get the latest updates.</span><button type="button" class="btn btn-primary btn-sm" id="pwa-refresh-btn">Refresh now</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update notice">×</button>';
         document.body.appendChild(notice);
-        document.getElementById("pwa-refresh-btn").addEventListener("click", function() { window.location.reload(); });
+        document.getElementById("pwa-refresh-btn").addEventListener("click", function() {
+            const worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+            if (worker) worker.postMessage({ type: "SKIP_WAITING" });
+            window.location.reload();
+        });
         notice.querySelector(".pwa-update-dismiss").addEventListener("click", function() { notice.remove(); });
     }
 
@@ -572,13 +576,12 @@
 
         window.addEventListener("load", function() {
             navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).then(function(registration) {
+                if (registration.waiting && navigator.serviceWorker.controller) showPwaUpdateNotice();
                 registration.addEventListener("updatefound", function() {
                     const installing = registration.installing;
                     if (!installing) return;
                     installing.addEventListener("statechange", function() {
-                        if (installing.state === "installed" && navigator.serviceWorker.controller) {
-                            showPwaUpdateNotice();
-                        }
+                        if (installing.state === "installed" && navigator.serviceWorker.controller) showPwaUpdateNotice();
                     });
                 });
                 registration.update().catch(function() {});

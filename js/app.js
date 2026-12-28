@@ -2628,6 +2628,26 @@
             }
         }
 
+        let avatarRefreshInFlight = false;
+        async function refreshProfileAvatarFromServer() {
+            if (avatarRefreshInFlight || !auth || !authUser || !state || state.isSample || !auth.fetchProfile) return;
+            avatarRefreshInFlight = true;
+            try {
+                const profile = await auth.fetchProfile();
+                if (profile && profile.avatar_url) {
+                    applyConfirmedServerProfile(profile, false);
+                    writeState(state);
+                    syncIdentity();
+                    const settingsImage = main.querySelector("#set-avatar-preview img");
+                    if (settingsImage && state.account.avatarUrl) settingsImage.src = state.account.avatarUrl;
+                }
+            } catch (error) {
+                console.warn("Could not refresh the profile photo URL:", error);
+            } finally {
+                avatarRefreshInFlight = false;
+            }
+        }
+
         async function syncProfileToServer(silent) {
             if (!auth || !authUser || !state || state.isSample) {
                 return { ok: true, localOnly: true, profile: null };
@@ -3272,6 +3292,7 @@
                 img.referrerPolicy = "no-referrer";
                 img.addEventListener("error", function() {
                     avatarEl.textContent = getInitials(name);
+                    if (state.account && state.account.hasCustomAvatar) refreshProfileAvatarFromServer();
                 }, { once: true });
                 avatarEl.appendChild(img);
             } else {
@@ -7171,7 +7192,7 @@
                 '<div class="view-stage lb-page">' +
                 '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Logbook</h1><p class="cmd-meta">Your weekly SIWES records, organised by placement week.</p></div><button class="btn btn-primary" type="button" id="lb-new-week">New weekly entry</button></div>' +
                 '<div class="lb-overview-strip"><div><strong>' + records.length + '</strong><span>Weeks recorded</span></div><div><strong>' + completed + '</strong><span>Completed weeks</span></div><div><strong>' + (state.data.siwes.voiceNotes || []).length + '</strong><span>Voice summaries</span></div></div>' +
-                '<div class="lb-list-toolbar"><label class="lb-search"><span class="sr-only">Search weekly logbook</span><input class="input" id="lb-week-search" type="search" placeholder="Search your weekly records..." value="' + esc(searchFilter || '') + '"></label><span class="field-hint">' + filtered.length + ' of ' + records.length + ' weeks</span></div>' +
+                '<div class="lb-list-toolbar"><label class="lb-search"><span class="sr-only">Search weekly logbook</span><input class="input" id="lb-week-search" type="search" placeholder="Search your weekly records..." value="' + esc(searchFilter || '') + '"></label><div class="lb-toolbar-actions"><span class="field-hint">' + filtered.length + ' of ' + records.length + ' weeks</span><button class="btn btn-pdf btn-sm" type="button" id="lb-download-pdf">Download SIWES Logbook PDF</button></div></div>' +
                 (filtered.length ? '<div class="lb-week-list">' + filtered.map(function(item) {
                     const entries = item.dayEntries || {};
                     const dayRows = Object.keys(entries).map(function(day) { const val = entryText(entries[day]); return val ? '<div class="lb-saved-day"><strong>' + esc(day) + '</strong><p>' + esc(val) + '</p></div>' : ''; }).filter(Boolean).join('');
@@ -7182,6 +7203,8 @@
                 }).join('') + '</div>' : renderEmpty(records.length ? 'No matching weekly records' : 'Your Logbook is ready', records.length ? 'Try another search term.' : 'Create your first weekly entry to start documenting your SIWES experience.', records.length ? '' : 'Create weekly entry', 'lb-empty-create')) +
                 '</div>';
 
+            const pdfButton = document.getElementById('lb-download-pdf');
+            if (pdfButton) pdfButton.addEventListener('click', function() { exportServicePdf('siwes', this); });
             document.getElementById('lb-new-week').addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
             const emptyCreate = document.getElementById('lb-empty-create');
             if (emptyCreate) emptyCreate.addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
@@ -7269,6 +7292,12 @@
                             state.services = prevServices;
                             setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
                             toast(res.error || "Couldn't save academic setup. Try again.", "error");
+                            return;
+                        }
+                        if (!res.profile || String(res.profile.full_name || "") !== name || String(res.profile.username || "") !== user) {
+                            Object.assign(state.account, prev);
+                            setSaveStatus(status, "error", "Supabase did not confirm the updated profile. Please try again.");
+                            toast("Supabase did not confirm the updated profile. Please try again.", "error");
                             return;
                         }
                         emailHint = formatEmailNotifyHint(res.syncMeta);
@@ -7705,7 +7734,6 @@
                 if (authUser && !state.isSample) {
                     showInlineUploadProgress(fb, 12, "Uploading profile photo...");
                     try {
-                        const oldAvatarFileId = state.account.avatarFileId || "";
                         const upRes = await uploadFileToCloudStorage(file, {
                             category: "avatar",
                             service: "account",
@@ -7718,14 +7746,12 @@
                             toast(upRes.error || "Could not upload profile photo.", "error");
                             return;
                         }
-                        if (oldAvatarFileId && oldAvatarFileId !== upRes.file.id) {
-                            deleteCloudFile(oldAvatarFileId).catch(function() { /* non-fatal */ });
-                        }
                         state.account.avatarFileId = upRes.file.id;
                         state.account.avatarUrl = upRes.file.signedUrl || "";
                         state.account.avatarDataUrl = "";
                         state.account.hasCustomAvatar = true;
                         writeState(state);
+                        await refreshProfileAvatarFromServer();
                         syncIdentity();
                         renderSettings();
                         toast("Profile photo updated and synced.", "success");
@@ -7800,6 +7826,7 @@
                 setAvImg.addEventListener("error", function() {
                     const box = document.getElementById("set-avatar-preview");
                     if (box) box.textContent = getInitials(acctName);
+                    if (state.account && state.account.hasCustomAvatar) refreshProfileAvatarFromServer();
                 }, { once: true });
             }
 
