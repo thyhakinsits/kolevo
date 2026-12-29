@@ -270,6 +270,9 @@
         if (!err) return "Authentication failed. Please try again.";
         const raw = String(err.message || err.error_description || err.error || "").trim();
         if (!raw) return "Authentication failed. Please try again.";
+        if (/awaiting account deletion/i.test(raw)) {
+            return "Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.";
+        }
         if (/invalid login credentials/i.test(raw)) {
             return "Incorrect email or password. If you previously deleted this account, create a new account.";
         }
@@ -700,6 +703,26 @@
     /* ------------------------------------------------------------------------
        Supabase Authentication Operations
        ------------------------------------------------------------------------ */
+    async function assertAccountNotPendingDeletion() {
+        if (!currentSession || !currentSession.access_token) return;
+        const response = await fetch("./api/account/deletion-status", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + currentSession.access_token, Accept: "application/json" },
+            cache: "no-store",
+        });
+        const result = await response.json().catch(function() { return {}; });
+        if (!response.ok) {
+            throw new Error(result.error || "Could not verify your account status. Please try again.");
+        }
+        if (result.pending) {
+            try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_err) { /* clear local session below */ }
+            currentSession = null;
+            const pendingError = new Error("Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.");
+            pendingError.code = "account_deletion_pending";
+            throw pendingError;
+        }
+    }
+
     async function signIn(params) {
         await init();
         requireSupabaseReady();
@@ -734,6 +757,7 @@
         if (!currentSession || !currentSession.user) {
             throw new Error("Sign-in succeeded, but no active session was returned.");
         }
+        await assertAccountNotPendingDeletion();
         markRecoveryPending(false);
         return { status: "complete", user: getCurrentUser() };
     }
@@ -958,6 +982,7 @@
                 // Retain currentSession.user when getUser is temporarily unavailable.
             }
 
+            await assertAccountNotPendingDeletion();
             const mappedUser = mapSupabaseUser(authUser);
             const profileResult = await ensureProfileAfterGoogleSignIn(mappedUser, ctx.getProfileDraft);
 

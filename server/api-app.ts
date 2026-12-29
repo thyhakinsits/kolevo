@@ -795,53 +795,60 @@ export function createApiApp(): express.Express {
     } catch { res.status(500).json({error: 'Could not save your profile.'}); }
   });
 
-  // Permanently delete the authenticated student's account and owned data.
-  app.delete('/api/account', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  // Account deletion is owner-reviewed. A request blocks future sign-ins until the owner deletes the Auth user.
+  app.post('/api/account/deletion-request', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
+    const contactMethod = cleanText(isPlainObject(req.body) ? req.body.contactMethod : '', 20).toLowerCase();
+    if (!['whatsapp', 'email'].includes(contactMethod)) {
+      res.status(400).json({error: 'Choose WhatsApp or email to continue.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) { res.status(503).json({error: 'Account deletion requests are temporarily unavailable.'}); return; }
+    try {
+      const {data: profile, error: readError} = await supabaseAdmin
+        .from('profiles').select('service_data').eq('user_id', authUser.id).maybeSingle();
+      if (readError) { res.status(500).json({error: 'Could not save your deletion request.'}); return; }
+      if (!profile) { res.status(404).json({error: 'Your student profile could not be found.'}); return; }
+      const serviceData = isPlainObject(profile.service_data) ? profile.service_data : {};
+      const previous = isPlainObject(serviceData.account_deletion) ? serviceData.account_deletion : {};
+      const deletionRequest = {
+        status: 'pending',
+        contact_method: contactMethod,
+        requested_at: previous.requested_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const {error: updateError} = await supabaseAdmin
+        .from('profiles')
+        .update({service_data: {...serviceData, account_deletion: deletionRequest}, updated_at: new Date().toISOString()})
+        .eq('user_id', authUser.id);
+      if (updateError) { res.status(500).json({error: 'Could not save your deletion request.'}); return; }
+      res.status(200).json({pending: true, contactMethod});
+    } catch {
+      res.status(500).json({error: 'Could not save your deletion request. Please try again.'});
+    }
+  });
+
+  app.get('/api/account/deletion-status', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) { res.status(401).json({error: 'Authentication required.'}); return; }
     const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin) { res.status(503).json({error: 'Account deletion is temporarily unavailable.'}); return; }
-    const adminClient = supabaseAdmin;
-
-    async function removeOwnedStorageFolder(bucket: string, folder: string, depth = 0): Promise<void> {
-      if (depth > 8) throw new Error('Storage folder nesting limit exceeded.');
-      let offset = 0;
-      const files: string[] = [];
-      const folders: string[] = [];
-      while (true) {
-        const {data, error} = await adminClient.storage.from(bucket).list(folder, {limit: 100, offset});
-        if (error) throw error;
-        const entries = Array.isArray(data) ? data : [];
-        for (const entry of entries) {
-          const item = entry as unknown as {name?: string; id?: string | null; metadata?: unknown};
-          const name = String(item.name || '');
-          if (!name || name.includes('/') || name === '.' || name === '..') continue;
-          if (item.id === null && !item.metadata) folders.push(name);
-          else files.push(folder + '/' + name);
-        }
-        if (entries.length < 100) break;
-        offset += entries.length;
-      }
-      for (const child of folders) await removeOwnedStorageFolder(bucket, folder + '/' + child, depth + 1);
-      for (let i = 0; i < files.length; i += 100) {
-        const {error} = await adminClient.storage.from(bucket).remove(files.slice(i, i + 100));
-        if (error) throw error;
-      }
-    }
-
+    if (!supabaseAdmin) { res.status(503).json({error: 'Could not verify account status.'}); return; }
     try {
-      for (const bucket of Array.from(new Set(Object.values(STORAGE_BUCKETS)))) {
-        await removeOwnedStorageFolder(bucket, authUser.id);
-      }
-      const {error} = await adminClient.auth.admin.deleteUser(authUser.id);
-      if (error) {
-        res.status(500).json({error: 'KOLEVO could not complete account deletion. Please try again.'});
-        return;
-      }
-      res.status(200).json({deleted: true, message: 'Your account has been successfully deleted.'});
+      const {data: profile, error} = await supabaseAdmin
+        .from('profiles').select('service_data').eq('user_id', authUser.id).maybeSingle();
+      if (error) { res.status(500).json({error: 'Could not verify account status.'}); return; }
+      const serviceData = isPlainObject(profile?.service_data) ? profile.service_data : {};
+      const request = isPlainObject(serviceData.account_deletion) ? serviceData.account_deletion : {};
+      res.status(200).json({
+        pending: request.status === 'pending',
+        requestedAt: request.requested_at || null,
+      });
     } catch {
-      res.status(500).json({error: 'Account deletion could not be completed. Your account has not been deleted. Please try again.'});
+      res.status(500).json({error: 'Could not verify account status.'});
     }
   });
 

@@ -6780,3 +6780,14 @@ button:disabled,
 .ai-session-status{display:flex;align-items:center;gap:.4rem}
 .ai-session-status i{flex:none}
 @media(max-width:760px){.ai-session-list{max-height:220px}.ai-history{max-height:300px;overflow:auto}}
+
+
+/* KOLEVO AI: focused single-pane chat layout */
+.ai-studio {
+    grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 960px) {
+    .ai-studio {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

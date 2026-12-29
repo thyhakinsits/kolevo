@@ -1083,8 +1083,13 @@
         }
 
         function showLoginError(message) {
-            alertBox.replaceChildren(document.createTextNode(String(message || "")));
-            if (/incorrect email or password/i.test(String(message || ""))) {
+            const text = String(message || "");
+            alertBox.replaceChildren(document.createTextNode(text));
+            const isDeletionPending = /awaiting account deletion/i.test(text);
+            alertBox.style.backgroundColor = isDeletionPending ? "#eff6ff" : "";
+            alertBox.style.borderColor = isDeletionPending ? "#bfdbfe" : "";
+            alertBox.style.color = isDeletionPending ? "#1d4ed8" : "";
+            if (/incorrect email or password/i.test(text)) {
                 alertBox.appendChild(document.createTextNode(" "));
                 const link = document.createElement("a");
                 link.href = "./register.html";
@@ -1097,8 +1102,10 @@
         try {
             const params = new URLSearchParams(window.location.search);
             if (params.get("account") === "deleted") {
-                alertBox.textContent = "Your account has been successfully deleted.";
-                alertBox.hidden = false;
+                showLoginError("Your account has been successfully deleted. You can create a new KOLEVO account.");
+                window.history.replaceState({}, document.title, window.location.pathname);
+            } else if (params.get("account") === "deletion-pending") {
+                showLoginError("Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.");
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
         } catch (_err) { /* ignore malformed URL state */ }
@@ -4964,9 +4971,9 @@
            ---------------------------------------------------------------------- */
         async function loadAiConversations() {
             aiState.conversations = [];
-            const token = await getAuthBearerToken();
-            if (!token) return;
             try {
+                const token = await getAuthBearerToken();
+                if (!token) return;
                 const statusRes = await fetch("./api/ai/status", {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
@@ -4975,7 +4982,12 @@
                     const st = await statusRes.json().catch(function() { return {}; });
                     aiState.configured = Boolean(st.configured);
                 }
-            } catch (_err) { /* status is optional */ }
+            } catch (_err) {
+                aiState.configured = null;
+            } finally {
+                // Prevent repeated status requests and render loops when the AI status endpoint is slow or unavailable.
+                aiState.conversationsLoaded = true;
+            }
         }
 
         function saveLocalAiSnapshot(title) {
@@ -5096,12 +5108,7 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="ai-studio">' +
-                '<aside class="ai-history" aria-label="Current session">' +
-                '<div class="ai-history-head"><div><strong>Current session</strong><span>NOT SAVED</span></div><button class="ai-history-new" type="button" id="ai-new-chat">＋ New chat</button></div>' +
-                '<div class="ai-history-list">' + historyHtml + "</div>" +
-                "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Show session information">Session</button><div class="ai-chat-status"><span class="ai-chat-status-dot"></span><span>KOLEVO AI</span><span class="ai-chat-status-divider"></span><span>Private session</span></div></div>' +
                 configNotice +
                 '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
                 (aiState.error ?
@@ -5315,11 +5322,6 @@
             }
 
             const form = document.getElementById("ai-composer-form");
-            const histBtn = document.getElementById("ai-hist-toggle");
-            if (histBtn) histBtn.addEventListener("click", function() {
-                const open = main.querySelector(".ai-studio").classList.toggle("show-history");
-                histBtn.setAttribute("aria-expanded", String(open));
-            });
             const inp = document.getElementById("ai-prompt-input");
             if (inp) inp.addEventListener("input", function() {
                 inp.style.height = "auto";
@@ -7918,44 +7920,81 @@
 
             const deleteRequestBtn = document.getElementById("request-delete-account");
             if (deleteRequestBtn) deleteRequestBtn.addEventListener("click", function() {
-                confirmAction(
-                    "Permanently delete your account?",
-                    "This permanently deletes your KOLEVO login, student profile, workspace records and uploaded files. This action cannot be undone.",
-                    "Delete permanently",
-                    async function() {
-                        window.KOLEVO_UI.setButtonLoading(deleteRequestBtn, true);
+                const wrap = document.createElement("div");
+                wrap.innerHTML =
+                    '<div role="status" style="padding:0.9rem 1rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;color:#1d4ed8;margin-bottom:1rem;">' +
+                    '<strong style="display:block;margin-bottom:0.3rem;">Awaiting account deletion</strong>' +
+                    '<span style="font-size:0.9rem;line-height:1.5;">Your account will be marked for deletion. You will be signed out and cannot sign in again until the account owner completes the deletion.</span></div>' +
+                    '<p style="font-size:0.9rem;color:var(--ink-body);line-height:1.55;margin-bottom:1rem;">Choose how to contact KOLEVO to confirm your request. Your account is not deleted automatically by this action.</p>' +
+                    '<div style="display:grid;gap:0.65rem;">' +
+                    '<button class="btn btn-primary" type="button" id="delete-contact-whatsapp">Text me on WhatsApp</button>' +
+                    '<button class="btn btn-secondary" type="button" id="delete-contact-email">Email me</button>' +
+                    '</div>';
+                const modal = openModal({ title: "Request account deletion", content: wrap });
+
+                async function submitDeletionRequest(method, button) {
+                    const contactTab = window.open("about:blank", "_blank");
+                    if (button) window.KOLEVO_UI.setButtonLoading(button, true);
+                    try {
+                        const token = await getAuthBearerToken();
+                        if (!token) throw new Error("Your session has expired. Sign in again before submitting this request.");
+                        const response = await fetch("./api/account/deletion-request", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                Authorization: "Bearer " + token,
+                                Accept: "application/json",
+                            },
+                            body: JSON.stringify({ contactMethod: method }),
+                            cache: "no-store",
+                        });
+                        const result = await response.json().catch(function() { return {}; });
+                        if (!response.ok) throw new Error(result.error || "Could not submit your deletion request.");
+
+                        const fullName = String(state.account.fullName || "KOLEVO user");
+                        const email = String(state.account.email || (authUser && authUser.email) || "");
+                        const message = "Hello KOLEVO, I have requested permanent deletion of my account.\nName: " + fullName + "\nEmail: " + email;
+                        const contactUrl = method === "whatsapp"
+                            ? "https://wa.me/2348155887584?text=" + encodeURIComponent(message)
+                            : "mailto:poakinosho@gmail.com?subject=" + encodeURIComponent("KOLEVO account deletion request") + "&body=" + encodeURIComponent(message);
+
+                        cleanupMedia();
+                        ["siwes", "swep", "projects"].forEach(function(service) {
+                            try { localStorage.removeItem(STORAGE_KEY + "_" + service); } catch (_err) {}
+                        });
                         try {
-                            const token = await getAuthBearerToken();
-                            if (!token) throw new Error("Your session has expired. Sign in again before deleting your account.");
-                            const response = await fetch("./api/account", {
-                                method: "DELETE",
-                                headers: { Authorization: "Bearer " + token },
-                                cache: "no-store",
-                            });
-                            const result = await response.json().catch(function() { return {}; });
-                            if (!response.ok) throw new Error(result.error || "Account deletion failed. Please try again.");
-                            cleanupMedia();
-                            ["siwes", "swep", "projects"].forEach(function(service) {
-                                try { localStorage.removeItem(STORAGE_KEY + "_" + service); } catch (_err) {}
-                            });
-                            try {
-                                localStorage.removeItem(STORAGE_KEY);
-                                localStorage.removeItem(SESSION_KEY);
-                                localStorage.removeItem(ACTIVE_SERVICE_KEY);
-                                sessionStorage.clear();
-                                if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
-                            } catch (_err) {}
-                            setSessionActive(false, true);
-                            if (auth) {
-                                try { await auth.signOut({ redirectUrl: "./login.html" }); } catch (_err) {}
-                            }
-                            window.location.replace("./login.html?account=deleted");
-                        } catch (err) {
-                            toast(err && err.message ? err.message : "Account deletion failed. Please try again.", "error");
-                            window.KOLEVO_UI.setButtonLoading(deleteRequestBtn, false);
+                            localStorage.removeItem(STORAGE_KEY);
+                            localStorage.removeItem(SESSION_KEY);
+                            localStorage.removeItem(ACTIVE_SERVICE_KEY);
+                            sessionStorage.clear();
+                            if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
+                        } catch (_err) {}
+                        setSessionActive(false, true);
+                        if (auth) {
+                            try { await auth.signOut({ redirect: false }); } catch (_err) {}
                         }
+                        modal.close();
+                        if (contactTab) {
+                            try { contactTab.location.href = contactUrl; } catch (_err) { window.open(contactUrl, "_blank"); }
+                        } else {
+                            window.location.href = contactUrl;
+                        }
+                        window.setTimeout(function() {
+                            window.location.replace("./login.html?account=deletion-pending");
+                        }, method === "email" ? 900 : 250);
+                    } catch (err) {
+                        if (contactTab) { try { contactTab.close(); } catch (_err) {} }
+                        toast(err && err.message ? err.message : "Could not submit your deletion request.", "error");
+                        if (button) window.KOLEVO_UI.setButtonLoading(button, false);
                     }
-                );
+                }
+
+                wrap.querySelector("#delete-contact-whatsapp").addEventListener("click", function() {
+                    submitDeletionRequest("whatsapp", this);
+                });
+                wrap.querySelector("#delete-contact-email").addEventListener("click", function() {
+                    submitDeletionRequest("email", this);
+                });
             });
 
             document.getElementById("set-signout-btn").addEventListener("click", async function() {
