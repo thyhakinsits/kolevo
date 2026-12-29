@@ -6791,3 +6791,74 @@ button:disabled,
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* AI history sidebar and stable streaming layout */
+.ai-studio { grid-template-columns: 252px minmax(0, 1fr) !important; align-items: stretch; }
+.ai-history { display: flex !important; min-width: 0; }
+.ai-history-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.ai-history-new { border:0; border-radius:9px; padding:.45rem .65rem; background:#edf2ff; color:#2457f5; font-weight:700; cursor:pointer; }
+.ai-history-row { display:flex; align-items:center; gap:.2rem; }
+.ai-history-item { display:flex; flex:1; min-width:0; flex-direction:column; align-items:flex-start; gap:.2rem; }
+.ai-history-preview { color:#71809a; font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.ai-history-empty { padding:1rem; color:#667085; font-size:.82rem; }
+.ai-history-del { flex:0 0 auto; font-size:1.15rem; }
+.ai-msg { animation:none !important; }
+.ai-messages { overflow-anchor:none; scroll-behavior:auto; }
+.ai-msg--assistant, .ai-msg--user { transform:none !important; }
+@media (max-width: 959px) {
+  .ai-studio { grid-template-columns:minmax(0,1fr) !important; }
+  .ai-history { position:static; display:flex !important; max-height:220px; }
+  .ai-history-list { display:flex; flex-direction:row; overflow-x:auto; }
+  .ai-history-row { flex:0 0 220px; }
+  .ai-history-item { min-width:0; }
+}
+
+/* SWEP engineering workspace — distinct green service identity */
+body.service-swep-active .module-header--mint {
+  border-left-color:#16803c;
+  background-image:linear-gradient(110deg,#fff 58%,#eaf8ee 100%);
+}
+body.service-swep-active .module-header--mint .module-eyebrow { color:#167536; }
+body.service-swep-active .btn-primary,
+body.service-swep-active .ai-send-control {
+  background:#16803c;
+  border-color:#16803c;
+}
+body.service-swep-active .btn-primary:hover { background:#116b31; border-color:#116b31; }
+body.service-swep-active .kpi-card--blue { border-top-color:#16803c; }
+body.service-swep-active .progress-fill--mint { background:#16803c; }
+body.service-swep-active .inline-action { color:#167536; }
+body.service-swep-active .setup-accent-card--mint { border-top-color:#16803c; }
+body.service-swep-active .swep-week-card { border:1px solid #d8eadc; border-radius:14px; background:#fff; margin-bottom:.8rem; overflow:hidden; }
+body.service-swep-active .swep-week-card > summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; padding:1rem 1.1rem; cursor:pointer; list-style:none; background:#f0faf2; }
+body.service-swep-active .swep-week-card > summary::-webkit-details-marker { display:none; }
+body.service-swep-active .swep-week-title { color:#14532d; font-weight:800; }
+body.service-swep-active .swep-week-meta { color:#34734a; font-size:.78rem; }
+body.service-swep-active .swep-week-content { padding:.35rem 1rem 1rem; }
+body.service-swep-active .swep-voice-notes { margin-top:.85rem; padding:1rem; border:1px solid #dceee0; border-radius:12px; background:#f8fdf9; }
+body.service-swep-active .swep-voice-notes > strong { color:#14532d; display:block; margin-bottom:.5rem; }
+body.service-swep-active .swep-week-list { display:grid; gap:.75rem; }
+@media(max-width:720px) { body.service-swep-active .module-actions { width:100%; } body.service-swep-active .module-actions .btn { flex:1; } }
+
+/* Keep the AI workspace frame fixed while streamed text grows inside its scroller. */
+.ai-main-pane { height:min(80vh, 900px); min-height:620px; }
+.ai-messages { height:0; min-height:0; max-height:none; flex:1 1 auto; overflow-y:auto; }
+.ai-history { min-height:420px; }
+.ai-history-list { overflow-y:auto; min-height:0; }
+@media(max-width:959px) {
+  .ai-main-pane { height:78vh; min-height:560px; }
+  .ai-history { min-height:0; }
+  .ai-history-list { max-height:150px; }
+}
+@media(max-width:600px) {
+  .ai-main-pane { height:78vh; min-height:540px; }
+}
+/* Strong green rather than teal for SWEP's primary dashboard cards. */
+body.service-swep-active .kpi-card--blue {
+  border-top-color:#16803c;
+  background:linear-gradient(180deg,#f1fbf3 0%,#fff 72%);
+}
+body.service-swep-active .progress-fill--mint { background:#16803c; }
+body.service-swep-active .swep-voice-details { margin-top:.75rem; border:1px solid #dceee0; border-radius:11px; background:#fff; }
+body.service-swep-active .swep-voice-details > summary { cursor:pointer; padding:.75rem .9rem; color:#176b35; font-weight:700; }
+body.service-swep-active .swep-voice-notes { margin:.25rem .75rem .75rem; }
