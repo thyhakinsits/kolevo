@@ -271,7 +271,7 @@
         const raw = String(err.message || err.error_description || err.error || "").trim();
         if (!raw) return "Authentication failed. Please try again.";
         if (/invalid login credentials/i.test(raw)) {
-            return "Incorrect email or password. Please check your credentials and try again.";
+            return "Incorrect email or password. If you previously deleted this account, create a new account.";
         }
         if (/email not confirmed/i.test(raw)) {
             return "Your email address has not been verified yet. Check your inbox or request a new verification email.";
@@ -359,7 +359,6 @@
         const email = String(u.email || "").trim();
         const fullName =
             String(meta.full_name || meta.name || "").trim() ||
-            String(meta.username || "").trim() ||
             (email ? email.split("@")[0] : "Student");
         const avatarUrl = sanitizeImageUrl(meta.avatar_url || meta.picture || "");
         const providers = Array.isArray(appMeta.providers) ?
@@ -373,7 +372,6 @@
             lastName: fullName.split(/\s+/).slice(1).join(" "),
             email: email,
             emailConfirmed: Boolean(u.email_confirmed_at),
-            username: String(meta.username || "").trim(),
             imageUrl: avatarUrl,
             providers: providers,
             metadata: meta,
@@ -839,28 +837,17 @@
         }
 
         const draft = typeof getProfileDraft === "function" ? getProfileDraft() : null;
-        const draftServices =
-            draft && Array.isArray(draft.services) && draft.services.length ? [String(draft.services[0]).trim().toLowerCase()] : [];
-        const hasDraftService = draftServices.length === 1;
+        const service = String((draft && (draft.service_type || draft.selectedService)) || (draft && Array.isArray(draft.services) && draft.services[0]) || "siwes").trim().toLowerCase();
         const payload = {
+            service: ["siwes", "swep", "projects"].includes(service) ? service : "siwes",
             full_name: (draft && draft.full_name) || (user && user.fullName) || "",
-            username: (draft && draft.username) || (user && user.username) || "",
-            services: hasDraftService ? draftServices : ["siwes"],
-            settings: {
-                onboardingCompleted: false,
-                serviceSelected: hasDraftService,
-                onboardingStep: hasDraftService ? 3 : 2,
-            },
+            settings: Object.assign({ onboardingCompleted: false, serviceSelected: Boolean(draft && draft.selectedService), onboardingStep: 2 }, (draft && draft.settings) || {}),
         };
-
         if (draft && draft.institution) payload.institution = draft.institution;
-        if (draft && draft.institution_type) payload.institution_type = draft.institution_type;
         if (draft && draft.department) payload.department = draft.department;
         if (draft && draft.level) payload.level = draft.level;
         if (draft && draft.matric_id) payload.matric_id = draft.matric_id;
-        if (draft && draft.service_setup && typeof draft.service_setup === "object") {
-            payload.service_setup = draft.service_setup;
-        }
+        if (draft && draft.service_setup && typeof draft.service_setup === "object") payload.service_setup = draft.service_setup;
 
         try {
             const synced = await syncProfile(payload);
@@ -1328,32 +1315,7 @@
     }
 
 
-    async function claimService(service) {
-        await init();
-        requireSupabaseReady();
-        const selected = String(service || "").trim().toLowerCase();
-        if (!["siwes", "swep", "projects"].includes(selected)) throw new Error("Choose a valid KOLEVO service.");
-        const token = await getSessionToken();
-        if (!token) throw new Error("Sign in before creating a service account.");
-        const res = await fetch("./api/services/claim", {
-            method: "POST",
-            headers: {"Content-Type": "application/json", Authorization: "Bearer " + token},
-            body: JSON.stringify({service: selected}),
-        });
-        const data = await res.json().catch(function() { return {}; });
-        if (!res.ok) throw new Error((data && data.error) || "Could not create this service account.");
-        try { localStorage.setItem("kolevo_active_service_v1", selected); } catch (_err) { /* ignore */ }
-        return data;
-    }
 
-    async function fetchServices() {
-        const token = await getSessionToken();
-        if (!token) throw new Error("Sign in required before loading services.");
-        const res = await fetch("./api/services", {headers: {Accept: "application/json", Authorization: "Bearer " + token}, cache: "no-store"});
-        const data = await res.json().catch(function() { return {}; });
-        if (!res.ok) throw new Error((data && data.error) || "Could not load service accounts.");
-        return Array.isArray(data.services) ? data.services : [];
-    }
 
     // Expose clean Supabase Auth interface on window.KOLEVO_AUTH
     window.KOLEVO_AUTH = {
@@ -1389,8 +1351,6 @@
         signOut: signOut,
         fetchProfile: fetchProfile,
         syncProfile: syncProfile,
-        claimService: claimService,
-        fetchServices: fetchServices,
         formatAuthError: formatAuthError,
         sanitizeImageUrl: sanitizeImageUrl,
     };

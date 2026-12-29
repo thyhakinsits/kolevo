@@ -671,12 +671,11 @@
         if (!profile || typeof profile !== "object") return false;
         const acad = {
             institution: profile.institution,
-            institutionType: profile.institution_type,
             department: profile.department,
             level: profile.level,
             matricId: profile.matric_id,
         };
-        const primary = getPrimaryServiceKey(profile.services);
+        const primary = String(profile.service_type || "").trim().toLowerCase();
         if (!primary || !isAcademicComplete(acad)) return false;
         return isPlacementComplete(primary, profile.service_setup);
     }
@@ -691,13 +690,12 @@
         if (settings.onboardingCompleted === true) return 0;
         if (settings.onboardingCompleted !== false && isLegacyProfileComplete(profile)) return 0;
 
-        const primary = getPrimaryServiceKey(profile.services);
+        const primary = String(profile.service_type || '').trim().toLowerCase();
         const hasServiceSelected = Boolean(primary && (settings.serviceSelected === true || String(profile.institution || "").trim()));
         if (!hasServiceSelected) return 2;
 
         const acad = {
             institution: profile.institution,
-            institutionType: profile.institution_type,
             department: profile.department,
             level: profile.level,
             matricId: profile.matric_id,
@@ -977,18 +975,16 @@
             account: {
                 fullName: "Amina Bello",
                 email: "amina.bello@unilag.edu.ng",
-                username: "aminabello",
                 hasPassword: true,
                 createdAt: todayIso(),
             },
             academic: {
                 institution: "University of Lagos",
-                institutionType: "University",
                 department: "Electrical & Electronics Engineering",
                 level: "400 Level",
                 matricId: "ENG/2022/0148",
             },
-            services: ["siwes", "swep", "projects"],
+            services: ["siwes"],
             serviceSetup: {
                 siwes: {
                     orgName: "Ikeja Grid Engineering Services",
@@ -1087,9 +1083,25 @@
         }
 
         function showLoginError(message) {
-            alertBox.textContent = message;
+            alertBox.replaceChildren(document.createTextNode(String(message || "")));
+            if (/incorrect email or password/i.test(String(message || ""))) {
+                alertBox.appendChild(document.createTextNode(" "));
+                const link = document.createElement("a");
+                link.href = "./register.html";
+                link.textContent = "Create a new account";
+                link.style.fontWeight = "700";
+                alertBox.appendChild(link);
+            }
             alertBox.hidden = false;
         }
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("account") === "deleted") {
+                alertBox.textContent = "Your account has been successfully deleted.";
+                alertBox.hidden = false;
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        } catch (_err) { /* ignore malformed URL state */ }
 
         function openRecoveryPasswordModal() {
             const wrap = document.createElement("div");
@@ -1485,7 +1497,6 @@
 
         let registeredEmail = "";
         let authenticatedMode = false;
-        let serviceClaimed = false;
         let activeUser = null;
         let existingSettings = {};
         let existingServiceSetup = {};
@@ -1493,10 +1504,10 @@
         const draft = {
             step: 1,
             maxReached: 1,
-            account: { fullName: "", email: "", username: "", password: "", confirmPassword: "" },
+            account: { fullName: "", email: "", password: "", confirmPassword: "" },
             selectedService: initialService,
             serviceSelected: Boolean(initialService),
-            academic: { institution: "", institutionType: "", department: "", level: "", matricId: "" },
+            academic: { institution: "", department: "", level: "", matricId: "" },
             // Empty workingDays initially so we NEVER assume Monday–Friday!
             serviceSetup: {
                 siwes: {
@@ -1619,14 +1630,15 @@
         function hydrateDraftFromProfile(user, profile) {
             activeUser = user || activeUser;
             const p = profile && typeof profile === "object" ? profile : {};
-            const st = p.settings && typeof p.settings === "object" ? p.settings : {};
+            const serviceData = p.service_data && typeof p.service_data === "object" ? p.service_data : {};
+            const st = (p.settings && typeof p.settings === "object" ? p.settings : serviceData.settings) || {};
             existingSettings = Object.assign({}, existingSettings, st);
-            existingServiceSetup = p.service_setup && typeof p.service_setup === "object" ? p.service_setup : {};
+            existingServiceSetup = (p.service_setup && typeof p.service_setup === "object" ? p.service_setup : serviceData.service_setup) || {};
 
             draft.account.fullName = p.full_name || (activeUser && activeUser.fullName) || draft.account.fullName || "";
             draft.account.email = p.email || (activeUser && activeUser.email) || draft.account.email || "";
 
-            const primary = getPrimaryServiceKey(p.services);
+            const primary = String(p.service_type || "").trim().toLowerCase();
             const profileHasExplicitService = Boolean(primary && (st.serviceSelected === true || String(p.institution || "").trim()));
             if (profileHasExplicitService) {
                 draft.selectedService = primary;
@@ -1636,7 +1648,6 @@
             }
 
             draft.academic.institution = p.institution || draft.academic.institution || "";
-            draft.academic.institutionType = p.institution_type || draft.academic.institutionType || "";
             draft.academic.department = p.department || draft.academic.department || "";
             draft.academic.level = p.level || draft.academic.level || "";
             draft.academic.matricId = p.matric_id || draft.academic.matricId || "";
@@ -1673,8 +1684,6 @@
             const payload = {
                 service: draft.selectedService || getActiveServiceKey(),
                 full_name: draft.account.fullName || (activeUser && activeUser.fullName) || "",
-                username: draft.account.username || (activeUser && activeUser.username) || "",
-                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
                 settings: mergedSettings,
             };
             if (draft.academic.institution) payload.institution = draft.academic.institution;
@@ -1712,7 +1721,6 @@
                     userId: (activeUser && activeUser.id) || "",
                     fullName: draft.account.fullName || (activeUser && activeUser.fullName) || "",
                     email: draft.account.email || (activeUser && activeUser.email) || "",
-                    username: draft.account.username || (activeUser && activeUser.username) || "",
                     avatarDataUrl: (prev && prev.account && activeUser && prev.account.userId === activeUser.id && prev.account.avatarDataUrl) || "",
                     createdAt: (activeUser && activeUser.createdAt ? String(activeUser.createdAt).slice(0, 10) : todayIso()),
                 },
@@ -1742,10 +1750,8 @@
                 try {
                     setActiveServiceKey(draft.selectedService || initialService);
                     profile = await auth.fetchProfile(draft.selectedService || initialService);
-                    serviceClaimed = Boolean(profile);
                 } catch (_err) {
                     profile = null;
-                    serviceClaimed = false;
                 }
             }
 
@@ -2076,8 +2082,7 @@
                 getProfileDraft: function() {
                     return {
                         full_name: (draft && draft.account && draft.account.fullName) || "",
-                        username: (draft && draft.account && draft.account.username) || "",
-                        services: draft.selectedService ? [draft.selectedService] : [],
+                        selectedService: draft.selectedService || "",
                     };
                 },
                 onPending: function(busy) {
@@ -2260,11 +2265,9 @@
                     const res = await auth.signUp({
                         fullName: draft.account.fullName,
                         email: draft.account.email,
-                        username: draft.account.username,
                         password: draft.account.password,
                         metadata: {
                             full_name: draft.account.fullName,
-                            username: draft.account.username,
                         },
                     });
                     registeredEmail = draft.account.email;
@@ -2287,8 +2290,6 @@
                         setSessionActive(false, true);
                         activeUser = auth.getUser();
                         authenticatedMode = true;
-                        // The service-specific profile is claimed only after the student selects a service.
-                        serviceClaimed = false;
                         if (onboardingSignoutNote && onboardingUserEmail) {
                             onboardingUserEmail.textContent = draft.account.email;
                             onboardingSignoutNote.hidden = false;
@@ -2317,36 +2318,6 @@
                     window.KOLEVO_UI.setButtonLoading(nextBtn, false);
                 }
                 return;
-            }
-
-            // Claim the selected service exactly once for this authenticated email identity.
-            if (draft.step === 2 && authenticatedMode && auth && auth.isAuthenticated() && !serviceClaimed) {
-                window.KOLEVO_UI.setButtonLoading(nextBtn, true);
-                try {
-                    setActiveServiceKey(draft.selectedService);
-                    const existingServiceProfile = await auth.fetchProfile(draft.selectedService);
-                    if (existingServiceProfile) {
-                        serviceClaimed = true;
-                        hydrateDraftFromProfile(activeUser, existingServiceProfile);
-                        if (getOnboardingResumeStep(existingServiceProfile) === 0) {
-                            setSessionActive(false, true);
-                            window.location.replace("./app.html");
-                            return;
-                        }
-                    } else {
-                        const claimResult = await auth.claimService(draft.selectedService);
-                        serviceClaimed = true;
-                        if (claimResult && claimResult.emailNotification && claimResult.emailNotification.status === "skipped_unconfigured") {
-                            toast("Workspace created. The service confirmation email is pending email-sender configuration.", "info");
-                        } else if (claimResult && claimResult.emailNotification && claimResult.emailNotification.status === "failed") {
-                            toast("Workspace created, but the confirmation email could not be sent.", "error");
-                        }
-                    }
-                } catch (err) {
-                    showOnboardingError(auth.formatAuthError(err));
-                    window.KOLEVO_UI.setButtonLoading(nextBtn, false);
-                    return;
-                }
             }
 
             // Steps 2, 3, 4: Save progress to this service account before advancing.
@@ -2641,9 +2612,6 @@
                     (serverProfile.full_name != null ? String(serverProfile.full_name) : "") :
                     (serverProfile.full_name || state.account.fullName || (authUser && authUser.fullName) || ""),
                 email: serverProfile.email || (authUser && authUser.email) || state.account.email || "",
-                username: strictOverwrite ?
-                    (serverProfile.username != null ? String(serverProfile.username) : "") :
-                    (serverProfile.username != null ? String(serverProfile.username) : (state.account.username || (authUser && authUser.username) || "")),
                 avatarUrl: hasCustomRemoteAvatar ? serverAvatarUrl : (serverAvatarUrl || initialAvatarUrl || (strictOverwrite ? "" : state.account.avatarUrl || "")),
                 avatarDataUrl: hasCustomRemoteAvatar ? "" : state.account.avatarDataUrl || "",
                 hasCustomAvatar: hasCustomRemoteAvatar,
@@ -2653,12 +2621,11 @@
             });
             state.academic = Object.assign({}, state.academic, {
                 institution: serverProfile.institution != null ? String(serverProfile.institution) : (strictOverwrite ? "" : (state.academic.institution || "")),
-                institutionType: serverProfile.institution_type != null ? String(serverProfile.institution_type) : (strictOverwrite ? "" : (state.academic.institutionType || "")),
                 department: serverProfile.department != null ? String(serverProfile.department) : (strictOverwrite ? "" : (state.academic.department || "")),
                 level: serverProfile.level != null ? String(serverProfile.level) : (strictOverwrite ? "" : (state.academic.level || "")),
                 matricId: serverProfile.matric_id != null ? String(serverProfile.matric_id) : (strictOverwrite ? "" : (state.academic.matricId || "")),
             });
-            const primarySvc = getPrimaryServiceKey(serverProfile.services) || getPrimaryServiceKey(state.services) || "siwes";
+            const primarySvc = String(serverProfile.service_type || getPrimaryServiceKey(state.services) || "siwes").trim().toLowerCase();
             state.services = [primarySvc];
             if (serverProfile.service_setup && typeof serverProfile.service_setup === "object") {
                 if (Object.keys(serverProfile.service_setup).length > 0 || strictOverwrite) {
@@ -3162,14 +3129,13 @@
                             userId: authUser.id,
                             fullName: authUser.fullName,
                             email: authUser.email,
-                            username: authUser.username,
                             avatarDataUrl: "",
                             avatarUrl: initialAvatarUrl,
                             createdAt: authUser.createdAt ? String(authUser.createdAt).slice(0, 10) : todayIso(),
                         },
                         academic: meta.academic && typeof meta.academic === "object" ?
-                            meta.academic : { institution: "", institutionType: "", department: "", level: "", matricId: "" },
-                        services: Array.isArray(meta.services) && meta.services.length ? [meta.services[0]] : ["siwes"],
+                            meta.academic : { institution: "", department: "", level: "", matricId: "" },
+                        services: ["siwes"],
                         serviceSetup: meta.serviceSetup && typeof meta.serviceSetup === "object" ?
                             meta.serviceSetup : { siwes: { workingDays: [] }, swep: { workingDays: [] } },
                         settings: {
@@ -3184,7 +3150,6 @@
                         userId: authUser.id,
                         fullName: state.account.fullName || authUser.fullName,
                         email: authUser.email || state.account.email || "",
-                        username: state.account.username || authUser.username || "",
                         avatarUrl: getSafeExternalAvatarUrl(state.account.avatarUrl) || initialAvatarUrl,
                     });
                 }
@@ -3261,7 +3226,7 @@
             drawerAbort: null,
             drawerMessages: [],
         };
-        const AI_LOCAL_HISTORY_KEY = "kolevo_ai_conversations_v1";
+        const AI_LOCAL_HISTORY_KEY = "";
 
         function cleanupMedia() {
             if (activeRecorder && activeRecorder.stopSilent) {
@@ -4406,20 +4371,8 @@
             };
         }
 
-        function readLocalAiConversations() {
-            try {
-                const parsed = JSON.parse(localStorage.getItem(AI_LOCAL_HISTORY_KEY + "_" + (getPrimaryServiceKey(state.services) || getActiveServiceKey())) || "[]");
-                return Array.isArray(parsed) ? parsed : [];
-            } catch (_err) {
-                return [];
-            }
-        }
-
-        function writeLocalAiConversations(list) {
-            try {
-                localStorage.setItem(AI_LOCAL_HISTORY_KEY + "_" + (getPrimaryServiceKey(state.services) || getActiveServiceKey()), JSON.stringify((list || []).slice(0, 25)));
-            } catch (_err) { /* ignore quota */ }
-        }
+        function readLocalAiConversations() { return []; }
+        function writeLocalAiConversations(_list) { /* Session-only: never write chat content to storage. */ }
 
         async function getAuthBearerToken() {
             if (auth && typeof auth.getSessionToken === "function") {
@@ -4449,7 +4402,6 @@
                     mode: opts.mode || "academic",
                     prompt: opts.prompt || "",
                     history: opts.history || [],
-                    conversationId: opts.conversationId || undefined,
                     workspaceContext: opts.workspaceContext || buildAiWorkspaceContext(),
                 }),
                 signal: opts.signal,
@@ -5011,31 +4963,9 @@
            KOLEVO AI — Central Intelligence Workspace
            ---------------------------------------------------------------------- */
         async function loadAiConversations() {
+            aiState.conversations = [];
             const token = await getAuthBearerToken();
-            if (!token) {
-                aiState.conversations = readLocalAiConversations();
-                aiState.persistence = "local";
-                aiState.conversationsLoaded = true;
-                return;
-            }
-            try {
-                const res = await fetch("./api/ai/conversations?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
-                    headers: { Authorization: "Bearer " + token },
-                    cache: "no-store",
-                });
-                const data = await res.json().catch(function() { return {}; });
-                if (res.ok && data.persistence === "supabase") {
-                    aiState.conversations = Array.isArray(data.conversations) ? data.conversations : [];
-                    aiState.persistence = "supabase";
-                } else {
-                    aiState.conversations = readLocalAiConversations();
-                    aiState.persistence = "local";
-                }
-            } catch (_err) {
-                aiState.conversations = readLocalAiConversations();
-                aiState.persistence = "local";
-            }
-            aiState.conversationsLoaded = true;
+            if (!token) return;
             try {
                 const statusRes = await fetch("./api/ai/status", {
                     headers: { Authorization: "Bearer " + token },
@@ -5045,31 +4975,32 @@
                     const st = await statusRes.json().catch(function() { return {}; });
                     aiState.configured = Boolean(st.configured);
                 }
-            } catch (_err) { /* ignore */ }
+            } catch (_err) { /* status is optional */ }
         }
 
         function saveLocalAiSnapshot(title) {
-            if (aiState.persistence !== "local" || !aiState.messages.length) return;
-            const list = readLocalAiConversations();
-            const id = aiState.conversationId || uid("aic");
-            aiState.conversationId = id;
-            const entry = {
-                id: id,
-                mode: "assistant",
-                title: (title || aiState.messages[0].text || "Conversation").replace(/\s+/g, " ").slice(0, 72),
-                updated_at: new Date().toISOString(),
-                messages: aiState.messages.slice(-40),
+            if (!Array.isArray(aiState.messages) || !aiState.messages.length) return;
+            if (!aiState.conversationId) aiState.conversationId = uid("chat");
+            const existingIndex = aiState.conversations.findIndex(function(item) { return item.id === aiState.conversationId; });
+            const firstUser = aiState.messages.find(function(item) { return item.role === "user"; });
+            const snapshot = {
+                id: aiState.conversationId,
+                title: String(title || (firstUser && firstUser.text) || "New conversation").trim().slice(0, 64),
+                messages: aiState.messages.map(function(item) {
+                    return { role: item.role, text: item.text || "", sources: Array.isArray(item.sources) ? item.sources.slice() : [], grounded: Boolean(item.grounded) };
+                }),
+                updatedAt: Date.now(),
             };
-            const filtered = list.filter(function(c) { return c.id !== id; });
-            filtered.unshift(entry);
-            writeLocalAiConversations(filtered);
-            aiState.conversations = filtered;
+            if (existingIndex >= 0) aiState.conversations[existingIndex] = snapshot;
+            else aiState.conversations.unshift(snapshot);
+            aiState.conversations = aiState.conversations.slice(0, 12);
         }
 
         function renderKolevoAI() {
             aiState.mode = "assistant";
             setCrumb("Intelligence", "KOLEVO AI");
             setQuickAction("New conversation", function() {
+                saveLocalAiSnapshot();
                 if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
                 aiState.conversationId = null;
                 aiState.messages = [];
@@ -5090,13 +5021,12 @@
             const weeks = ((state.data.siwes && state.data.siwes.logbook) || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
 
             const historyHtml = aiState.conversations.length ?
-                aiState.conversations.map(function(c) {
-                    const active = c.id === aiState.conversationId;
-                    return '<div class="ai-history-item' + (active ? " is-active" : "") + '" data-ai-load="' + esc(c.id) + '">' +
-                        '<span class="ai-history-title" title="' + esc(c.title || "Conversation") + '">' + esc(c.title || "Conversation") + '</span>' +
-                        "</div>";
-                }).join("") :
-                '<p class="field-hint" style="padding: 0.85rem;">Saved conversations appear here.</p>';
+                '<div class="ai-session-list">' + aiState.conversations.map(function(item) {
+                    return '<button class="ai-session-item' + (item.id === aiState.conversationId ? ' is-active' : '') + '" type="button" data-ai-load="' + esc(item.id) + '">' +
+                        '<span class="ai-session-item-title">' + esc(item.title || "Conversation") + '</span>' +
+                        '<span class="ai-session-item-meta">This session</span></button>';
+                }).join("") + '</div><p class="ai-session-status"><i></i> Clears when you leave</p>' :
+                '<div class="ai-history-empty"><span class="ai-history-empty-icon" aria-hidden="true">↗</span><strong>No conversations yet</strong><p>Chats you start here remain available until you leave this page.</p><span class="ai-session-status"><i></i> Current session only</span></div>';
 
             const messagesHtml = aiState.messages.length ?
                 aiState.messages.map(function(m, idx) {
@@ -5150,7 +5080,7 @@
                 '<div class="ai-welcome-orb" aria-hidden="true"><span></span></div>' +
                 '<p class="ai-welcome-kicker">YOUR KOLEVO ASSISTANT</p>' +
                 '<h2>How can I help you today?</h2>' +
-                '<p class="ai-welcome-copy">Your logbook, evidence, SIWES report, research and academic support in one conversation.</p>' +
+                '<p class="ai-welcome-copy">Ask questions, explore ideas, work through technical problems and get support with your academic workspace.</p>' +
                 '<div class="ai-inline-prompts">' +
                 starters.map(function(st) {
                     return '<button class="ai-prompt-chip" type="button" data-ai-starter="' + esc(st) + '">' + esc(st) + "</button>";
@@ -5166,12 +5096,12 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="ai-studio">' +
-                '<aside class="ai-history" aria-label="Conversation history">' +
-                '<div class="ai-history-head"><strong style="font-size: 0.82rem; color: var(--ink-indigo);">History</strong><button class="inline-action" type="button" id="ai-new-chat">New</button></div>' +
+                '<aside class="ai-history" aria-label="Current session">' +
+                '<div class="ai-history-head"><div><strong>Current session</strong><span>NOT SAVED</span></div><button class="ai-history-new" type="button" id="ai-new-chat">＋ New chat</button></div>' +
                 '<div class="ai-history-list">' + historyHtml + "</div>" +
                 "</aside>" +
                 '<section class="ai-main-pane">' +
-                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Open conversation history">History</button><span class="ai-chat-context-pill"><span></span> Connected</span></div>' +
+                '<div class="ai-chat-topline"><button type="button" class="ai-hist-toggle" id="ai-hist-toggle" aria-expanded="false" aria-label="Show session information">Session</button><div class="ai-chat-status"><span class="ai-chat-status-dot"></span><span>KOLEVO AI</span><span class="ai-chat-status-divider"></span><span>Private session</span></div></div>' +
                 configNotice +
                 '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
                 (aiState.error ?
@@ -5195,6 +5125,7 @@
             const newChatBtn = document.getElementById("ai-new-chat");
             if (newChatBtn) {
                 newChatBtn.addEventListener("click", function() {
+                    saveLocalAiSnapshot();
                     if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
                     aiState.conversationId = null;
                     aiState.messages = [];
@@ -5204,36 +5135,22 @@
                 });
             }
 
+
+
             main.querySelectorAll("[data-ai-load]").forEach(function(item) {
-                item.addEventListener("click", async function(e) {
-                    const id = item.getAttribute("data-ai-load");
-                    if (aiState.persistence === "supabase") {
-                        const token = await getAuthBearerToken();
-                        if (!token) return;
-                        const res = await fetch("./api/ai/conversations/" + encodeURIComponent(id) + "?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
-                            headers: { Authorization: "Bearer " + token },
-                            cache: "no-store",
-                        });
-                        const data = await res.json().catch(function() { return {}; });
-                        if (res.ok && data.conversation) {
-                            aiState.conversationId = data.conversation.id;
-                            aiState.mode = "assistant";
-                            aiState.messages = (data.messages || []).map(function(m) {
-                                return { role: m.role, text: m.content || "", sources: Array.isArray(m.sources) ? m.sources : [] };
-                            });
-                            aiState.error = "";
-                            renderKolevoAI();
-                        }
-                    } else {
-                        const local = readLocalAiConversations().find(function(c) { return c.id === id; });
-                        if (local) {
-                            aiState.conversationId = local.id;
-                            aiState.mode = "assistant";
-                            aiState.messages = Array.isArray(local.messages) ? local.messages.slice() : [];
-                            aiState.error = "";
-                            renderKolevoAI();
-                        }
-                    }
+                item.addEventListener("click", function() {
+                    if (aiState.streaming) return;
+                    const snapshot = aiState.conversations.find(function(chat) { return chat.id === item.getAttribute("data-ai-load"); });
+                    if (!snapshot) return;
+                    saveLocalAiSnapshot();
+                    aiState.conversationId = snapshot.id;
+                    aiState.mode = "assistant";
+                    aiState.messages = snapshot.messages.map(function(message) {
+                        return { role: message.role, text: message.text || "", sources: Array.isArray(message.sources) ? message.sources.slice() : [], grounded: Boolean(message.grounded) };
+                    });
+                    aiState.error = "";
+                    aiState.streaming = false;
+                    renderKolevoAI();
                 });
             });
 
@@ -5344,13 +5261,8 @@
                     mode: aiState.mode,
                     prompt: clean,
                     history: aiState.messages.slice(0, -2),
-                    conversationId: aiState.persistence === "supabase" ? aiState.conversationId : null,
                     signal: ctrl.signal,
                     onMeta: function(meta) {
-                        if (meta && meta.conversationId && meta.persisted) {
-                            aiState.conversationId = meta.conversationId;
-                            aiState.persistence = "supabase";
-                        }
                         if (meta && meta.grounded) reply.grounded = true;
                     },
                     onDelta: function(chunk) {
@@ -5380,11 +5292,7 @@
 
                 aiState.streaming = false;
                 aiState.abortController = null;
-                if (aiState.persistence === "supabase" && aiState.conversationId) {
-                    loadAiConversations().then(function() { if (currentView === "siwes-ai" || currentView === "swep-ai") renderKolevoAI(); });
-                } else if (currentView === "siwes-ai") {
-                    renderKolevoAI();
-                }
+                if (currentView === "siwes-ai" || currentView === "swep-ai") renderKolevoAI();
             }
 
             main.querySelectorAll("[data-ai-starter]").forEach(function(chip) {
@@ -7743,11 +7651,11 @@
                 "</select></div></div></section>" +
                 // 4. Session, Data & Account Management
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Session &amp; account</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">' +
-                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out whenever you need. To request account deletion, contact KOLEVO support.</p></div>' +
+                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out or permanently delete your KOLEVO account and its saved workspace data.</p></div>' +
                 '<div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">' +
                 '<button class="btn btn-secondary btn-sm" type="button" id="set-signout-btn">Sign out</button>' +
                 '<button class="btn btn-primary btn-sm pwa-install-btn" type="button" id="pwa-install-btn">Install to home screen</button>' +
-                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="request-delete-account">Request account deletion</button>' : "") +
+                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="request-delete-account">Delete account</button>' : "") +
                 "</div></div></section>" +
                 "</div></div>";
 
@@ -8010,14 +7918,44 @@
 
             const deleteRequestBtn = document.getElementById("request-delete-account");
             if (deleteRequestBtn) deleteRequestBtn.addEventListener("click", function() {
-                const contact = document.createElement("div");
-                contact.innerHTML =
-                    '<p class="field-hint" style="margin-bottom:1rem;">KOLEVO does not allow account deletion directly from the app. To request deletion, contact support and include the email address on your account.</p>' +
-                    '<div style="display:flex;flex-wrap:wrap;gap:.65rem;">' +
-                    '<a class="btn btn-primary" href="https://wa.me/2348155887584?text=Hello%20KOLEVO%2C%20I%20would%20like%20to%20request%20deletion%20of%20my%20account." target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>' +
-                    '<a class="btn btn-secondary" href="mailto:poakinosho@gmail.com?subject=KOLEVO%20Account%20Deletion%20Request">Send an email</a>' +
-                    '</div>';
-                openModal({title:"Request account deletion", content:contact});
+                confirmAction(
+                    "Permanently delete your account?",
+                    "This permanently deletes your KOLEVO login, student profile, workspace records and uploaded files. This action cannot be undone.",
+                    "Delete permanently",
+                    async function() {
+                        window.KOLEVO_UI.setButtonLoading(deleteRequestBtn, true);
+                        try {
+                            const token = await getAuthBearerToken();
+                            if (!token) throw new Error("Your session has expired. Sign in again before deleting your account.");
+                            const response = await fetch("./api/account", {
+                                method: "DELETE",
+                                headers: { Authorization: "Bearer " + token },
+                                cache: "no-store",
+                            });
+                            const result = await response.json().catch(function() { return {}; });
+                            if (!response.ok) throw new Error(result.error || "Account deletion failed. Please try again.");
+                            cleanupMedia();
+                            ["siwes", "swep", "projects"].forEach(function(service) {
+                                try { localStorage.removeItem(STORAGE_KEY + "_" + service); } catch (_err) {}
+                            });
+                            try {
+                                localStorage.removeItem(STORAGE_KEY);
+                                localStorage.removeItem(SESSION_KEY);
+                                localStorage.removeItem(ACTIVE_SERVICE_KEY);
+                                sessionStorage.clear();
+                                if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
+                            } catch (_err) {}
+                            setSessionActive(false, true);
+                            if (auth) {
+                                try { await auth.signOut({ redirectUrl: "./login.html" }); } catch (_err) {}
+                            }
+                            window.location.replace("./login.html?account=deleted");
+                        } catch (err) {
+                            toast(err && err.message ? err.message : "Account deletion failed. Please try again.", "error");
+                            window.KOLEVO_UI.setButtonLoading(deleteRequestBtn, false);
+                        }
+                    }
+                );
             });
 
             document.getElementById("set-signout-btn").addEventListener("click", async function() {

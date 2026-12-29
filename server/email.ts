@@ -1,5 +1,3 @@
-import type {SupabaseClient} from '@supabase/supabase-js';
-
 export type EmailNotificationType =
   | 'welcome'
   | 'profile_updated'
@@ -155,24 +153,11 @@ function renderKolevoEmailLayout(params: {
 </html>`;
 }
 
-function isMissingEmailTableError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const e = error as {code?: string; message?: string};
-  return (
-    e.code === '42P01' ||
-    e.code === 'PGRST205' ||
-    /email_notifications|does not exist|schema cache/i.test(String(e.message || ''))
-  );
-}
 
-function isDuplicateKeyError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const e = error as {code?: string; message?: string};
-  return e.code === '23505' || /duplicate key|unique constraint/i.test(String(e.message || ''));
-}
+
+
 
 export async function sendTransactionalEmail(params: {
-  supabaseAdmin: SupabaseClient | null;
   userId: string;
   to: string;
   emailType: EmailNotificationType;
@@ -189,59 +174,12 @@ export async function sendTransactionalEmail(params: {
     return {sent: false, status: 'failed', error: 'Invalid recipient email address.'};
   }
 
-  let logId: string | null = null;
-  let logAvailable = Boolean(params.supabaseAdmin);
-
   if (!apiKey || !from) {
-    if (params.supabaseAdmin) {
-      try {
-        await params.supabaseAdmin.from('email_notifications').insert({
-          idempotency_key: params.idempotencyKey,
-          user_id: params.userId || null,
-          email_type: params.emailType,
-          status: 'skipped_unconfigured',
-          provider: 'resend',
-          error_summary: 'RESEND_API_KEY or EMAIL_FROM not configured on server.',
-        });
-      } catch {
-        // Ignore if migration has not run yet
-      }
-    }
     return {
       sent: false,
       status: 'skipped_unconfigured',
       error: 'Transactional email provider is not configured on the server.',
     };
-  }
-
-  // Reserve idempotency slot before calling Resend to prevent duplicate emails
-  if (params.supabaseAdmin) {
-    try {
-      const {data, error} = await params.supabaseAdmin
-        .from('email_notifications')
-        .insert({
-          idempotency_key: params.idempotencyKey,
-          user_id: params.userId || null,
-          email_type: params.emailType,
-          status: 'pending',
-          provider: 'resend',
-        })
-        .select('id')
-        .single();
-
-      if (error) {
-        if (isDuplicateKeyError(error)) {
-          return {sent: false, status: 'duplicate'};
-        }
-        if (isMissingEmailTableError(error)) {
-          logAvailable = false;
-        }
-      } else if (data && typeof data.id === 'string') {
-        logId = data.id;
-      }
-    } catch {
-      logAvailable = false;
-    }
   }
 
   try {
@@ -266,47 +204,13 @@ export async function sendTransactionalEmail(params: {
 
     if (!resp.ok) {
       const errSummary = String(body.message || body.name || `HTTP ${resp.status}`).slice(0, 240);
-      if (logAvailable && logId && params.supabaseAdmin) {
-        try {
-          await params.supabaseAdmin
-            .from('email_notifications')
-            .update({status: 'failed', error_summary: errSummary})
-            .eq('id', logId);
-        } catch {
-          // ignore
-        }
-      }
       return {sent: false, status: 'failed', error: errSummary};
     }
 
     const messageId = typeof body.id === 'string' ? body.id : undefined;
-    if (logAvailable && logId && params.supabaseAdmin) {
-      try {
-        await params.supabaseAdmin
-          .from('email_notifications')
-          .update({
-            status: 'sent',
-            provider_message_id: messageId || null,
-            error_summary: null,
-          })
-          .eq('id', logId);
-      } catch {
-        // ignore
-      }
-    }
     return {sent: true, status: 'sent', messageId};
   } catch (err) {
     const errSummary = err instanceof Error ? err.message.slice(0, 240) : 'Email delivery error';
-    if (logAvailable && logId && params.supabaseAdmin) {
-      try {
-        await params.supabaseAdmin
-          .from('email_notifications')
-          .update({status: 'failed', error_summary: errSummary})
-          .eq('id', logId);
-      } catch {
-        // ignore
-      }
-    }
     return {sent: false, status: 'failed', error: errSummary};
   }
 }
