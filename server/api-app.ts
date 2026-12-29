@@ -1016,6 +1016,16 @@ export function createApiApp(): express.Express {
     },
   );
 
+  // Sign-in compatibility check. This version deletes accounts immediately, so no pending state exists.
+  app.get('/api/account/deletion-status', requireSupabaseSession, (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!req.authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    res.status(200).json({pending: false});
+  });
+
   // Self-service account deletion (requires server-side SUPABASE_SECRET_KEY)
   app.delete(
     '/api/account',
