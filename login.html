@@ -208,10 +208,10 @@
                         </div>
 
                         <div class="auth-row-between">
-                            <label class="checkbox-label">
-                  <input type="checkbox" id="login-remember" name="remember" checked />
-                  <span>Remember me</span>
-                </label>
+                            <div class="remember-radio-group" role="radiogroup" aria-label="Session preference">
+                  <label class="remember-radio-option"><input type="radio" id="login-remember" name="remember" value="yes" checked /><span>Remember me</span></label>
+                  <label class="remember-radio-option"><input type="radio" name="remember" value="no" /><span>This session only</span></label>
+                </div>
 
                             <button class="auth-link-btn" type="button" id="forgot-password-btn">
                   Forgot password?

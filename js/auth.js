@@ -55,6 +55,26 @@
     let activeGoogleContext = null;
     let googleSignInBusy = false;
     let currentSession = null;
+    const AUTH_REMEMBER_KEY = "kolevo_auth_remember_v1";
+    function shouldRememberAuth() {
+        try { return localStorage.getItem(AUTH_REMEMBER_KEY) !== "no"; } catch (_err) { return true; }
+    }
+    function setRememberMe(remember) {
+        try {
+            localStorage.setItem(AUTH_REMEMBER_KEY, remember ? "yes" : "no");
+            const key = "sb-kpctxpzigznukqrfjizq-auth-token";
+            const localValue = localStorage.getItem(key);
+            const sessionValue = sessionStorage.getItem(key);
+            if (remember) {
+                if (sessionValue && !localValue) localStorage.setItem(key, sessionValue);
+                sessionStorage.removeItem(key);
+            } else {
+                if (localValue && !sessionValue) sessionStorage.setItem(key, localValue);
+                localStorage.removeItem(key);
+            }
+        } catch (_err) { /* storage may be unavailable */ }
+    }
+    function getRememberMe() { return shouldRememberAuth(); }
     let authSubscription = null;
     let recoveryDetected = false;
     let lastInitError = null;
@@ -463,6 +483,26 @@
                             autoRefreshToken: true,
                             detectSessionInUrl: true,
                             flowType: "pkce",
+                            storage: {
+                                getItem: function(key) {
+                                    try {
+                                        const preferred = shouldRememberAuth() ? localStorage : sessionStorage;
+                                        const fallback = shouldRememberAuth() ? sessionStorage : localStorage;
+                                        return preferred.getItem(key) || fallback.getItem(key);
+                                    } catch (_err) { return null; }
+                                },
+                                setItem: function(key, value) {
+                                    try {
+                                        const preferred = shouldRememberAuth() ? localStorage : sessionStorage;
+                                        const fallback = shouldRememberAuth() ? sessionStorage : localStorage;
+                                        preferred.setItem(key, value);
+                                        fallback.removeItem(key);
+                                    } catch (_err) { /* storage may be unavailable */ }
+                                },
+                                removeItem: function(key) {
+                                    try { localStorage.removeItem(key); sessionStorage.removeItem(key); } catch (_err) { /* ignore */ }
+                                },
+                            },
                         },
                     }
                 );
@@ -1025,21 +1065,15 @@
         const email = String(data.email || "").trim();
         const password = String(data.password || "");
         const fullName = String(data.fullName || "").trim();
-        const username = String(data.username || "").trim();
-
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             throw new Error("Please enter a valid email address.");
         }
-        if (password.length < 8) {
-            throw new Error("Password must be at least 8 characters long.");
-        }
-
         const meta = Object.assign({},
             data.metadata && typeof data.metadata === "object" ? data.metadata : {}, {
                 full_name: fullName,
-                username: username,
             }
         );
+        delete meta.username;
 
         const res = await supabaseClient.auth.signUp({
             email: email,
@@ -1050,40 +1084,16 @@
             },
         });
 
-        // Supabase Auth keeps one identity per email. If it already exists, authenticate
-        // that identity with the supplied password; the selected KOLEVO service account
-        // is created separately after the student chooses a service in onboarding.
+        // A registered email is not silently reused for another KOLEVO registration.
         const user = res.data ? res.data.user : null;
         const duplicateEmail = Boolean(
             (res.error && /already registered|already exists|user_already_exists/i.test(String(res.error.message || ""))) ||
             (user && Array.isArray(user.identities) && user.identities.length === 0)
         );
-        if (res.error && !duplicateEmail) {
-            throw res.error;
-        }
         if (duplicateEmail) {
-            const existingSignIn = await supabaseClient.auth.signInWithPassword({email: email, password: password});
-            if (existingSignIn.error) {
-                if (/email not confirmed/i.test(String(existingSignIn.error.message || ""))) {
-                    const unverified = new Error("Your email address has not been verified yet. Verify it before creating another KOLEVO service account.");
-                    unverified.code = "email_not_confirmed";
-                    unverified.email = email;
-                    throw unverified;
-                }
-                throw new Error("This email already has a KOLEVO login. Enter the password for that existing account to add another service.");
-            }
-            currentSession = existingSignIn.data ? existingSignIn.data.session : null;
-            if (!currentSession || !currentSession.user) {
-                throw new Error("The existing account could not be opened. Please sign in and try again.");
-            }
-            return {
-                status: "complete",
-                requiresVerification: false,
-                existingIdentity: true,
-                email: email,
-                user: getCurrentUser(),
-            };
+            throw new Error("An account with this email address already exists.");
         }
+        if (res.error) throw res.error;
 
         currentSession = res.data ? res.data.session : null;
         if (currentSession && currentSession.user) {
@@ -1188,10 +1198,6 @@
         if (!/^\d{6}$/.test(code)) {
             throw new Error("Enter the six-digit password reset code sent to your email.");
         }
-        if (password.length < 8) {
-            throw new Error("New password must be at least 8 characters.");
-        }
-
         // A recovery OTP must be verified before Supabase allows the password update.
         const verifyRes = await supabaseClient.auth.verifyOtp({
             email: email,
@@ -1225,10 +1231,6 @@
         const currentPassword = String((params && params.currentPassword) || "");
         const newPassword = String((params && params.newPassword) || "");
         const skipCurrentCheck = Boolean(params && params.skipCurrentCheck);
-
-        if (newPassword.length < 8) {
-            throw new Error("New password must be at least 8 characters.");
-        }
 
         const user = getCurrentUser();
         if (!user) {
@@ -1353,32 +1355,13 @@
         return Array.isArray(data.services) ? data.services : [];
     }
 
-    async function deleteAccount() {
-        const token = await getSessionToken();
-        if (!token) throw new Error("Sign in required before deleting account.");
-        const res = await fetch("./api/account", {
-            method: "DELETE",
-            headers: {
-                Authorization: "Bearer " + token,
-            },
-        });
-        const data = await res.json().catch(function() { return {}; });
-        if (!res.ok) {
-            throw new Error((data && data.error) || "Could not delete account.");
-        }
-        clearLegacyLocalSessionMarkers();
-        if (supabaseClient) {
-            try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_err) { /* ignore */ }
-        }
-        currentSession = null;
-        return data;
-    }
-
     // Expose clean Supabase Auth interface on window.KOLEVO_AUTH
     window.KOLEVO_AUTH = {
         config: runtimeConfig,
         init: init,
         getConfigStatus: getConfigStatus,
+        setRememberMe: setRememberMe,
+        getRememberMe: getRememberMe,
         isSupabaseConfigured: isSupabaseConfigured,
         isGoogleConfigured: isGoogleConfigured,
         getGoogleClientId: getGoogleClientId,
@@ -1408,7 +1391,6 @@
         syncProfile: syncProfile,
         claimService: claimService,
         fetchServices: fetchServices,
-        deleteAccount: deleteAccount,
         formatAuthError: formatAuthError,
         sanitizeImageUrl: sanitizeImageUrl,
     };

@@ -31,7 +31,7 @@ const AI_RATE_LIMIT_WINDOW_MS = 60_000;
 const AI_STREAM_TIMEOUT_MS = 38_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
-  'user_id, email, full_name, username, avatar_url, role, institution, institution_type, department, level, matric_id, services, service_setup, settings, created_at, updated_at';
+  'user_id, full_name, avatar_url, institution, department, level, matric_id, created_at, updated_at';
 
 const STORAGE_BUCKETS = {
   avatar: 'kolevo-avatars',
@@ -286,11 +286,12 @@ function sanitizeWorkspaceContext(raw: unknown): string {
 
 function buildAiSystemInstruction(mode: string, workspaceJson: string): string {
   const coreRules = [
-    'You are KOLEVO AI, the academic and workspace assistant across KOLEVO SIWES, SWEP, and Project Collaboration. Respect the active service context supplied with each request.',
-    'STRICT NON-FABRICATION RULE: Never invent, fabricate, or assume work experiences, dates, equipment, organisations, supervisor feedback, test results, metrics, or logbook activities that the student did not explicitly record or provide.',
-    'Whenever a detail is missing from the student records, label it clearly with "[Student to confirm: ...]" instead of guessing.',
-    'Write clearly, practically, and concisely using plain Markdown (headings, bold terms, bullet lists, and code blocks when helpful). Do not use emojis.',
-    'If you use web search grounding sources, clearly separate researched background explanations from the student\'s own recorded activities.',
+    'You are KOLEVO AI, a capable general-purpose conversational assistant. Answer questions across everyday life, learning, science, technology, software development, writing, analysis, planning, and other topics with the breadth and usefulness expected from a high-quality general assistant.',
+    'Do not assume every message is about a university, academic profile, service setup, SIWES, SWEP, or Project Collaboration. Interpret the actual request first and answer it directly. Never redirect an unrelated question into academic setup or workspace guidance.',
+    'Use the authenticated workspace context only when the user asks about their records, service, placement, academic profile, saved work, or when that context materially improves the answer. Otherwise ignore it.',
+    'When helping write a student logbook or report, never invent personal experiences, dates, equipment, organisations, supervisor feedback, test results, metrics, or activities. Clearly mark missing student-specific facts for confirmation.',
+    'Be conversational, accurate, direct, and appropriately detailed. Use clean Markdown only where it improves readability; never emit raw Markdown formatting markers. Do not use emojis.',
+    'For current or source-dependent questions, use available web grounding, cite the sources returned, distinguish verified facts from interpretation, and state uncertainty. Do not claim to have searched if no sources were used.',
   ].join(' ');
 
   const modeRules: Record<string, string> = {
@@ -311,7 +312,7 @@ function buildAiSystemInstruction(mode: string, workspaceJson: string): string {
     dashboard_insight:
       'MODE: Dashboard Insights. Provide a concise, structured executive summary (under 180 words) strictly from the student\'s actual saved workspace records: (1) Current Progress Snapshot, (2) Documentation Gaps & Missing Evidence, (3) Priority Next Actions for This Week. Never invent numbers or entries.',
     assistant:
-      'MODE: Unified KOLEVO Assistant. You are the student\'s single conversational assistant across the entire SIWES workspace and academic life. Understand each request from its meaning; do not ask the student to select a tool or mode. Help with daily and weekly logbook writing, refining student-provided activities, evidence organisation and explanations, SIWES report planning and drafting, technical learning, study support, workplace concepts, and general academic questions. Use authenticated workspace context when relevant. For logbook writing, preserve only facts the student supplied and never invent tasks, tools, dates, equipment, outcomes, or experiences. For reports, use saved records and clearly mark missing information for confirmation. For research or questions requiring current facts, use web search grounding, cite the sources returned, distinguish verified facts from interpretation, and state uncertainty. Give direct answers first, then useful detail. Do not claim to have saved or changed student records; ask for confirmation before any write action.',
+      'MODE: General Assistant. Treat this as a normal ongoing chat, not a workflow wizard. Respond to the user\'s actual question, including general questions unrelated to KOLEVO. Do not force academic, SIWES, SWEP, engineering, or account context into answers. Use service data only when relevant. For requested edits to personal records, preserve the facts supplied and do not claim changes were saved unless a real save operation occurred. For current facts or research, use web grounding when appropriate and cite returned sources. Give the direct answer first, then explanation or steps as needed.',
   };
 
   const parts = [coreRules, modeRules[mode] || modeRules.academic];
@@ -791,48 +792,30 @@ export function createApiApp(): express.Express {
     const supabaseAdmin = getSupabaseAdmin();
     if (!supabaseAdmin) { res.status(503).json({error: 'Database service is not configured yet.'}); return; }
     try {
-      const {data: existing, error: existingError} = await supabaseAdmin.from('service_accounts').select('service').eq('user_id', authUser.id).eq('service', service).maybeSingle();
-      if (existingError) { res.status(500).json({error: 'Could not verify this service account.'}); return; }
-      if (existing) { res.status(409).json({error: `You already have a ${service.toUpperCase()} account with this email address. Each service can only be registered once.`}); return; }
+      const {data: existing, error: existingError} = await supabaseAdmin.from('service_accounts').select('service').eq('user_id', authUser.id).limit(1);
+      if (existingError) { res.status(500).json({error: 'Could not verify this account.'}); return; }
+      if (Array.isArray(existing) && existing.length > 0) { res.status(409).json({error: 'An account with this email address already exists.'}); return; }
 
       const {data: baseProfile, error: baseError} = await supabaseAdmin.from('profiles').select(PROFILE_COLUMNS).eq('user_id', authUser.id).maybeSingle();
-      if (baseError) { res.status(500).json({error: 'Could not load your existing student identity.'}); return; }
-      const {data: previousAccounts, error: previousError} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).order('updated_at', {ascending: false}).limit(1);
-      if (previousError) { res.status(500).json({error: 'Could not load your existing student details.'}); return; }
-      const base = (baseProfile || {}) as Record<string, unknown>;
-      const previousProfile = Array.isArray(previousAccounts) && isPlainObject(previousAccounts[0]?.profile_data) ? previousAccounts[0].profile_data as Record<string, unknown> : {};
-      const sharedValue = (key: string) => base[key] || previousProfile[key] || null;
+      if (baseError) { res.status(500).json({error: 'Could not load your student profile.'}); return; }
       const profileData: Record<string, unknown> = {
-        email: authUser.email,
-        full_name: cleanText(String(sharedValue('full_name') || ''), 140) || authUser.fullName || 'Student',
-        username: cleanText(String(sharedValue('username') || ''), 80) || authUser.username || null,
-        avatar_url: sharedValue('avatar_url') || authUser.avatarUrl || null,
-        role: 'student',
-        institution: sharedValue('institution'),
-        institution_type: sharedValue('institution_type'),
-        department: sharedValue('department'),
-        level: sharedValue('level'),
-        matric_id: sharedValue('matric_id'),
-        services: [service],
-        service_setup: {},
         settings: {reminderDigest: true, reminderLeadDays: '2', onboardingCompleted: false, serviceSelected: false, onboardingStep: 2},
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        service_setup: {},
       };
       const {error: insertError} = await supabaseAdmin.from('service_accounts').insert({user_id: authUser.id, service, profile_data: profileData});
       if (insertError) {
-        if (isDuplicateKeyError(insertError)) { res.status(409).json({error: `You already have a ${service.toUpperCase()} account with this email address.`}); return; }
+        if (isDuplicateKeyError(insertError)) { res.status(409).json({error: 'An account already exists for this service.'}); return; }
         res.status(500).json({error: 'Could not create this service account.'}); return;
       }
 
       const serviceLabel = service === 'siwes' ? 'SIWES / Industrial Training' : service === 'swep' ? 'SWEP' : 'Project Collaboration';
-      const tpl = buildServiceCreatedEmail({fullName: String(profileData.full_name || 'Student'), serviceLabel});
+      const tpl = buildServiceCreatedEmail({fullName: String((baseProfile as Record<string, unknown> | null)?.full_name || authUser.fullName || 'Student'), serviceLabel});
       const mailRes = await sendTransactionalEmail({
         supabaseAdmin, userId: authUser.id, to: authUser.email,
         emailType: 'service_created', idempotencyKey: `service-created:${authUser.id}:${service}`,
         subject: tpl.subject, html: tpl.html, text: tpl.text,
       });
-      res.status(201).json({profile: {...profileData, user_id: authUser.id}, emailNotification: {sent: mailRes.sent, status: mailRes.status}});
+      res.status(201).json({profile: {...(baseProfile || {}), ...profileData, user_id: authUser.id, email: authUser.email, services: [service]}, emailNotification: {sent: mailRes.sent, status: mailRes.status}});
     } catch { res.status(500).json({error: 'Could not create this service account.'}); }
   });
 
@@ -845,11 +828,22 @@ export function createApiApp(): express.Express {
     const service = cleanText(req.query.service, 20).toLowerCase();
     if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required to load its account.'}); return; }
     try {
-      const {data, error} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).eq('service', service).maybeSingle();
-      if (error) { res.status(500).json({error: 'Could not load service account.'}); return; }
-      if (!data) { res.status(200).json({profile: null, serviceExists: false}); return; }
-      const stored = isPlainObject(data.profile_data) ? data.profile_data : {};
-      const profile = await resolveProfileAvatarUrl(supabaseAdmin, {...stored, user_id: authUser.id, email: authUser.email, services: [service]});
+      const [{data: serviceRow, error: serviceError}, {data: studentProfile, error: profileError}] = await Promise.all([
+        supabaseAdmin.from('service_accounts').select('profile_data, created_at, updated_at').eq('user_id', authUser.id).eq('service', service).maybeSingle(),
+        supabaseAdmin.from('profiles').select(PROFILE_COLUMNS).eq('user_id', authUser.id).maybeSingle(),
+      ]);
+      if (serviceError || profileError) { res.status(500).json({error: 'Could not load your account details.'}); return; }
+      if (!serviceRow) { res.status(200).json({profile: null, serviceExists: false}); return; }
+      const serviceData = isPlainObject(serviceRow.profile_data) ? serviceRow.profile_data : {};
+      const profile = await resolveProfileAvatarUrl(supabaseAdmin, {
+        ...serviceData,
+        ...(studentProfile || {}),
+        user_id: authUser.id,
+        email: authUser.email,
+        services: [service],
+        service_created_at: serviceRow.created_at,
+        service_updated_at: serviceRow.updated_at,
+      });
       res.status(200).json({profile, serviceExists: true});
     } catch { res.status(500).json({error: 'Could not load service account.'}); }
   });
@@ -864,15 +858,30 @@ export function createApiApp(): express.Express {
     const service = cleanText(body.service, 20).toLowerCase();
     if (!ALLOWED_SERVICES.has(service)) { res.status(400).json({error: 'A valid service is required to save this profile.'}); return; }
     try {
-      const {data: existingRow, error: fetchErr} = await supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).eq('service', service).maybeSingle();
-      if (fetchErr) { res.status(500).json({error: 'Could not verify existing service account.'}); return; }
-      if (!existingRow) { res.status(409).json({error: `Create your ${service.toUpperCase()} service account before saving its profile.`}); return; }
+      const [{data: existingRow, error: fetchErr}, {data: currentStudent, error: studentErr}] = await Promise.all([
+        supabaseAdmin.from('service_accounts').select('profile_data').eq('user_id', authUser.id).eq('service', service).maybeSingle(),
+        supabaseAdmin.from('profiles').select(PROFILE_COLUMNS).eq('user_id', authUser.id).maybeSingle(),
+      ]);
+      if (fetchErr || studentErr) { res.status(500).json({error: 'Could not verify your account details.'}); return; }
+      if (!existingRow) { res.status(409).json({error: 'An account for this service does not exist yet.'}); return; }
+
       const existing = isPlainObject(existingRow.profile_data) ? existingRow.profile_data : {};
-      const next: Record<string, unknown> = {...existing, email: authUser.email, services: [service], updated_at: new Date().toISOString()};
-      if (authUser.avatarUrl && !existing.avatar_url) next.avatar_url = authUser.avatarUrl;
-      const textFields: Array<[string, number]> = [['full_name', 140], ['username', 80], ['institution', 180], ['institution_type', 80], ['department', 140], ['level', 60], ['matric_id', 80]];
-      for (const [field, max] of textFields) if (typeof body[field] === 'string') next[field] = cleanText(body[field], max) || null;
-      if (isPlainObject(body.settings)) next.settings = {...(isPlainObject(existing.settings) ? existing.settings : {}), ...body.settings};
+      const nextServiceData: Record<string, unknown> = {...existing};
+      delete nextServiceData.created_at;
+      delete nextServiceData.updated_at;
+      delete nextServiceData.email;
+      delete nextServiceData.full_name;
+      delete nextServiceData.avatar_url;
+      delete nextServiceData.institution;
+      delete nextServiceData.department;
+      delete nextServiceData.level;
+      delete nextServiceData.matric_id;
+      delete nextServiceData.username;
+      delete nextServiceData.institution_type;
+      delete nextServiceData.role;
+      delete nextServiceData.services;
+
+      if (isPlainObject(body.settings)) nextServiceData.settings = {...(isPlainObject(existing.settings) ? existing.settings : {}), ...body.settings};
       if (isPlainObject(body.service_setup)) {
         const previous = isPlainObject(existing.service_setup) ? existing.service_setup : {};
         const merged: Record<string, unknown> = {...previous};
@@ -880,100 +889,53 @@ export function createApiApp(): express.Express {
           const oldValue = previous[key];
           merged[key] = isPlainObject(oldValue) && isPlainObject(value) ? {...oldValue, ...value} : value;
         }
-        next.service_setup = merged;
+        nextServiceData.service_setup = merged;
       }
-      const {error: saveError} = await supabaseAdmin.from('service_accounts').update({profile_data: next, updated_at: new Date().toISOString()}).eq('user_id', authUser.id).eq('service', service);
-      if (saveError) { res.status(500).json({error: 'Could not save service profile.'}); return; }
 
-      const fieldLabels: Array<[string, string]> = [
-        ['full_name', 'Full name'], ['username', 'Username'], ['institution', 'Institution'],
-        ['institution_type', 'Institution type'], ['department', 'Academic department'],
-        ['level', 'Academic level'], ['matric_id', 'Matriculation / Student ID'],
-        ['service_setup', 'Service details'], ['settings', 'Preferences'],
-      ];
-      const changedFields = fieldLabels.filter(([field]) => JSON.stringify(existing[field] ?? null) !== JSON.stringify(next[field] ?? null)).map(([, label]) => label);
+      const studentUpdate: Record<string, unknown> = {user_id: authUser.id, updated_at: new Date().toISOString()};
+      const textFields: Array<[string, number]> = [['full_name', 140], ['institution', 180], ['department', 140], ['level', 60], ['matric_id', 80]];
+      for (const [field, max] of textFields) if (typeof body[field] === 'string') studentUpdate[field] = cleanText(body[field], max) || null;
+      if (!currentStudent && !studentUpdate.full_name) studentUpdate.full_name = authUser.fullName || 'Student';
+      if (authUser.avatarUrl && !currentStudent?.avatar_url) studentUpdate.avatar_url = authUser.avatarUrl;
+
+      const [{error: saveServiceError}, {error: saveStudentError}] = await Promise.all([
+        supabaseAdmin.from('service_accounts').update({profile_data: nextServiceData, updated_at: new Date().toISOString()}).eq('user_id', authUser.id).eq('service', service),
+        supabaseAdmin.from('profiles').upsert(studentUpdate, {onConflict: 'user_id'}),
+      ]);
+      if (saveServiceError || saveStudentError) { res.status(500).json({error: 'Could not save your profile. Please try again.'}); return; }
+
+      const changedFields: string[] = [];
+      for (const [field, label] of [['full_name', 'Full name'], ['institution', 'Institution'], ['department', 'Academic department'], ['level', 'Academic level'], ['matric_id', 'Matriculation / Student ID']] as Array<[string, string]>) {
+        if (Object.prototype.hasOwnProperty.call(studentUpdate, field) && JSON.stringify((currentStudent as Record<string, unknown> | null)?.[field] ?? null) !== JSON.stringify(studentUpdate[field] ?? null)) changedFields.push(label);
+      }
+      if (JSON.stringify(existing.service_setup ?? null) !== JSON.stringify(nextServiceData.service_setup ?? null)) changedFields.push('Service details');
+      if (JSON.stringify(existing.settings ?? null) !== JSON.stringify(nextServiceData.settings ?? null)) changedFields.push('Preferences');
+
       let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
       if (changedFields.length > 0 && authUser.email) {
         const diffHash = createHash('sha256').update(`${authUser.id}|${service}|${changedFields.join(',')}|${Math.floor(Date.now() / 60_000)}`).digest('hex').slice(0, 24);
-        const tpl = buildProfileUpdatedEmail({fullName: String(next.full_name || authUser.fullName || 'Student'), changedFields, updatedAt: new Date()});
+        const tpl = buildProfileUpdatedEmail({fullName: String(studentUpdate.full_name || currentStudent?.full_name || authUser.fullName || 'Student'), changedFields, updatedAt: new Date()});
         const mailRes = await sendTransactionalEmail({
           supabaseAdmin, userId: authUser.id, to: authUser.email, emailType: 'profile_updated',
           idempotencyKey: `profile-upd:${diffHash}`, subject: tpl.subject, html: tpl.html, text: tpl.text,
         });
         emailNotification = {sent: mailRes.sent, status: mailRes.status};
       }
-      const resolved = await resolveProfileAvatarUrl(supabaseAdmin, {...next, user_id: authUser.id});
-      res.status(200).json({profile: resolved || {...next, user_id: authUser.id}, changedFields, emailNotification});
-    } catch { res.status(500).json({error: 'Could not save service profile.'}); }
+      const mergedProfile = {...(currentStudent || {}), ...studentUpdate, ...nextServiceData, user_id: authUser.id, email: authUser.email, services: [service]};
+      const resolved = await resolveProfileAvatarUrl(supabaseAdmin, mergedProfile);
+      res.status(200).json({profile: resolved || mergedProfile, changedFields, emailNotification});
+    } catch { res.status(500).json({error: 'Could not save your profile.'}); }
   });
 
-  // Self-service account deletion (requires server-side SUPABASE_SECRET_KEY)
-  app.delete(
-    '/api/account',
-    requireSupabaseSession,
-    async (req: AuthenticatedRequest, res: Response) => {
-      res.setHeader('Cache-Control', 'no-store');
-      const authUser = req.authUser;
-      if (!authUser) {
-        res.status(401).json({error: 'Authentication required.'});
-        return;
-      }
-
-      const supabaseAdmin = getSupabaseAdmin();
-      if (!supabaseAdmin) {
-        res.status(503).json({
-          error: 'Account deletion service is not configured yet.',
-        });
-        return;
-      }
-
-      try {
-        // Best-effort cleanup of user-owned objects in private Storage buckets
-        const {data: userFiles} = await supabaseAdmin
-          .from('workspace_files')
-          .select('bucket_name, storage_path')
-          .eq('user_id', authUser.id);
-        if (Array.isArray(userFiles) && userFiles.length > 0) {
-          const byBucket = new Map<string, string[]>();
-          for (const f of userFiles) {
-            const b = String(f.bucket_name || '');
-            const p = String(f.storage_path || '');
-            if (b && p.startsWith(`${authUser.id}/`)) {
-              const list = byBucket.get(b) || [];
-              list.push(p);
-              byBucket.set(b, list);
-            }
-          }
-          for (const [bucket, paths] of byBucket.entries()) {
-            try {
-              await supabaseAdmin.storage.from(bucket).remove(paths);
-            } catch {
-              // Non-fatal during account deletion
-            }
-          }
-        }
-
-        const {error: dbErr} = await supabaseAdmin
-          .from('profiles')
-          .delete()
-          .eq('user_id', authUser.id);
-        if (dbErr) {
-          res.status(500).json({error: 'Could not remove account records.'});
-          return;
-        }
-
-        const {error: authErr} = await supabaseAdmin.auth.admin.deleteUser(authUser.id);
-        if (authErr) {
-          res.status(500).json({error: 'Could not delete authentication account.'});
-          return;
-        }
-
-        res.status(200).json({deleted: true});
-      } catch {
-        res.status(500).json({error: 'Could not complete account deletion.'});
-      }
-    },
-  );
+  // Account deletion is handled manually by KOLEVO support.
+  // Never expose self-service deletion to student accounts.
+  app.delete('/api/account', requireSupabaseSession, (_req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(410).json({
+      error: 'Account deletion is handled by KOLEVO support. Contact us on WhatsApp at +234 815 588 7584.',
+      contactUrl: 'https://wa.me/2348155887584',
+    });
+  });
 
   // ------------------------------------------------------------------------
   // 3. Authenticated Workspace Cloud Sync (optional persistence via Supabase)
@@ -1170,44 +1132,6 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.delete('/api/ai/conversations/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = req.authUser;
-    const convId = String(req.params.id || '').trim();
-    if (!authUser) {
-      res.status(401).json({error: 'Authentication required.'});
-      return;
-    }
-    if (!UUID_RE.test(convId)) {
-      res.status(400).json({error: 'Invalid conversation ID.'});
-      return;
-    }
-    const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin) {
-      res.status(200).json({deleted: true, persistence: 'local'});
-      return;
-    }
-    try {
-      const {error} = await supabaseAdmin
-        .from('ai_conversations')
-        .delete()
-        .eq('id', convId)
-        .eq('user_id', authUser.id)
-        .eq('service', cleanText(req.query.service, 20).toLowerCase() || 'siwes');
-      if (error) {
-        if (isMissingTableError(error)) {
-          res.status(200).json({deleted: true, persistence: 'local'});
-          return;
-        }
-        res.status(500).json({error: 'Could not delete conversation.'});
-        return;
-      }
-      res.status(200).json({deleted: true, persistence: 'supabase'});
-    } catch {
-      res.status(500).json({error: 'Could not delete conversation.'});
-    }
-  });
-
   app.post('/api/ai/stream', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
@@ -1265,7 +1189,7 @@ export function createApiApp(): express.Express {
 
     const activeModel = getAiModel();
     const deepResearchRequested = false; // Full Deep Research uses a separate durable background-job workflow; do not run it inside this request stream.
-    const useGoogleSearch = deepResearchRequested || mode === 'research' || (mode === 'assistant' && /\b(research|deep research|comprehensive research|latest|current|up.to.date|recent|today|compare sources|cite sources|references|according to|verify|fact.check|market trends|current standards)\b/i.test(prompt));
+    const useGoogleSearch = deepResearchRequested || mode === 'research' || (mode === 'assistant' && /\b(research|look up|search for|find sources|sources|citations|references|latest|current|up.to.date|recent|today|this week|this year|news|price|pricing|release date|version|compare|verify|fact.check|market trends|current standards|who is|what happened|when did|where can i)\b/i.test(prompt));
     const systemInstruction = buildAiSystemInstruction(mode, workspaceJson);
 
     // Prepare SSE stream (no-transform prevents proxy compression/buffering)
@@ -1688,26 +1612,10 @@ export function createApiApp(): express.Express {
               .from('profiles')
               .insert({
                 user_id: authUser.id,
-                email: authUser.email || null,
                 full_name: authUser.fullName || 'Student',
-                role: 'student',
                 avatar_url: avatarReference,
               });
             profileCommitError = insertProfileError;
-          }
-
-          if (!profileCommitError) {
-            const {data: serviceRows} = await supabaseAdmin
-              .from('service_accounts')
-              .select('service, profile_data')
-              .eq('user_id', authUser.id);
-            for (const serviceRow of Array.isArray(serviceRows) ? serviceRows : []) {
-              const currentData = isPlainObject(serviceRow.profile_data) ? serviceRow.profile_data : {};
-              await supabaseAdmin.from('service_accounts').update({
-                profile_data: {...currentData, avatar_url: avatarReference},
-                updated_at: new Date().toISOString(),
-              }).eq('user_id', authUser.id).eq('service', serviceRow.service);
-            }
           }
 
           if (profileCommitError) {
@@ -1993,14 +1901,6 @@ export function createApiApp(): express.Express {
             .from('profiles')
             .update({avatar_url: authUser.avatarUrl || null, updated_at: new Date().toISOString()})
             .eq('user_id', authUser.id);
-          const {data: serviceRows} = await supabaseAdmin.from('service_accounts').select('service, profile_data').eq('user_id', authUser.id);
-          for (const serviceRow of Array.isArray(serviceRows) ? serviceRows : []) {
-            const currentData = isPlainObject(serviceRow.profile_data) ? serviceRow.profile_data : {};
-            await supabaseAdmin.from('service_accounts').update({
-              profile_data: {...currentData, avatar_url: authUser.avatarUrl || null},
-              updated_at: new Date().toISOString(),
-            }).eq('user_id', authUser.id).eq('service', serviceRow.service);
-          }
         }
 
         res.status(200).json({deleted: true, id: fileId});

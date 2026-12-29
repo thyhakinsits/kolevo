@@ -84,14 +84,4 @@ drop index if exists public.ai_conversations_user_updated_idx;
 create index if not exists ai_conversations_user_service_updated_idx
   on public.ai_conversations (user_id, service, updated_at desc);
 
--- Permit the service-created confirmation notification in the existing email log.
-alter table public.email_notifications
-  drop constraint if exists email_notifications_email_type_check;
-alter table public.email_notifications
-  add constraint email_notifications_email_type_check
-  check (email_type in (
-    'welcome', 'profile_updated', 'password_changed',
-    'email_change_requested', 'security_notice', 'service_created'
-  ));
-
 commit;

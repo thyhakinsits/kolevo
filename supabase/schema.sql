@@ -10,19 +10,12 @@
 
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  email text,
   full_name text not null default 'Student',
-  username text,
   avatar_url text,
-  role text not null default 'student' check (role in ('student')),
   institution text,
-  institution_type text,
   department text,
   level text,
   matric_id text,
-  services text[] not null default array['siwes']::text[],
-  service_setup jsonb not null default '{}'::jsonb,
-  settings jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -44,28 +37,22 @@ create policy "profiles_select_own"
   to authenticated
   using (user_id = (select auth.uid()));
 
--- Users can create only their own least-privilege student profile
+-- Users can create only their own student profile
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"
   on public.profiles
   for insert
   to authenticated
-  with check (
-    user_id = (select auth.uid())
-    and role = 'student'
-  );
+  with check (user_id = (select auth.uid()));
 
--- Users can update only their own profile and cannot change ownership or role
+-- Users can update only their own student profile
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles
   for update
   to authenticated
   using (user_id = (select auth.uid()))
-  with check (
-    user_id = (select auth.uid())
-    and role = 'student'
-  );
+  with check (user_id = (select auth.uid()));
 
 -- Auto-create a student profile when a new Supabase Auth user signs up.
 -- Preserves any existing profile fields if already present.
@@ -80,58 +67,30 @@ declare
   derived_name text := coalesce(
     nullif(trim(meta ->> 'full_name'), ''),
     nullif(trim(meta ->> 'name'), ''),
-    nullif(trim(meta ->> 'username'), ''),
     split_part(coalesce(new.email, ''), '@', 1),
     'Student'
   );
   derived_avatar text := nullif(trim(coalesce(meta ->> 'avatar_url', meta ->> 'picture', '')), '');
   derived_academic jsonb := case when jsonb_typeof(meta -> 'academic') = 'object' then meta -> 'academic' else '{}'::jsonb end;
-  derived_services text[] := array['siwes']::text[];
 begin
-  if jsonb_typeof(meta -> 'services') = 'array' then
-    select coalesce(array_agg(distinct s), array['siwes']::text[])
-      into derived_services
-    from (
-      select lower(trim(value)) as s
-      from jsonb_array_elements_text(meta -> 'services')
-    ) filtered
-    where s in ('siwes', 'swep', 'projects');
-
-    if coalesce(array_length(derived_services, 1), 0) = 0 then
-      derived_services := array['siwes']::text[];
-    end if;
-  end if;
-
   insert into public.profiles (
     user_id,
-    email,
     full_name,
-    username,
     avatar_url,
-    role,
     institution,
-    institution_type,
     department,
     level,
     matric_id,
-    services,
-    service_setup,
     updated_at
   )
   values (
     new.id,
-    new.email,
     derived_name,
-    nullif(trim(coalesce(meta ->> 'username', '')), ''),
     derived_avatar,
-    'student',
     nullif(trim(coalesce(derived_academic ->> 'institution', '')), ''),
-    nullif(trim(coalesce(derived_academic ->> 'institutionType', '')), ''),
     nullif(trim(coalesce(derived_academic ->> 'department', '')), ''),
     nullif(trim(coalesce(derived_academic ->> 'level', '')), ''),
     nullif(trim(coalesce(derived_academic ->> 'matricId', '')), ''),
-    derived_services,
-    case when jsonb_typeof(meta -> 'serviceSetup') = 'object' then meta -> 'serviceSetup' else '{}'::jsonb end,
     now()
   )
   on conflict (user_id) do nothing;
@@ -171,6 +130,29 @@ create policy service_accounts_delete_own on public.service_accounts for delete 
 -- Direct client DELETE is intentionally not granted; account deletions run
 -- exclusively via the authenticated server endpoint DELETE /api/account.
 
+-- A single, readable row per student service account for the Supabase Table Editor.
+create or replace view public.student_accounts
+with (security_invoker = true)
+as
+select
+  p.user_id,
+  p.full_name as student_name,
+  p.avatar_url,
+  p.matric_id,
+  p.institution,
+  p.department,
+  p.level,
+  sa.service as service_type,
+  coalesce(sa.profile_data, '{}'::jsonb) as service_details,
+  p.created_at,
+  p.updated_at
+from public.profiles p
+left join public.service_accounts sa on sa.user_id = p.user_id;
+
+revoke all on public.student_accounts from anon;
+revoke all on public.student_accounts from public;
+grant select on public.student_accounts to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- KOLEVO AI Persistence & Workspace Snapshots (strict user ownership RLS)
 -- ---------------------------------------------------------------------------
@@ -200,7 +182,7 @@ alter table public.ai_conversations enable row level security;
 alter table public.ai_conversations force row level security;
 revoke all on public.ai_conversations from anon;
 revoke all on public.ai_conversations from public;
-grant select, insert, update, delete on public.ai_conversations to authenticated;
+grant select, insert, update on public.ai_conversations to authenticated;
 
 drop policy if exists "ai_conversations_select_own" on public.ai_conversations;
 create policy "ai_conversations_select_own" on public.ai_conversations for select to authenticated using (user_id = (select auth.uid()));
@@ -208,9 +190,6 @@ drop policy if exists "ai_conversations_insert_own" on public.ai_conversations;
 create policy "ai_conversations_insert_own" on public.ai_conversations for insert to authenticated with check (user_id = (select auth.uid()));
 drop policy if exists "ai_conversations_update_own" on public.ai_conversations;
 create policy "ai_conversations_update_own" on public.ai_conversations for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-drop policy if exists "ai_conversations_delete_own" on public.ai_conversations;
-create policy "ai_conversations_delete_own" on public.ai_conversations for delete to authenticated using (user_id = (select auth.uid()));
-
 create table if not exists public.ai_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.ai_conversations (id) on delete cascade,
@@ -228,7 +207,7 @@ alter table public.ai_messages enable row level security;
 alter table public.ai_messages force row level security;
 revoke all on public.ai_messages from anon;
 revoke all on public.ai_messages from public;
-grant select, insert, delete on public.ai_messages to authenticated;
+grant select, insert on public.ai_messages to authenticated;
 
 drop policy if exists "ai_messages_select_own" on public.ai_messages;
 create policy "ai_messages_select_own" on public.ai_messages for select to authenticated using (user_id = (select auth.uid()));
@@ -237,9 +216,6 @@ create policy "ai_messages_insert_own" on public.ai_messages for insert to authe
   user_id = (select auth.uid())
   and exists (select 1 from public.ai_conversations c where c.id = conversation_id and c.user_id = (select auth.uid()))
 );
-drop policy if exists "ai_messages_delete_own" on public.ai_messages;
-create policy "ai_messages_delete_own" on public.ai_messages for delete to authenticated using (user_id = (select auth.uid()));
-
 create table if not exists public.user_workspaces (
   user_id uuid not null references auth.users (id) on delete cascade,
   service text not null default 'siwes' check (service in ('siwes', 'swep', 'projects')),
@@ -343,24 +319,8 @@ create policy "saved_diagrams_update_own" on public.saved_diagrams for update to
 drop policy if exists "saved_diagrams_delete_own" on public.saved_diagrams;
 create policy "saved_diagrams_delete_own" on public.saved_diagrams for delete to authenticated using (user_id = (select auth.uid()));
 
-create table if not exists public.email_notifications (
-  id uuid primary key default gen_random_uuid(),
-  idempotency_key text not null unique,
-  user_id uuid references auth.users (id) on delete set null,
-  email_type text not null check (email_type in ('welcome', 'profile_updated', 'password_changed', 'email_change_requested', 'security_notice', 'service_created')),
-  status text not null check (status in ('pending', 'sent', 'failed', 'skipped_unconfigured')),
-  provider text not null default 'resend',
-  provider_message_id text,
-  error_summary text,
-  created_at timestamptz not null default now()
-);
-
-alter table public.email_notifications enable row level security;
-alter table public.email_notifications force row level security;
-revoke all on public.email_notifications from anon;
-revoke all on public.email_notifications from public;
-revoke all on public.email_notifications from authenticated;
-
+-- Transactional email delivery is handled by the application provider.
+-- No email notification log table is required for the current product scope.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('kolevo-avatars', 'kolevo-avatars', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/gif']),

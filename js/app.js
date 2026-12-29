@@ -268,7 +268,7 @@
                 html +=
                     '<button class="inst-option inst-custom-option" type="button" role="option" data-inst-custom="true">' +
                     '<span class="inst-option-name">Use &ldquo;' + esc(rawTrim) + '&rdquo;</span>' +
-                    '<span class="inst-option-meta">Enter manually &mdash; choose your institution type below</span>' +
+                    '<span class="inst-option-meta">Enter manually</span>' +
                     "</button>";
             }
 
@@ -643,8 +643,7 @@
         if (!acad || typeof acad !== "object") return false;
         return Boolean(
             String(acad.institution || "").trim() &&
-            String(acad.institutionType || acad.institution_type || "").trim() &&
-            String(acad.department || "").trim() &&
+             String(acad.department || "").trim() &&
             String(acad.level || "").trim() &&
             String(acad.matricId || acad.matric_id || "").trim()
         );
@@ -861,7 +860,6 @@
                     { id: "ch4", title: "Chapter 4 · Challenges & Recommendations", content: "", updatedAt: "" },
                 ],
                 reminders: [
-                    { id: uid("rm"), title: "Submit Week 2 logbook for supervisor signature", due: "2026-03-20", done: false },
                     { id: uid("rm"), title: "Record audio summary of Week 2 relay checks", due: "2026-03-22", done: false },
                 ],
             },
@@ -1059,6 +1057,20 @@
             if (["siwes", "swep", "projects"].indexOf(requestedService) !== -1) serviceInput.value = requestedService;
         }
         const rememberInput = document.getElementById("login-remember");
+        const rememberOptions = document.querySelectorAll('input[name="remember"]');
+        if (auth && typeof auth.getRememberMe === "function") {
+            const savedChoice = auth.getRememberMe() ? "yes" : "no";
+            rememberOptions.forEach(function(option) { option.checked = option.value === savedChoice; });
+        }
+        const isRememberSelected = function() {
+            const selected = document.querySelector('input[name="remember"]:checked');
+            return !selected || selected.value === "yes";
+        };
+        const applyRememberChoice = function() {
+            if (auth && typeof auth.setRememberMe === "function") auth.setRememberMe(isRememberSelected());
+        };
+        rememberOptions.forEach(function(option) { option.addEventListener("change", applyRememberChoice); });
+        applyRememberChoice();
         const submitBtn = document.getElementById("login-submit");
         const forgotBtn = document.getElementById("forgot-password-btn");
         const sampleBtn = document.getElementById("login-sample-btn");
@@ -1084,7 +1096,7 @@
             wrap.innerHTML =
                 '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Choose a new password for your KOLEVO account.</p>' +
                 '<form class="modal-form" id="recovery-pw-form">' +
-                '<div class="field"><label class="field-label" for="rec-newpw">New password</label><input class="input" id="rec-newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /></div>' +
+                '<div class="field"><label class="field-label" for="rec-newpw">New password</label><input class="input" id="rec-newpw" type="password" autocomplete="new-password" placeholder="Enter a new password" required /></div>' +
                 '<div class="field"><label class="field-label" for="rec-confirmpw">Confirm new password</label><input class="input" id="rec-confirmpw" type="password" autocomplete="new-password" placeholder="Re-enter new password" required /><span class="field-error" id="rec-err" hidden></span></div>' +
                 '<div class="modal-footer"><button class="btn btn-primary" id="rec-submit" type="submit">Update password</button></div></form>';
             const modal = openModal({ title: "Set new password", content: wrap });
@@ -1096,11 +1108,6 @@
                 errEl.hidden = true;
                 const np = wrap.querySelector("#rec-newpw").value;
                 const cf = wrap.querySelector("#rec-confirmpw").value;
-                if (np.length < 8) {
-                    errEl.textContent = "New password must be at least 8 characters.";
-                    errEl.hidden = false;
-                    return;
-                }
                 if (np !== cf) {
                     errEl.textContent = "New passwords do not match.";
                     errEl.hidden = false;
@@ -1156,7 +1163,7 @@
                     if (result && result.status === "complete") {
                         modal.close();
                         toast("Email verified successfully. Opening your workspace.", "success");
-                        await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked, serviceInput && serviceInput.value);
+                        await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
                         return;
                     }
                     errorEl.textContent = "Your email was verified, but no sign-in session was returned. Please sign in again.";
@@ -1200,7 +1207,7 @@
                     googleSlot.classList.toggle("is-busy", Boolean(busy));
                 },
                 onSuccess: async function() {
-                    await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
+                    await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
                 },
                 onError: function(err) {
                     showLoginError(auth.formatAuthError(err));
@@ -1242,7 +1249,7 @@
                         return;
                     }
                     if (cb.handled && cb.authenticated) {
-                        await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
+                        await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
                         return;
                     }
                 } catch (err) {
@@ -1253,10 +1260,8 @@
                     openRecoveryPasswordModal();
                     return;
                 }
-                if (auth.isAuthenticated()) {
-                    await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
-                    return;
-                }
+                // Existing sessions must not bypass the login screen. Only explicit login
+                // actions or a verified OAuth callback above may open the workspace.
                 await mountLoginGoogleButton();
             });
         }
@@ -1326,7 +1331,7 @@
             try {
                 const result = await auth.signIn({ email: email, password: password });
                 if (result.status === "complete") {
-                    await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked, serviceInput && serviceInput.value);
+                    await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
                     return;
                 }
                 window.KOLEVO_UI.setButtonLoading(submitBtn, false);
@@ -1341,8 +1346,11 @@
             }
         });
 
-        forgotBtn.addEventListener("click", function() {
+        forgotBtn.addEventListener("click", async function() {
             const wrap = document.createElement("div");
+            if (auth && typeof auth.init === "function") {
+                try { await auth.init(); } catch (_err) { /* configuration check below displays the actionable message */ }
+            }
             if (!auth || !auth.isSupabaseConfigured()) {
                 wrap.innerHTML =
                     '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Password reset sends a six-digit recovery code through KOLEVO email.</p>' +
@@ -1358,7 +1366,7 @@
                 '<div id="fg-sent-notice" class="notice notice--success" hidden></div>' +
                 '<div id="fg-reset-fields" hidden>' +
                 '<div class="field"><label class="field-label" for="fg-code">Six-digit recovery code</label><input class="input mono" id="fg-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code" /></div>' +
-                '<div class="field"><label class="field-label" for="fg-newpw">New password</label><input class="input" id="fg-newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters" /></div>' +
+                '<div class="field"><label class="field-label" for="fg-newpw">New password</label><input class="input" id="fg-newpw" type="password" autocomplete="new-password" placeholder="Enter a new password" /></div>' +
                 '<div class="field"><label class="field-label" for="fg-confirmpw">Confirm new password</label><input class="input" id="fg-confirmpw" type="password" autocomplete="new-password" placeholder="Re-enter new password" /></div>' +
                 '<button class="auth-link-btn" id="fg-resend" type="button">Resend recovery code</button>' +
                 '</div>' +
@@ -1414,9 +1422,6 @@
                         if (!/^\d{6}$/.test(code)) {
                             throw new Error("Enter the six-digit recovery code from your email.");
                         }
-                        if (newPw.length < 8) {
-                            throw new Error("New password must be at least 8 characters.");
-                        }
                         if (newPw !== confirmPw) {
                             throw new Error("New passwords do not match.");
                         }
@@ -1428,7 +1433,7 @@
                         modal.close();
                         if (res.status === "complete") {
                             toast("Password updated successfully. Continuing to KOLEVO.", "success");
-                            await routeAuthenticatedUser(auth, true, serviceInput && serviceInput.value);
+                            await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
                             return;
                         }
                         toast("Password updated. Please sign in with your new password.", "success");
@@ -1609,10 +1614,7 @@
             });
         }
 
-        mountInstitutionCombobox(
-            document.getElementById("reg-institution"),
-            document.getElementById("reg-inst-type")
-        );
+        mountInstitutionCombobox(document.getElementById("reg-institution"), null);
 
         function hydrateDraftFromProfile(user, profile) {
             activeUser = user || activeUser;
@@ -1623,7 +1625,6 @@
 
             draft.account.fullName = p.full_name || (activeUser && activeUser.fullName) || draft.account.fullName || "";
             draft.account.email = p.email || (activeUser && activeUser.email) || draft.account.email || "";
-            draft.account.username = p.username || (activeUser && activeUser.username) || draft.account.username || "";
 
             const primary = getPrimaryServiceKey(p.services);
             const profileHasExplicitService = Boolean(primary && (st.serviceSelected === true || String(p.institution || "").trim()));
@@ -1650,12 +1651,10 @@
             });
 
             const instInput = document.getElementById("reg-institution");
-            const instTypeInput = document.getElementById("reg-inst-type");
             const deptInput = document.getElementById("reg-department");
             const levelInput = document.getElementById("reg-level");
             const matricInput = document.getElementById("reg-matric");
             if (instInput) instInput.value = draft.academic.institution;
-            if (instTypeInput) instTypeInput.value = draft.academic.institutionType;
             if (deptInput) deptInput.value = draft.academic.department;
             if (levelInput) levelInput.value = draft.academic.level;
             if (matricInput) matricInput.value = draft.academic.matricId;
@@ -1679,7 +1678,6 @@
                 settings: mergedSettings,
             };
             if (draft.academic.institution) payload.institution = draft.academic.institution;
-            if (draft.academic.institutionType) payload.institution_type = draft.academic.institutionType;
             if (draft.academic.department) payload.department = draft.academic.department;
             if (draft.academic.level) payload.level = draft.academic.level;
             if (draft.academic.matricId) payload.matric_id = draft.academic.matricId;
@@ -1867,7 +1865,6 @@
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Full name</span><span class="summary-value">' + esc(draft.account.fullName) + "</span></div>" +
                 '<div><span class="summary-label">Email</span><span class="summary-value">' + esc(draft.account.email) + "</span></div>" +
-                (draft.account.username ? '<div><span class="summary-label">Username</span><span class="summary-value">' + esc(draft.account.username) + "</span></div>" : "") +
                 "</div></div>" +
                 '<div class="summary-section">' +
                 '<div class="summary-section-head"><span class="summary-section-title">Selected service</span><button class="auth-link-btn" type="button" data-edit-step="2">Edit</button></div>' +
@@ -1876,7 +1873,6 @@
                 '<div class="summary-section-head"><span class="summary-section-title">Academic profile</span><button class="auth-link-btn" type="button" data-edit-step="3">Edit</button></div>' +
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Institution</span><span class="summary-value">' + esc(draft.academic.institution) + "</span></div>" +
-                '<div><span class="summary-label">Type</span><span class="summary-value">' + esc(draft.academic.institutionType) + "</span></div>" +
                 '<div><span class="summary-label">Academic department</span><span class="summary-value">' + esc(draft.academic.department) + "</span></div>" +
                 '<div><span class="summary-label">Level</span><span class="summary-value">' + esc(draft.academic.level) + "</span></div>" +
                 '<div><span class="summary-label">Student ID</span><span class="summary-value mono">' + esc(draft.academic.matricId) + "</span></div>" +
@@ -1969,7 +1965,6 @@
             if (step === 1) {
                 draft.account.fullName = document.getElementById("reg-fullname").value.trim();
                 draft.account.email = document.getElementById("reg-email").value.trim();
-                draft.account.username = document.getElementById("reg-username").value.trim();
                 draft.account.password = document.getElementById("reg-password").value;
                 draft.account.confirmPassword = document.getElementById("reg-confirm").value;
 
@@ -1979,14 +1974,6 @@
                 }
                 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account.email)) {
                     setError("reg-email", "Enter a valid email address.");
-                    ok = false;
-                }
-                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(draft.account.username)) {
-                    setError("reg-username", "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).");
-                    ok = false;
-                }
-                if (draft.account.password.length < 8) {
-                    setError("reg-password", "Password must be at least 8 characters.");
                     ok = false;
                 }
                 if (draft.account.confirmPassword !== draft.account.password) {
@@ -2006,17 +1993,12 @@
             }
             if (step === 3) {
                 draft.academic.institution = document.getElementById("reg-institution").value.trim();
-                draft.academic.institutionType = document.getElementById("reg-inst-type").value;
                 draft.academic.department = document.getElementById("reg-department").value.trim();
                 draft.academic.level = document.getElementById("reg-level").value;
                 draft.academic.matricId = document.getElementById("reg-matric").value.trim();
 
                 if (!draft.academic.institution) {
                     setError("reg-institution", "Please select or type your institution.");
-                    ok = false;
-                }
-                if (!draft.academic.institutionType) {
-                    setError("reg-inst-type", "Choose your institution type.");
                     ok = false;
                 }
                 if (!draft.academic.department) {
@@ -2469,9 +2451,7 @@
             return {
                 service: primary,
                 full_name: curState.account && curState.account.fullName ? curState.account.fullName : "",
-                username: curState.account && curState.account.username ? curState.account.username : "",
-                institution: curState.academic && curState.academic.institution ? curState.academic.institution : "",
-                institution_type: curState.academic && curState.academic.institutionType ? curState.academic.institutionType : "",
+                    institution: curState.academic && curState.academic.institution ? curState.academic.institution : "",
                 department: curState.academic && curState.academic.department ? curState.academic.department : "",
                 level: curState.academic && curState.academic.level ? curState.academic.level : "",
                 matric_id: curState.academic && curState.academic.matricId ? curState.academic.matricId : "",
@@ -4201,6 +4181,7 @@
                 out = out.replace(/`([^`\n]+)`/g, function(_m, c) { return "<code>" + c + "</code>"; });
                 // Bold
                 out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+                out = out.replace(/\*\*/g, "");
                 // Markdown links [label](url) — strictly http/https only
                 out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, function(_m, label, url) {
                     return isSafeHttpLink(url) ?
@@ -5113,7 +5094,6 @@
                     const active = c.id === aiState.conversationId;
                     return '<div class="ai-history-item' + (active ? " is-active" : "") + '" data-ai-load="' + esc(c.id) + '">' +
                         '<span class="ai-history-title" title="' + esc(c.title || "Conversation") + '">' + esc(c.title || "Conversation") + '</span>' +
-                        '<button class="ai-history-del" type="button" data-ai-del="' + esc(c.id) + '" aria-label="Delete conversation">&times;</button>' +
                         "</div>";
                 }).join("") :
                 '<p class="field-hint" style="padding: 0.85rem;">Saved conversations appear here.</p>';
@@ -5157,18 +5137,12 @@
                         }).join("") + "</ul></div>" :
                         "";
 
-                    const actions = [];
-                    if (m.text && m.text.trim()) {
-                        actions.push('<button class="btn btn-secondary btn-sm" type="button" data-ai-copy="' + idx + '">Copy text</button>');
-                    }
-
                     return (
                         '<div class="ai-msg ai-msg--assistant">' +
                         '<span class="ai-msg-role">KOLEVO AI' + (m.grounded ? " · Web grounded" : "") + '</span>' +
                         '<div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Thinking...") + "</div>" +
                         diagramHtml +
                         sourcesHtml +
-                        (actions.length ? '<div class="ai-msg-actions">' + actions.join("") + "</div>" : "") +
                         "</div>"
                     );
                 }).join("") :
@@ -5232,7 +5206,6 @@
 
             main.querySelectorAll("[data-ai-load]").forEach(function(item) {
                 item.addEventListener("click", async function(e) {
-                    if (e.target && e.target.closest("[data-ai-del]")) return;
                     const id = item.getAttribute("data-ai-load");
                     if (aiState.persistence === "supabase") {
                         const token = await getAuthBearerToken();
@@ -5261,32 +5234,6 @@
                             renderKolevoAI();
                         }
                     }
-                });
-            });
-
-            main.querySelectorAll("[data-ai-del]").forEach(function(delBtn) {
-                delBtn.addEventListener("click", async function(e) {
-                    e.stopPropagation();
-                    const id = delBtn.getAttribute("data-ai-del");
-                    if (aiState.persistence === "supabase") {
-                        const token = await getAuthBearerToken();
-                        if (token) {
-                            await fetch("./api/ai/conversations/" + encodeURIComponent(id) + "?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
-                                method: "DELETE",
-                                headers: { Authorization: "Bearer " + token },
-                            });
-                        }
-                        aiState.conversations = aiState.conversations.filter(function(c) { return c.id !== id; });
-                    } else {
-                        const next = readLocalAiConversations().filter(function(c) { return c.id !== id; });
-                        writeLocalAiConversations(next);
-                        aiState.conversations = next;
-                    }
-                    if (aiState.conversationId === id) {
-                        aiState.conversationId = null;
-                        aiState.messages = [];
-                    }
-                    renderKolevoAI();
                 });
             });
 
@@ -5357,16 +5304,6 @@
                             toast("Diagram attached to Week " + weekRec.week + ".", "success");
                         }
                     );
-                });
-            });
-
-            main.querySelectorAll("[data-ai-copy]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const msg = aiState.messages[Number(btn.getAttribute("data-ai-copy"))];
-                    if (!msg || !navigator.clipboard) return;
-                    navigator.clipboard.writeText(msg.text || "").then(function() {
-                        toast("Copied to clipboard.", "success");
-                    });
                 });
             });
 
@@ -5501,7 +5438,7 @@
             setCrumb("SWEP", "Programme Records");
             setQuickAction("Add programme record", openSwepRecordModal);
             const records = (state.data.swep.programmeRecords || []).slice().sort(function(a,b){ return String(a.week||"").localeCompare(String(b.week||""), undefined, {numeric:true}); });
-            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--blue"><div><span class="module-eyebrow">SWEP WORKSPACE</span><h1 class="view-title">Programme Records</h1><p class="view-subtitle">Document workshop rotations, practical stations, supervisors and the skills covered.</p></div><button class="btn btn-primary" id="swep-add-record" type="button">Add record</button></div>' +
+            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP WORKSPACE</span><h1 class="view-title">Programme Records</h1><p class="view-subtitle">Document workshop rotations, practical stations, supervisors and the skills covered.</p></div><button class="btn btn-primary" id="swep-add-record" type="button">Add record</button></div>' +
                 (records.length ? '<div class="panel"><div class="entry-list">' + records.map(function(r){ return '<article class="entry-row"><div class="entry-main"><p class="entry-title">'+esc(r.station||"Programme station")+'</p><p class="field-hint">'+esc(r.week||"")+' · '+esc(r.status||"Draft")+(r.supervisor?' · '+esc(r.supervisor):'')+'</p>'+(r.summary?'<p class="entry-description">'+esc(r.summary)+'</p>':'')+'</div><button class="inline-action" type="button" data-swep-edit-record="'+esc(r.id)+'">Edit</button><button class="inline-action" type="button" data-swep-del-record="'+esc(r.id)+'">Delete</button></article>'; }).join('')+'</div></div>' : renderEmpty("No programme records yet", "Add your first workshop rotation or practical station.", "Add programme record", "swep-record-empty"))+'</div>';
             const add=document.getElementById('swep-add-record'); if(add) add.addEventListener('click',openSwepRecordModal);
             const empty=document.getElementById('swep-record-empty'); if(empty) empty.addEventListener('click',openSwepRecordModal);
@@ -5541,7 +5478,7 @@
             const activities = state.data.swep.activities || [];
             const records = state.data.swep.programmeRecords || [];
             const evidence = state.data.swep.evidence || [];
-            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--blue"><div><h1 class="view-title">SWEP Report PDF</h1><p class="view-subtitle">' + esc(academic.department || "Engineering programme") + '</p></div><button class="btn btn-primary" id="swep-export-report" type="button">Download SWEP Report PDF</button></div>' +
+            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--mint"><div><h1 class="view-title">SWEP Report PDF</h1><p class="view-subtitle">' + esc(academic.department || "Engineering programme") + '</p></div><button class="btn btn-primary" id="swep-export-report" type="button">Download SWEP Report PDF</button></div>' +
                 '<div class="kpi-grid"><div class="kpi-card"><span class="kpi-label">Programme records</span><span class="kpi-value tabular">' + records.length + '</span></div><div class="kpi-card"><span class="kpi-label">Practical activities</span><span class="kpi-value tabular">' + activities.length + '</span></div><div class="kpi-card"><span class="kpi-label">Evidence files</span><span class="kpi-value tabular">' + evidence.length + '</span></div></div>' +
                 '<div class="panel"><div class="panel-head"><h2 class="panel-title">Report contents</h2></div><div class="panel-body"><div class="entry-list"><div class="entry-row"><div class="entry-main"><p class="entry-title">Student and programme details</p><p class="field-hint">Name, institution, department, level and programme venue.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Programme records</p><p class="field-hint">Saved workshop, laboratory, field and rotation records.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Practical activities</p><p class="field-hint">Objectives, equipment, procedures, observations and recorded results.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Evidence register</p><p class="field-hint">Saved evidence titles and file details. Original files remain in the Evidence Library.</p></div></div></div></div></div></div>';
             document.getElementById("swep-export-report").addEventListener("click", function(){ exportServicePdf("swep", this); });
@@ -5552,7 +5489,7 @@
             setQuickAction("Add practical activity", openSwepActivityModal);
             const rows = (state.data.swep.activities || []).slice().sort(function(a,b){ return String(b.date||"").localeCompare(String(a.date||"")); });
             const discipline = (state.academic && state.academic.department) || "Engineering";
-            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--blue"><div><h1 class="view-title">Practical Activities</h1><p class="view-subtitle">' + esc(discipline) + '</p></div><button class="btn btn-primary" id="swep-add-activity" type="button">Add activity</button></div>' +
+            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--mint"><div><h1 class="view-title">Practical Activities</h1><p class="view-subtitle">' + esc(discipline) + '</p></div><button class="btn btn-primary" id="swep-add-activity" type="button">Add activity</button></div>' +
                 (rows.length ? '<div class="panel"><div class="entry-list">' + rows.map(function(r){
                     const detail = [r.type, r.status].filter(Boolean).join(" · ");
                     const notes = [r.objective, r.procedure, r.observations, r.results, r.notes].filter(Boolean).join(" — ");
@@ -5907,7 +5844,7 @@
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--blue"><div>' +
+                '<div class="module-header module-header--' + (isSiwes ? 'blue' : 'mint') + '"><div>' +
                 '<span class="module-eyebrow">' + esc(SERVICE_META[key].label) + '</span>' +
                 '<h1 class="view-title">' + (isSiwes ? 'SIWES Overview' : 'SWEP Dashboard') + '</h1>' +
                 '<p class="view-subtitle">' + (isSiwes ? "Track logbook progress, daily activity records, evidence, and upcoming SIWES actions." : esc((state.academic && state.academic.department) || "Engineering") + " · Track practical sessions, projects and evidence.") + "</p>" +
@@ -5918,7 +5855,7 @@
                 '<div class="overview-focus-grid" style="margin-bottom: 1.25rem;">' +
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + (isSiwes ? "Logbook activity &amp; progress" : "Programme progress") + '</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open logbook" : "View records") + "</button></div>" +
                 '<div class="panel-body" style="display: grid; gap: 1rem;">' +
-                '<div><div class="preview-progress-top"><span>' + (isSiwes ? "Weekly completion" : "Programme timeline") + '</span><span class="tabular">' + (isSiwes ? pct : (swepDuration.valid ? swepDurationPct : 0)) + '%</span></div><div class="progress-track"><div class="progress-fill progress-fill--blue" style="--progress:' + ((isSiwes ? pct : (swepDuration.valid ? swepDurationPct : 0)) / 100).toFixed(2) + '"></div></div></div>' +
+                '<div><div class="preview-progress-top"><span>' + (isSiwes ? "Weekly completion" : "Programme timeline") + '</span><span class="tabular">' + (isSiwes ? pct : (swepDuration.valid ? swepDurationPct : 0)) + '%</span></div><div class="progress-track"><div class="progress-fill ' + (isSiwes ? 'progress-fill--blue' : 'progress-fill--mint') + '" style="--progress:' + ((isSiwes ? pct : (swepDuration.valid ? swepDurationPct : 0)) / 100).toFixed(2) + '"></div></div></div>' +
                 '<div class="overview-status-list">' +
                 '<div class="overview-status-item"><div><strong>' + donePrimary + " completed · " + draftPrimary + ' in draft</strong><br/><span>' + (isSiwes ? "Weekly logbook status" : "Workshop station status") + '</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">Open</button></div>' +
                 (isSiwes ? '<div class="overview-status-item"><div><strong>' + voiceCount + ' voice recording' + (voiceCount === 1 ? "" : "s") + '</strong><br/><span>Saved with your entries</span></div><button class="inline-action" type="button" data-go="siwes-daily">Manage</button></div>' : '<div class="overview-status-item"><div><strong>' + swepCompletedSessions + ' practical sessions completed</strong><br/><span>' + swepOutstanding + ' records need completion</span></div><button class="inline-action" type="button" data-go="swep-activities">Manage</button></div>') +
@@ -7348,12 +7285,7 @@
                 '<button class="inst-clear-btn" type="button" data-inst-clear aria-label="Clear institution selection" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                 '</div><div class="inst-dropdown" id="ac-inst-listbox" role="listbox" aria-label="Institution suggestions" hidden></div></div>' +
                 "</div>" +
-                '<div class="field"><label class="field-label" for="ac-type">Institution type</label>' +
-                '<select class="select" id="ac-type" required>' +
-                '<option value="">Select type</option>' + ["University", "Polytechnic", "College of Education", "Monotechnic / Technical Institute", "Other"].map(function(t) {
-                    return '<option value="' + esc(t) + '"' + (a.institutionType === t ? " selected" : "") + ">" + esc(t) + "</option>";
-                }).join("") +
-                "</select></div></div>" +
+                "</div>" +
                 '<div class="form-grid-3">' +
                 '<div class="field"><label class="field-label" for="ac-dept">Academic department</label><input class="input" id="ac-dept" type="text" value="' + esc(a.department) + '" required /></div>' +
                 '<div class="field"><label class="field-label" for="ac-level">Academic level</label><input class="input" id="ac-level" type="text" value="' + esc(a.level) + '" required /></div>' +
@@ -7368,21 +7300,17 @@
 
             const openPlBtn = document.getElementById("ac-open-placement");
             if (openPlBtn) openPlBtn.addEventListener("click", function() { navigate("placement"); });
-            mountInstitutionCombobox(
-                document.getElementById("ac-inst"),
-                document.getElementById("ac-type")
-            );
+            mountInstitutionCombobox(document.getElementById("ac-inst"), null);
 
             document.getElementById("ac-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
                 const btn = document.getElementById("ac-save-btn");
                 const status = document.getElementById("ac-save-status");
                 const nextInst = document.getElementById("ac-inst").value.trim();
-                const nextType = document.getElementById("ac-type").value.trim();
-                const nextDept = document.getElementById("ac-dept").value.trim();
+                 const nextDept = document.getElementById("ac-dept").value.trim();
                 const nextLevel = document.getElementById("ac-level").value.trim();
                 const nextMatric = document.getElementById("ac-matric").value.trim();
-                if (!nextInst || !nextType || !nextDept || !nextLevel || !nextMatric) {
+                if (!nextInst || !nextDept || !nextLevel || !nextMatric) {
                     setSaveStatus(status, "error", "Complete all academic fields.");
                     toast("Complete all academic setup fields before saving.", "error");
                     return;
@@ -7393,7 +7321,6 @@
                 setSaveStatus(status, "saving", "Saving changes...");
                 try {
                     state.academic.institution = nextInst;
-                    state.academic.institutionType = nextType;
                     state.academic.department = nextDept;
                     state.academic.level = nextLevel;
                     state.academic.matricId = nextMatric;
@@ -7782,10 +7709,7 @@
                 '<div class="upload-feedback" id="set-photo-feedback" hidden></div></div></div>' +
                 '<form class="auth-form" id="set-profile-form" novalidate>' +
                 '<div class="field"><label class="field-label" for="set-name">Full name</label><input class="input" id="set-name" type="text" value="' + esc(state.account.fullName || "") + '" required /></div>' +
-                '<div class="form-grid-2">' +
                 '<div class="field"><label class="field-label" for="set-email">Email address</label><input class="input" id="set-email" type="email" value="' + esc(state.account.email || "") + '"' + (authUser ? " readonly" : " required") + " /></div>" +
-                '<div class="field"><label class="field-label" for="set-user">Username</label><input class="input" id="set-user" type="text" maxlength="32" spellcheck="false" value="' + esc(state.account.username || "") + '" required /></div>' +
-                "</div>" +
                 '<div id="set-profile-err" class="field-error" hidden></div>' +
                 '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><button class="btn btn-primary btn-sm" type="submit" id="set-profile-save">Save personal info</button><span class="save-status" id="set-profile-status" hidden></span></div>' +
                 "</form></div></section>" +
@@ -7796,7 +7720,7 @@
                     '<p class="field-hint">Your account currently uses Google sign-in. You can set a password below to enable email/password sign-in too.</p>' :
                     '<div class="field"><label class="field-label" for="set-pw-current">Current password</label><input class="input" id="set-pw-current" type="password" autocomplete="current-password" placeholder="Enter current password" required /></div>') +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="set-pw-new">New password</label><input class="input" id="set-pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /><div class="strength-meter" id="set-pw-strength" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>' +
+                '<div class="field"><label class="field-label" for="set-pw-new">New password</label><input class="input" id="set-pw-new" type="password" autocomplete="new-password" placeholder="Enter a new password" required /><div class="strength-meter" id="set-pw-strength" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>' +
                 '<div class="field"><label class="field-label" for="set-pw-confirm">Confirm new password</label><input class="input" id="set-pw-confirm" type="password" autocomplete="new-password" placeholder="Re-enter new password" required /></div>' +
                 "</div>" +
                 '<div id="set-pw-err" class="field-error" hidden></div>' +
@@ -7819,11 +7743,11 @@
                 "</select></div></div></section>" +
                 // 4. Session, Data & Account Management
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Session &amp; account</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">' +
-                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out of your KOLEVO account or permanently delete your account.</p></div>' +
+                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out whenever you need. To request account deletion, contact KOLEVO support.</p></div>' +
                 '<div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">' +
                 '<button class="btn btn-secondary btn-sm" type="button" id="set-signout-btn">Sign out</button>' +
                 '<button class="btn btn-primary btn-sm pwa-install-btn" type="button" id="pwa-install-btn">Install to home screen</button>' +
-                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="delete-account-btn" style="color: var(--coral-700);">Delete account</button>' : "") +
+                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="request-delete-account">Request account deletion</button>' : "") +
                 "</div></div></section>" +
                 "</div></div>";
 
@@ -7948,7 +7872,6 @@
                 err.hidden = true;
                 const name = document.getElementById("set-name").value.trim();
                 const email = document.getElementById("set-email").value.trim();
-                const user = document.getElementById("set-user").value.trim();
                 if (name.length < 2) {
                     err.textContent = "Enter your full name (at least 2 characters).";
                     err.hidden = false;
@@ -7959,19 +7882,13 @@
                     err.hidden = false;
                     return;
                 }
-                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) {
-                    err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
-                    err.hidden = false;
-                    return;
-                }
                 const btn = document.getElementById("set-profile-save");
-                const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
+                const prev = { fullName: state.account.fullName, email: state.account.email };
                 window.KOLEVO_UI.setButtonLoading(btn, true);
                 setSaveStatus(status, "saving", "Saving changes...");
                 try {
                     state.account.fullName = name;
                     if (!authUser) state.account.email = email;
-                    state.account.username = user;
                     let emailHint = "";
                     if (authUser) {
                         const res = await syncProfileToServer(true);
@@ -8015,11 +7932,6 @@
                 const requireCur = Boolean(curEl);
                 if (requireCur && !cur) {
                     err.textContent = "Enter your current password.";
-                    err.hidden = false;
-                    return;
-                }
-                if (np.length < 8) {
-                    err.textContent = "New password must be at least 8 characters.";
                     err.hidden = false;
                     return;
                 }
@@ -8096,6 +8008,18 @@
                 });
             });
 
+            const deleteRequestBtn = document.getElementById("request-delete-account");
+            if (deleteRequestBtn) deleteRequestBtn.addEventListener("click", function() {
+                const contact = document.createElement("div");
+                contact.innerHTML =
+                    '<p class="field-hint" style="margin-bottom:1rem;">KOLEVO does not allow account deletion directly from the app. To request deletion, contact support and include the email address on your account.</p>' +
+                    '<div style="display:flex;flex-wrap:wrap;gap:.65rem;">' +
+                    '<a class="btn btn-primary" href="https://wa.me/2348155887584?text=Hello%20KOLEVO%2C%20I%20would%20like%20to%20request%20deletion%20of%20my%20account." target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>' +
+                    '<a class="btn btn-secondary" href="mailto:poakinosho@gmail.com?subject=KOLEVO%20Account%20Deletion%20Request">Send an email</a>' +
+                    '</div>';
+                openModal({title:"Request account deletion", content:contact});
+            });
+
             document.getElementById("set-signout-btn").addEventListener("click", async function() {
                 cleanupMedia();
                 setSessionActive(false, true);
@@ -8110,32 +8034,6 @@
                 }
                 window.location.replace("./login.html");
             });
-            const deleteAcctBtn = document.getElementById("delete-account-btn");
-            if (deleteAcctBtn && auth && authUser) {
-                deleteAcctBtn.addEventListener("click", function() {
-                    confirmAction(
-                        "Delete your KOLEVO account?",
-                        "This permanently removes your KOLEVO profile and authentication account. This action cannot be undone.",
-                        "Delete account",
-                        async function() {
-                            try {
-                                await auth.deleteAccount();
-                                localStorage.removeItem(STORAGE_KEY);
-                                ["siwes", "swep", "projects"].forEach(function(service) {
-                                    localStorage.removeItem(STORAGE_KEY + "_" + service);
-                                    localStorage.removeItem(AI_LOCAL_HISTORY_KEY + "_" + service);
-                                });
-                                localStorage.removeItem(ACTIVE_SERVICE_KEY);
-                                if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
-                                setSessionActive(false, true);
-                                window.location.replace("./index.html");
-                            } catch (err) {
-                                toast(auth.formatAuthError(err), "error");
-                            }
-                        }
-                    );
-                });
-            }
         }
 
         function renderSettingsNavBindings() {
