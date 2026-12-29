@@ -5,21 +5,9 @@
    ========================================================================== */
 
 (function() {
-    "use strict"
+    "use strict";
 
     const STORAGE_KEY = "kolevo_demo_workspace_v2";
-    const ACTIVE_SERVICE_KEY = "kolevo_active_service_v1";
-    function getActiveServiceKey() {
-        try {
-            const value = String(localStorage.getItem(ACTIVE_SERVICE_KEY) || "").trim().toLowerCase();
-            return ["siwes", "swep", "projects"].indexOf(value) !== -1 ? value : "siwes";
-        } catch (_err) { return "siwes"; }
-    }
-    function setActiveServiceKey(service) {
-        const value = String(service || "").trim().toLowerCase();
-        if (["siwes", "swep", "projects"].indexOf(value) === -1) return;
-        try { localStorage.setItem(ACTIVE_SERVICE_KEY, value); } catch (_err) { /* ignore */ }
-    }
     const SESSION_KEY = "kolevo_demo_session_v2";
     const AUDIO_DB_NAME = "kolevo_audio_store_v1";
     const AUDIO_STORE_NAME = "recordings";
@@ -268,7 +256,7 @@
                 html +=
                     '<button class="inst-option inst-custom-option" type="button" role="option" data-inst-custom="true">' +
                     '<span class="inst-option-name">Use &ldquo;' + esc(rawTrim) + '&rdquo;</span>' +
-                    '<span class="inst-option-meta">Enter manually</span>' +
+                    '<span class="inst-option-meta">Enter manually &mdash; choose your institution type below</span>' +
                     "</button>";
             }
 
@@ -373,6 +361,26 @@
         send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
         sparkles: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>',
         settings: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+        chevronLeft: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
+        camera: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+        upload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+        download: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+        search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+        layoutGrid: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+        list: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
+        plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+        trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+        copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+        panelLeft: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>',
+        close: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+        stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+        refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+        arrowRight: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+        globe: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+        compass: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+        externalLink: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+        layers: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        activity: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
     };
 
     /* ------------------------------------------------------------------------
@@ -570,16 +578,7 @@
 
     function readState() {
         try {
-            const serviceKey = getActiveServiceKey();
-            let raw = localStorage.getItem(STORAGE_KEY + "_" + serviceKey);
-            if (!raw) {
-                const legacyRaw = localStorage.getItem(STORAGE_KEY);
-                if (legacyRaw) {
-                    const legacyState = JSON.parse(legacyRaw);
-                    const legacyService = getPrimaryServiceKey(legacyState && legacyState.services) || "siwes";
-                    if (legacyService === serviceKey) raw = legacyRaw;
-                }
-            }
+            const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return null;
             const parsed = JSON.parse(raw);
             // Normalize legacy short day labels to full weekday names safely
@@ -598,7 +597,7 @@
 
     function writeState(state) {
         try {
-            localStorage.setItem(STORAGE_KEY + "_" + getActiveServiceKey(), JSON.stringify(state));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             return true;
         } catch (_err) {
             toast("Could not save changes locally (browser storage full).", "error");
@@ -643,7 +642,8 @@
         if (!acad || typeof acad !== "object") return false;
         return Boolean(
             String(acad.institution || "").trim() &&
-             String(acad.department || "").trim() &&
+            String(acad.institutionType || acad.institution_type || "").trim() &&
+            String(acad.department || "").trim() &&
             String(acad.level || "").trim() &&
             String(acad.matricId || acad.matric_id || "").trim()
         );
@@ -671,11 +671,12 @@
         if (!profile || typeof profile !== "object") return false;
         const acad = {
             institution: profile.institution,
+            institutionType: profile.institution_type,
             department: profile.department,
             level: profile.level,
             matricId: profile.matric_id,
         };
-        const primary = String(profile.service_type || "").trim().toLowerCase();
+        const primary = getPrimaryServiceKey(profile.services);
         if (!primary || !isAcademicComplete(acad)) return false;
         return isPlacementComplete(primary, profile.service_setup);
     }
@@ -690,12 +691,13 @@
         if (settings.onboardingCompleted === true) return 0;
         if (settings.onboardingCompleted !== false && isLegacyProfileComplete(profile)) return 0;
 
-        const primary = String(profile.service_type || '').trim().toLowerCase();
+        const primary = getPrimaryServiceKey(profile.services);
         const hasServiceSelected = Boolean(primary && (settings.serviceSelected === true || String(profile.institution || "").trim()));
         if (!hasServiceSelected) return 2;
 
         const acad = {
             institution: profile.institution,
+            institutionType: profile.institution_type,
             department: profile.department,
             level: profile.level,
             matricId: profile.matric_id,
@@ -705,24 +707,23 @@
         return 5;
     }
 
-    async function routeAuthenticatedUser(auth, remember, service) {
+    async function routeAuthenticatedUser(auth, remember) {
         setSessionActive(false, remember !== false);
-        const selectedService = ["siwes", "swep", "projects"].indexOf(String(service || "").toLowerCase()) !== -1 ? String(service).toLowerCase() : getActiveServiceKey();
-        setActiveServiceKey(selectedService);
         if (!auth || typeof auth.fetchProfile !== "function") {
-            window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
+            window.location.replace("./register.html?onboarding=1");
             return;
         }
         try {
-            const profile = await auth.fetchProfile(selectedService);
+            const profile = await auth.fetchProfile();
             const resumeStep = getOnboardingResumeStep(profile);
             if (resumeStep === 0) {
                 window.location.replace("./app.html");
             } else {
-                window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
+                window.location.replace("./register.html?onboarding=1");
             }
         } catch (_err) {
-            window.location.replace("./register.html?onboarding=1&service=" + encodeURIComponent(selectedService));
+            // Fall back to dashboard where auth/profile check runs cleanly.
+            window.location.replace("./app.html");
         }
     }
 
@@ -749,7 +750,7 @@
                 reportChapters: [
                     { id: "sw1", title: "Section 1 · Programme Overview", content: "", updatedAt: "" },
                     { id: "sw2", title: "Section 2 · Workshop Rotations", content: "", updatedAt: "" },
-                    { id: "sw3", title: "Section 3 · Engineering Summary", content: "", updatedAt: "" },
+                    { id: "sw3", title: "Section 3 · Observations & Summary", content: "", updatedAt: "" },
                 ],
                 reminders: [],
             },
@@ -858,6 +859,7 @@
                     { id: "ch4", title: "Chapter 4 · Challenges & Recommendations", content: "", updatedAt: "" },
                 ],
                 reminders: [
+                    { id: uid("rm"), title: "Submit Week 2 logbook for supervisor signature", due: "2026-03-20", done: false },
                     { id: uid("rm"), title: "Record audio summary of Week 2 relay checks", due: "2026-03-22", done: false },
                 ],
             },
@@ -883,7 +885,7 @@
                 reportChapters: [
                     { id: "sw1", title: "Section 1 · Programme Overview", content: "", updatedAt: "" },
                     { id: "sw2", title: "Section 2 · Workshop Rotations", content: "", updatedAt: "" },
-                    { id: "sw3", title: "Section 3 · Engineering Summary", content: "", updatedAt: "" },
+                    { id: "sw3", title: "Section 3 · Observations & Summary", content: "", updatedAt: "" },
                 ],
                 reminders: [
                     { id: uid("srm"), title: "Collect signed attendance sheet for Week 1", due: "2026-03-21", done: false },
@@ -975,16 +977,18 @@
             account: {
                 fullName: "Amina Bello",
                 email: "amina.bello@unilag.edu.ng",
+                username: "aminabello",
                 hasPassword: true,
                 createdAt: todayIso(),
             },
             academic: {
                 institution: "University of Lagos",
+                institutionType: "University",
                 department: "Electrical & Electronics Engineering",
                 level: "400 Level",
                 matricId: "ENG/2022/0148",
             },
-            services: ["siwes"],
+            services: ["siwes", "swep", "projects"],
             serviceSetup: {
                 siwes: {
                     orgName: "Ikeja Grid Engineering Services",
@@ -1046,27 +1050,7 @@
         const googleBtn = document.getElementById("google-signin-btn");
         const idInput = document.getElementById("login-identifier");
         const pwInput = document.getElementById("login-password");
-        const serviceInput = document.getElementById("login-service");
-        if (serviceInput) {
-            const loginParams = new URLSearchParams(window.location.search);
-            const requestedService = String(loginParams.get("service") || getActiveServiceKey()).toLowerCase();
-            if (["siwes", "swep", "projects"].indexOf(requestedService) !== -1) serviceInput.value = requestedService;
-        }
         const rememberInput = document.getElementById("login-remember");
-        const rememberOptions = document.querySelectorAll('input[name="remember"]');
-        if (auth && typeof auth.getRememberMe === "function") {
-            const savedChoice = auth.getRememberMe() ? "yes" : "no";
-            rememberOptions.forEach(function(option) { option.checked = option.value === savedChoice; });
-        }
-        const isRememberSelected = function() {
-            const selected = document.querySelector('input[name="remember"]:checked');
-            return !selected || selected.value === "yes";
-        };
-        const applyRememberChoice = function() {
-            if (auth && typeof auth.setRememberMe === "function") auth.setRememberMe(isRememberSelected());
-        };
-        rememberOptions.forEach(function(option) { option.addEventListener("change", applyRememberChoice); });
-        applyRememberChoice();
         const submitBtn = document.getElementById("login-submit");
         const forgotBtn = document.getElementById("forgot-password-btn");
         const sampleBtn = document.getElementById("login-sample-btn");
@@ -1083,39 +1067,16 @@
         }
 
         function showLoginError(message) {
-            const text = String(message || "");
-            alertBox.replaceChildren(document.createTextNode(text));
-            const isDeletionPending = /awaiting account deletion/i.test(text);
-            alertBox.style.backgroundColor = isDeletionPending ? "#eff6ff" : "";
-            alertBox.style.borderColor = isDeletionPending ? "#bfdbfe" : "";
-            alertBox.style.color = isDeletionPending ? "#1d4ed8" : "";
-            if (/incorrect email or password/i.test(text)) {
-                alertBox.appendChild(document.createTextNode(" "));
-                const link = document.createElement("a");
-                link.href = "./register.html";
-                link.textContent = "Create a new account";
-                link.style.fontWeight = "700";
-                alertBox.appendChild(link);
-            }
+            alertBox.textContent = message;
             alertBox.hidden = false;
         }
-        try {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get("account") === "deleted") {
-                showLoginError("Your account has been successfully deleted. You can create a new KOLEVO account.");
-                window.history.replaceState({}, document.title, window.location.pathname);
-            } else if (params.get("account") === "deletion-pending") {
-                showLoginError("Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.");
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        } catch (_err) { /* ignore malformed URL state */ }
 
         function openRecoveryPasswordModal() {
             const wrap = document.createElement("div");
             wrap.innerHTML =
                 '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Choose a new password for your KOLEVO account.</p>' +
                 '<form class="modal-form" id="recovery-pw-form">' +
-                '<div class="field"><label class="field-label" for="rec-newpw">New password</label><input class="input" id="rec-newpw" type="password" autocomplete="new-password" placeholder="Enter a new password" required /></div>' +
+                '<div class="field"><label class="field-label" for="rec-newpw">New password</label><input class="input" id="rec-newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /></div>' +
                 '<div class="field"><label class="field-label" for="rec-confirmpw">Confirm new password</label><input class="input" id="rec-confirmpw" type="password" autocomplete="new-password" placeholder="Re-enter new password" required /><span class="field-error" id="rec-err" hidden></span></div>' +
                 '<div class="modal-footer"><button class="btn btn-primary" id="rec-submit" type="submit">Update password</button></div></form>';
             const modal = openModal({ title: "Set new password", content: wrap });
@@ -1127,6 +1088,11 @@
                 errEl.hidden = true;
                 const np = wrap.querySelector("#rec-newpw").value;
                 const cf = wrap.querySelector("#rec-confirmpw").value;
+                if (np.length < 8) {
+                    errEl.textContent = "New password must be at least 8 characters.";
+                    errEl.hidden = false;
+                    return;
+                }
                 if (np !== cf) {
                     errEl.textContent = "New passwords do not match.";
                     errEl.hidden = false;
@@ -1149,69 +1115,34 @@
         }
 
         function showUnconfirmedEmailHelper(email) {
-            if (!email) return;
-
-            const wrap = document.createElement("div");
-            wrap.innerHTML =
-                '<p style="font-size:0.92rem;color:var(--ink-body);margin:0 0 1rem;">Your email address <strong></strong> has not been verified. Enter the six-digit code sent to your inbox to continue.</p>' +
-                '<form class="modal-form" id="login-email-verify-form" novalidate>' +
-                '<div class="field"><label class="field-label" for="login-email-verify-code">Six-digit verification code</label><input class="input mono" id="login-email-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit code" required /><span class="field-error" id="login-email-verify-error" hidden></span></div>' +
-                '<div style="display:flex;flex-direction:column;gap:0.75rem;"><button class="btn btn-primary btn-lg" id="login-email-verify-submit" type="submit" style="width:100%;">Verify email &amp; sign in</button><button class="auth-link-btn" id="login-email-verify-resend" type="button">Resend verification code</button></div>' +
-                '</form>';
-            const emailLabel = wrap.querySelector("strong");
-            emailLabel.textContent = email;
-            const modal = openModal({ title: "Verify your email", content: wrap });
-            const codeInput = wrap.querySelector("#login-email-verify-code");
-            const errorEl = wrap.querySelector("#login-email-verify-error");
-            const submitEl = wrap.querySelector("#login-email-verify-submit");
-            const resendEl = wrap.querySelector("#login-email-verify-resend");
-
-            wrap.querySelector("#login-email-verify-form").addEventListener("submit", async function(event) {
-                event.preventDefault();
-                errorEl.hidden = true;
-                const code = String(codeInput.value || "").trim();
-                if (!/^\d{6}$/.test(code)) {
-                    errorEl.textContent = "Enter the six-digit code from your email.";
-                    errorEl.hidden = false;
-                    codeInput.focus();
-                    return;
-                }
-                window.KOLEVO_UI.setButtonLoading(submitEl, true);
-                try {
-                    const result = await auth.verifyEmailCode({ email: email, code: code });
-                    if (result && result.status === "complete") {
-                        modal.close();
-                        toast("Email verified successfully. Opening your workspace.", "success");
-                        await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
-                        return;
-                    }
-                    errorEl.textContent = "Your email was verified, but no sign-in session was returned. Please sign in again.";
-                    errorEl.hidden = false;
-                } catch (err) {
-                    errorEl.textContent = auth.formatAuthError(err);
-                    errorEl.hidden = false;
-                } finally {
-                    window.KOLEVO_UI.setButtonLoading(submitEl, false);
-                }
-            });
-
-            resendEl.addEventListener("click", async function() {
-                window.KOLEVO_UI.setButtonLoading(resendEl, true);
-                errorEl.hidden = true;
+            if (!alertBox) return;
+            alertBox.innerHTML = "";
+            const text = document.createElement("span");
+            text.textContent =
+                "Your email address (" +
+                email +
+                ") has not been verified yet. Check your inbox or ";
+            const resendLink = document.createElement("button");
+            resendLink.type = "button";
+            resendLink.className = "auth-link-btn";
+            resendLink.textContent = "resend verification email";
+            resendLink.addEventListener("click", async function() {
+                resendLink.disabled = true;
                 try {
                     await auth.resendEmailVerification(email);
-                    toast("A new verification code has been sent to " + email + ".", "success");
-                    codeInput.value = "";
-                    codeInput.focus();
+                    toast("Verification email resent to " + email + ".", "success");
                 } catch (err) {
-                    errorEl.textContent = auth.formatAuthError(err);
-                    errorEl.hidden = false;
+                    showLoginError(auth.formatAuthError(err));
                 } finally {
-                    window.KOLEVO_UI.setButtonLoading(resendEl, false);
+                    resendLink.disabled = false;
                 }
             });
-
-            window.setTimeout(function() { codeInput.focus(); }, 50);
+            const tail = document.createElement("span");
+            tail.textContent = ".";
+            alertBox.appendChild(text);
+            alertBox.appendChild(resendLink);
+            alertBox.appendChild(tail);
+            alertBox.hidden = false;
         }
 
         async function mountLoginGoogleButton() {
@@ -1226,7 +1157,7 @@
                     googleSlot.classList.toggle("is-busy", Boolean(busy));
                 },
                 onSuccess: async function() {
-                    await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
+                    await routeAuthenticatedUser(auth, true);
                 },
                 onError: function(err) {
                     showLoginError(auth.formatAuthError(err));
@@ -1268,7 +1199,7 @@
                         return;
                     }
                     if (cb.handled && cb.authenticated) {
-                        await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
+                        await routeAuthenticatedUser(auth, true);
                         return;
                     }
                 } catch (err) {
@@ -1279,8 +1210,10 @@
                     openRecoveryPasswordModal();
                     return;
                 }
-                // Existing sessions must not bypass the login screen. Only explicit login
-                // actions or a verified OAuth callback above may open the workspace.
+                if (auth.isAuthenticated()) {
+                    await routeAuthenticatedUser(auth, true);
+                    return;
+                }
                 await mountLoginGoogleButton();
             });
         }
@@ -1350,7 +1283,7 @@
             try {
                 const result = await auth.signIn({ email: email, password: password });
                 if (result.status === "complete") {
-                    await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
+                    await routeAuthenticatedUser(auth, rememberInput && rememberInput.checked);
                     return;
                 }
                 window.KOLEVO_UI.setButtonLoading(submitBtn, false);
@@ -1365,55 +1298,33 @@
             }
         });
 
-        forgotBtn.addEventListener("click", async function() {
+        forgotBtn.addEventListener("click", function() {
             const wrap = document.createElement("div");
-            if (auth && typeof auth.init === "function") {
-                try { await auth.init(); } catch (_err) { /* configuration check below displays the actionable message */ }
-            }
             if (!auth || !auth.isSupabaseConfigured()) {
                 wrap.innerHTML =
-                    '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Password reset sends a six-digit recovery code through KOLEVO email.</p>' +
+                    '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Password reset sends a recovery email through Supabase Auth once configured.</p>' +
                     '<div class="notice notice--info">Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to enable password resets.</div>';
                 openModal({ title: "Forgot password", content: wrap });
                 return;
             }
 
             wrap.innerHTML =
-                '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Enter your account email. We will send a six-digit password reset code.</p>' +
+                '<p style="font-size: 0.9rem; color: var(--ink-body); margin-bottom: 1rem;">Enter your account email. We will send a password reset link (or recovery code if configured in your email template).</p>' +
                 '<form class="modal-form" id="forgot-form">' +
-                '<div class="field"><label class="field-label" for="fg-email">Email address</label><input class="input" id="fg-email" type="email" placeholder="you@university.edu" autocomplete="email" required /><span class="field-error" id="fg-err" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="fg-email">Email address</label><input class="input" id="fg-email" type="email" placeholder="you@university.edu" required /><span class="field-error" id="fg-err" hidden></span></div>' +
                 '<div id="fg-sent-notice" class="notice notice--success" hidden></div>' +
                 '<div id="fg-reset-fields" hidden>' +
-                '<div class="field"><label class="field-label" for="fg-code">Six-digit recovery code</label><input class="input mono" id="fg-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code" /></div>' +
-                '<div class="field"><label class="field-label" for="fg-newpw">New password</label><input class="input" id="fg-newpw" type="password" autocomplete="new-password" placeholder="Enter a new password" /></div>' +
-                '<div class="field"><label class="field-label" for="fg-confirmpw">Confirm new password</label><input class="input" id="fg-confirmpw" type="password" autocomplete="new-password" placeholder="Re-enter new password" /></div>' +
-                '<button class="auth-link-btn" id="fg-resend" type="button">Resend recovery code</button>' +
+                '<div class="field"><label class="field-label" for="fg-code">Recovery code (optional, if your email includes one)</label><input class="input mono" id="fg-code" type="text" inputmode="numeric" placeholder="Enter recovery code" /></div>' +
+                '<div class="field"><label class="field-label" for="fg-newpw">New password</label><input class="input" id="fg-newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters" /></div>' +
                 '</div>' +
-                '<div class="modal-footer"><button class="btn btn-primary" id="fg-submit" type="submit">Send recovery code</button></div></form>';
-            const modal = openModal({ title: "Reset your password", content: wrap });
+                '<div class="modal-footer"><button class="btn btn-primary" id="fg-submit" type="submit">Send reset link</button></div></form>';
+            const modal = openModal({ title: "Forgot password", content: wrap });
             let step = "request";
             let resetEmail = "";
             const errEl = wrap.querySelector("#fg-err");
             const sentNotice = wrap.querySelector("#fg-sent-notice");
             const resetFields = wrap.querySelector("#fg-reset-fields");
             const submitEl = wrap.querySelector("#fg-submit");
-            const resendEl = wrap.querySelector("#fg-resend");
-
-            resendEl.addEventListener("click", async function() {
-                errEl.hidden = true;
-                window.KOLEVO_UI.setButtonLoading(resendEl, true);
-                try {
-                    await auth.requestPasswordReset(resetEmail);
-                    sentNotice.textContent = "A new recovery code has been requested for " + resetEmail + ". Check your inbox.";
-                    sentNotice.hidden = false;
-                    toast("A new recovery code has been requested.", "success");
-                } catch (err) {
-                    errEl.textContent = auth.formatAuthError(err);
-                    errEl.hidden = false;
-                } finally {
-                    window.KOLEVO_UI.setButtonLoading(resendEl, false);
-                }
-            });
 
             wrap.querySelector("#forgot-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
@@ -1428,31 +1339,27 @@
                         await auth.requestPasswordReset(email);
                         resetEmail = email;
                         step = "confirm";
-                        wrap.querySelector("#fg-email").readOnly = true;
-                        sentNotice.textContent = "A six-digit recovery code has been sent to " + email + ". Enter the code and choose your new password.";
-                        sentNotice.hidden = false;
+                        if (sentNotice) {
+                            sentNotice.textContent =
+                                "Reset instructions sent to " +
+                                email +
+                                ". Click the link in your email to set a new password, or enter the recovery code below if included.";
+                            sentNotice.hidden = false;
+                        }
                         resetFields.hidden = false;
-                        submitEl.textContent = "Verify code and update password";
-                        toast("Password reset code sent.", "success");
+                        submitEl.textContent = "Update password with code";
+                        toast("Password reset email sent to " + email + ".", "success");
                     } else {
                         const code = wrap.querySelector("#fg-code").value.trim();
                         const newPw = wrap.querySelector("#fg-newpw").value;
-                        const confirmPw = wrap.querySelector("#fg-confirmpw").value;
-                        if (!/^\d{6}$/.test(code)) {
-                            throw new Error("Enter the six-digit recovery code from your email.");
+                        if (!code) {
+                            throw new Error("Click the link in your email, or enter the recovery code included in the email.");
                         }
-                        if (newPw !== confirmPw) {
-                            throw new Error("New passwords do not match.");
-                        }
-                        const res = await auth.completePasswordReset({
-                            email: resetEmail,
-                            code: code,
-                            password: newPw
-                        });
+                        const res = await auth.completePasswordReset({ email: resetEmail, code: code, password: newPw });
                         modal.close();
                         if (res.status === "complete") {
-                            toast("Password updated successfully. Continuing to KOLEVO.", "success");
-                            await routeAuthenticatedUser(auth, isRememberSelected(), serviceInput && serviceInput.value);
+                            toast("Password updated. Continuing to KOLEVO.", "success");
+                            await routeAuthenticatedUser(auth, true);
                             return;
                         }
                         toast("Password updated. Please sign in with your new password.", "success");
@@ -1499,8 +1406,8 @@
         const onboardingSignoutBtn = document.getElementById("onboarding-signout-btn");
 
         const params = new URLSearchParams(window.location.search);
-        const preselect = String(params.get("service") || "").trim().toLowerCase();
-        const initialService = ["siwes", "swep", "projects"].indexOf(preselect) !== -1 ? preselect : "siwes";
+        const preselect = params.get("service");
+        const initialService = preselect && SERVICE_META[preselect] ? preselect : "";
 
         let registeredEmail = "";
         let authenticatedMode = false;
@@ -1511,10 +1418,10 @@
         const draft = {
             step: 1,
             maxReached: 1,
-            account: { fullName: "", email: "", password: "", confirmPassword: "" },
+            account: { fullName: "", email: "", username: "", password: "", confirmPassword: "" },
             selectedService: initialService,
             serviceSelected: Boolean(initialService),
-            academic: { institution: "", department: "", level: "", matricId: "" },
+            academic: { institution: "", institutionType: "", department: "", level: "", matricId: "" },
             // Empty workingDays initially so we NEVER assume Monday–Friday!
             serviceSetup: {
                 siwes: {
@@ -1632,20 +1539,23 @@
             });
         }
 
-        mountInstitutionCombobox(document.getElementById("reg-institution"), null);
+        mountInstitutionCombobox(
+            document.getElementById("reg-institution"),
+            document.getElementById("reg-inst-type")
+        );
 
         function hydrateDraftFromProfile(user, profile) {
             activeUser = user || activeUser;
             const p = profile && typeof profile === "object" ? profile : {};
-            const serviceData = p.service_data && typeof p.service_data === "object" ? p.service_data : {};
-            const st = (p.settings && typeof p.settings === "object" ? p.settings : serviceData.settings) || {};
+            const st = p.settings && typeof p.settings === "object" ? p.settings : {};
             existingSettings = Object.assign({}, existingSettings, st);
-            existingServiceSetup = (p.service_setup && typeof p.service_setup === "object" ? p.service_setup : serviceData.service_setup) || {};
+            existingServiceSetup = p.service_setup && typeof p.service_setup === "object" ? p.service_setup : {};
 
             draft.account.fullName = p.full_name || (activeUser && activeUser.fullName) || draft.account.fullName || "";
             draft.account.email = p.email || (activeUser && activeUser.email) || draft.account.email || "";
+            draft.account.username = p.username || (activeUser && activeUser.username) || draft.account.username || "";
 
-            const primary = String(p.service_type || "").trim().toLowerCase();
+            const primary = getPrimaryServiceKey(p.services);
             const profileHasExplicitService = Boolean(primary && (st.serviceSelected === true || String(p.institution || "").trim()));
             if (profileHasExplicitService) {
                 draft.selectedService = primary;
@@ -1655,6 +1565,7 @@
             }
 
             draft.academic.institution = p.institution || draft.academic.institution || "";
+            draft.academic.institutionType = p.institution_type || draft.academic.institutionType || "";
             draft.academic.department = p.department || draft.academic.department || "";
             draft.academic.level = p.level || draft.academic.level || "";
             draft.academic.matricId = p.matric_id || draft.academic.matricId || "";
@@ -1669,10 +1580,12 @@
             });
 
             const instInput = document.getElementById("reg-institution");
+            const instTypeInput = document.getElementById("reg-inst-type");
             const deptInput = document.getElementById("reg-department");
             const levelInput = document.getElementById("reg-level");
             const matricInput = document.getElementById("reg-matric");
             if (instInput) instInput.value = draft.academic.institution;
+            if (instTypeInput) instTypeInput.value = draft.academic.institutionType;
             if (deptInput) deptInput.value = draft.academic.department;
             if (levelInput) levelInput.value = draft.academic.level;
             if (matricInput) matricInput.value = draft.academic.matricId;
@@ -1689,11 +1602,13 @@
                 extraSettings || {}
             );
             const payload = {
-                service: draft.selectedService || getActiveServiceKey(),
                 full_name: draft.account.fullName || (activeUser && activeUser.fullName) || "",
+                username: draft.account.username || (activeUser && activeUser.username) || "",
+                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
                 settings: mergedSettings,
             };
             if (draft.academic.institution) payload.institution = draft.academic.institution;
+            if (draft.academic.institutionType) payload.institution_type = draft.academic.institutionType;
             if (draft.academic.department) payload.department = draft.academic.department;
             if (draft.academic.level) payload.level = draft.academic.level;
             if (draft.academic.matricId) payload.matric_id = draft.academic.matricId;
@@ -1728,6 +1643,7 @@
                     userId: (activeUser && activeUser.id) || "",
                     fullName: draft.account.fullName || (activeUser && activeUser.fullName) || "",
                     email: draft.account.email || (activeUser && activeUser.email) || "",
+                    username: draft.account.username || (activeUser && activeUser.username) || "",
                     avatarDataUrl: (prev && prev.account && activeUser && prev.account.userId === activeUser.id && prev.account.avatarDataUrl) || "",
                     createdAt: (activeUser && activeUser.createdAt ? String(activeUser.createdAt).slice(0, 10) : todayIso()),
                 },
@@ -1751,12 +1667,11 @@
         }
 
         async function enterAuthenticatedOnboarding(user) {
-            activeUser = user || (auth ? auth.getUser() : null);
+            activeUser = user || (auth ? auth.getCurrentUser() : null);
             let profile = null;
             if (auth && typeof auth.fetchProfile === "function") {
                 try {
-                    setActiveServiceKey(draft.selectedService || initialService);
-                    profile = await auth.fetchProfile(draft.selectedService || initialService);
+                    profile = await auth.fetchProfile();
                 } catch (_err) {
                     profile = null;
                 }
@@ -1809,8 +1724,8 @@
                 '<div class="field"><label class="field-label" for="' + key + '-addr">Organisation address</label><input class="input" id="' + key + '-addr" type="text" value="' + esc(d.orgAddress) + '" placeholder="Street, city, state" required /><span class="field-error" data-error-for="' + key + '-addr" hidden></span></div>' +
                 '<div class="field"><label class="field-label" for="' + key + '-sup">Workplace supervisor name <span class="field-hint">(optional)</span></label><input class="input" id="' + key + '-sup" type="text" value="' + esc(d.supervisor) + '" placeholder="Name if assigned" /></div>' +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="' + key + '-start">Placement start date</label><input class="input" id="' + key + '-start" type="date" max="2027-12-31" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
-                '<div class="field"><label class="field-label" for="' + key + '-end">Expected completion date</label><input class="input" id="' + key + '-end" type="date" max="2027-12-31" value="' + esc(d.endDate) + '" required /><span class="field-error" data-error-for="' + key + '-end" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-start">Placement start date</label><input class="input" id="' + key + '-start" type="date" value="' + esc(d.startDate) + '" required /><span class="field-error" data-error-for="' + key + '-start" hidden></span></div>' +
+                '<div class="field"><label class="field-label" for="' + key + '-end">Expected completion date</label><input class="input" id="' + key + '-end" type="date" value="' + esc(d.endDate) + '" required /><span class="field-error" data-error-for="' + key + '-end" hidden></span></div>' +
                 "</div>" +
                 '<div class="field">' +
                 '<span class="field-label">Working days (select all days you actually attend)</span>' +
@@ -1878,6 +1793,7 @@
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Full name</span><span class="summary-value">' + esc(draft.account.fullName) + "</span></div>" +
                 '<div><span class="summary-label">Email</span><span class="summary-value">' + esc(draft.account.email) + "</span></div>" +
+                (draft.account.username ? '<div><span class="summary-label">Username</span><span class="summary-value">' + esc(draft.account.username) + "</span></div>" : "") +
                 "</div></div>" +
                 '<div class="summary-section">' +
                 '<div class="summary-section-head"><span class="summary-section-title">Selected service</span><button class="auth-link-btn" type="button" data-edit-step="2">Edit</button></div>' +
@@ -1886,6 +1802,7 @@
                 '<div class="summary-section-head"><span class="summary-section-title">Academic profile</span><button class="auth-link-btn" type="button" data-edit-step="3">Edit</button></div>' +
                 '<div class="summary-rows">' +
                 '<div><span class="summary-label">Institution</span><span class="summary-value">' + esc(draft.academic.institution) + "</span></div>" +
+                '<div><span class="summary-label">Type</span><span class="summary-value">' + esc(draft.academic.institutionType) + "</span></div>" +
                 '<div><span class="summary-label">Academic department</span><span class="summary-value">' + esc(draft.academic.department) + "</span></div>" +
                 '<div><span class="summary-label">Level</span><span class="summary-value">' + esc(draft.academic.level) + "</span></div>" +
                 '<div><span class="summary-label">Student ID</span><span class="summary-value mono">' + esc(draft.academic.matricId) + "</span></div>" +
@@ -1978,6 +1895,7 @@
             if (step === 1) {
                 draft.account.fullName = document.getElementById("reg-fullname").value.trim();
                 draft.account.email = document.getElementById("reg-email").value.trim();
+                draft.account.username = document.getElementById("reg-username").value.trim();
                 draft.account.password = document.getElementById("reg-password").value;
                 draft.account.confirmPassword = document.getElementById("reg-confirm").value;
 
@@ -1987,6 +1905,14 @@
                 }
                 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account.email)) {
                     setError("reg-email", "Enter a valid email address.");
+                    ok = false;
+                }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(draft.account.username)) {
+                    setError("reg-username", "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).");
+                    ok = false;
+                }
+                if (draft.account.password.length < 8) {
+                    setError("reg-password", "Password must be at least 8 characters.");
                     ok = false;
                 }
                 if (draft.account.confirmPassword !== draft.account.password) {
@@ -2006,12 +1932,17 @@
             }
             if (step === 3) {
                 draft.academic.institution = document.getElementById("reg-institution").value.trim();
+                draft.academic.institutionType = document.getElementById("reg-inst-type").value;
                 draft.academic.department = document.getElementById("reg-department").value.trim();
                 draft.academic.level = document.getElementById("reg-level").value;
                 draft.academic.matricId = document.getElementById("reg-matric").value.trim();
 
                 if (!draft.academic.institution) {
                     setError("reg-institution", "Please select or type your institution.");
+                    ok = false;
+                }
+                if (!draft.academic.institutionType) {
+                    setError("reg-inst-type", "Choose your institution type.");
                     ok = false;
                 }
                 if (!draft.academic.department) {
@@ -2051,9 +1982,6 @@
                     if (!s.endDate) {
                         setError(k + "-end", "Select an expected completion date.");
                         ok = false;
-                    } else if ((s.startDate && s.startDate > "2027-12-31") || s.endDate > "2027-12-31") {
-                        setError(k + "-end", "Placement dates are limited to 31 December 2027 for now.");
-                        ok = false;
                     } else if (s.startDate && s.endDate < s.startDate) {
                         setError(k + "-end", "Completion date must be after start date.");
                         ok = false;
@@ -2089,7 +2017,8 @@
                 getProfileDraft: function() {
                     return {
                         full_name: (draft && draft.account && draft.account.fullName) || "",
-                        selectedService: draft.selectedService || "",
+                        username: (draft && draft.account && draft.account.username) || "",
+                        services: draft.selectedService ? [draft.selectedService] : [],
                     };
                 },
                 onPending: function(busy) {
@@ -2150,7 +2079,7 @@
                     const cb = await auth.handleRedirectCallbackIfPresent();
                     if (cb.handled && cb.authenticated) {
                         setSessionActive(false, true);
-                        await enterAuthenticatedOnboarding(auth.getUser());
+                        await enterAuthenticatedOnboarding(auth.getCurrentUser());
                         return;
                     }
                 } catch (err) {
@@ -2159,7 +2088,7 @@
                 }
                 if (auth.isAuthenticated()) {
                     setSessionActive(false, true);
-                    await enterAuthenticatedOnboarding(auth.getUser());
+                    await enterAuthenticatedOnboarding(auth.getCurrentUser());
                     return;
                 }
                 await mountRegisterGoogleButton();
@@ -2211,7 +2140,7 @@
                     if (result.status === "complete") {
                         setSessionActive(false, true);
                         toast("Email verified. Let's complete your setup.", "success");
-                        await enterAuthenticatedOnboarding(auth.getUser());
+                        await enterAuthenticatedOnboarding(auth.getCurrentUser());
                         return;
                     }
                     toast("Email verified. Please sign in to continue your setup.", "success");
@@ -2272,9 +2201,11 @@
                     const res = await auth.signUp({
                         fullName: draft.account.fullName,
                         email: draft.account.email,
+                        username: draft.account.username,
                         password: draft.account.password,
                         metadata: {
                             full_name: draft.account.fullName,
+                            username: draft.account.username,
                         },
                     });
                     registeredEmail = draft.account.email;
@@ -2284,9 +2215,9 @@
                         if (createdHeading) createdHeading.textContent = "Verify your email";
                         if (msg) {
                             msg.textContent =
-                                "We sent a six-digit verification code to " +
+                                "We sent a verification email to " +
                                 draft.account.email +
-                                ". Enter the code below to verify your email and continue your setup.";
+                                ". Click the link in your email or enter the 6-digit code below to continue your setup.";
                         }
                         if (verifyWrap) verifyWrap.hidden = false;
                         if (continueLoginBtn) continueLoginBtn.hidden = false;
@@ -2295,8 +2226,23 @@
                     }
                     if (res.status === "complete") {
                         setSessionActive(false, true);
-                        activeUser = auth.getUser();
+                        activeUser = auth.getCurrentUser();
                         authenticatedMode = true;
+                        // Create initial incomplete profile row so onboarding resumes reliably
+                        try {
+                            await auth.syncProfile({
+                                full_name: draft.account.fullName,
+                                username: draft.account.username,
+                                services: draft.selectedService ? [draft.selectedService] : ["siwes"],
+                                settings: {
+                                    onboardingCompleted: false,
+                                    serviceSelected: false,
+                                    onboardingStep: 2,
+                                },
+                            });
+                        } catch (_syncErr) {
+                            // Step 2 save will retry syncing cleanly.
+                        }
                         if (onboardingSignoutNote && onboardingUserEmail) {
                             onboardingUserEmail.textContent = draft.account.email;
                             onboardingSignoutNote.hidden = false;
@@ -2304,30 +2250,20 @@
                         if (googleSignupSlot) googleSignupSlot.hidden = true;
                         if (googleSignupBtn) googleSignupBtn.hidden = true;
                         draft.maxReached = Math.max(draft.maxReached, 2);
-                        toast(res.existingIdentity ? "Existing email verified. Choose a service for this account." : "Account created. Next, choose your service.", "success");
+                        toast("Account created. Next, choose your service.", "success");
                         goToStep(2);
                         return;
                     }
                     showOnboardingError("Registration needs additional verification (" + res.status + "). Check your Supabase Auth settings.");
                 } catch (err) {
-                    if (err && err.code === "email_not_confirmed") {
-                        registeredEmail = err.email || draft.account.email;
-                        const msg = document.getElementById("account-created-msg");
-                        if (createdHeading) createdHeading.textContent = "Verify your email";
-                        if (msg) msg.textContent = "This email already has a KOLEVO login but has not been verified. Enter the six-digit code sent to your inbox to continue.";
-                        if (verifyWrap) verifyWrap.hidden = false;
-                        if (continueLoginBtn) continueLoginBtn.hidden = true;
-                        goToStep(6);
-                    } else {
-                        showOnboardingError(auth.formatAuthError(err));
-                    }
+                    showOnboardingError(auth.formatAuthError(err));
                 } finally {
                     window.KOLEVO_UI.setButtonLoading(nextBtn, false);
                 }
                 return;
             }
 
-            // Steps 2, 3, 4: Save progress to this service account before advancing.
+            // Steps 2, 3, 4: Save progress to Supabase before advancing so interrupted onboarding resumes cleanly.
             if (authenticatedMode && auth && auth.isAuthenticated()) {
                 const nextStep = draft.step + 1;
                 window.KOLEVO_UI.setButtonLoading(nextBtn, true);
@@ -2373,7 +2309,6 @@
 
             window.KOLEVO_UI.setButtonLoading(finishBtn, true);
             try {
-                setActiveServiceKey(draft.selectedService);
                 const doneSettings = {
                     onboardingCompleted: true,
                     serviceSelected: true,
@@ -2427,14 +2362,15 @@
         function buildProfileSyncPayload(curState) {
             const primary = getPrimaryServiceKey(curState.services) || "siwes";
             return {
-                service: primary,
                 full_name: curState.account && curState.account.fullName ? curState.account.fullName : "",
-                    institution: curState.academic && curState.academic.institution ? curState.academic.institution : "",
+                username: curState.account && curState.account.username ? curState.account.username : "",
+                institution: curState.academic && curState.academic.institution ? curState.academic.institution : "",
+                institution_type: curState.academic && curState.academic.institutionType ? curState.academic.institutionType : "",
                 department: curState.academic && curState.academic.department ? curState.academic.department : "",
                 level: curState.academic && curState.academic.level ? curState.academic.level : "",
                 matric_id: curState.academic && curState.academic.matricId ? curState.academic.matricId : "",
                 services: [primary],
-                service_setup: curState.serviceSetup && curState.serviceSetup[primary] ? { [primary]: curState.serviceSetup[primary] } : {},
+                service_setup: curState.serviceSetup && typeof curState.serviceSetup === "object" ? curState.serviceSetup : {},
                 settings: curState.settings && typeof curState.settings === "object" ? curState.settings : {},
             };
         }
@@ -2619,6 +2555,9 @@
                     (serverProfile.full_name != null ? String(serverProfile.full_name) : "") :
                     (serverProfile.full_name || state.account.fullName || (authUser && authUser.fullName) || ""),
                 email: serverProfile.email || (authUser && authUser.email) || state.account.email || "",
+                username: strictOverwrite ?
+                    (serverProfile.username != null ? String(serverProfile.username) : "") :
+                    (serverProfile.username != null ? String(serverProfile.username) : (state.account.username || (authUser && authUser.username) || "")),
                 avatarUrl: hasCustomRemoteAvatar ? serverAvatarUrl : (serverAvatarUrl || initialAvatarUrl || (strictOverwrite ? "" : state.account.avatarUrl || "")),
                 avatarDataUrl: hasCustomRemoteAvatar ? "" : state.account.avatarDataUrl || "",
                 hasCustomAvatar: hasCustomRemoteAvatar,
@@ -2628,11 +2567,12 @@
             });
             state.academic = Object.assign({}, state.academic, {
                 institution: serverProfile.institution != null ? String(serverProfile.institution) : (strictOverwrite ? "" : (state.academic.institution || "")),
+                institutionType: serverProfile.institution_type != null ? String(serverProfile.institution_type) : (strictOverwrite ? "" : (state.academic.institutionType || "")),
                 department: serverProfile.department != null ? String(serverProfile.department) : (strictOverwrite ? "" : (state.academic.department || "")),
                 level: serverProfile.level != null ? String(serverProfile.level) : (strictOverwrite ? "" : (state.academic.level || "")),
                 matricId: serverProfile.matric_id != null ? String(serverProfile.matric_id) : (strictOverwrite ? "" : (state.academic.matricId || "")),
             });
-            const primarySvc = String(serverProfile.service_type || getPrimaryServiceKey(state.services) || "siwes").trim().toLowerCase();
+            const primarySvc = getPrimaryServiceKey(serverProfile.services) || getPrimaryServiceKey(state.services) || "siwes";
             state.services = [primarySvc];
             if (serverProfile.service_setup && typeof serverProfile.service_setup === "object") {
                 if (Object.keys(serverProfile.service_setup).length > 0 || strictOverwrite) {
@@ -2682,7 +2622,7 @@
                         "Content-Type": "application/json",
                         Authorization: "Bearer " + token,
                     },
-                    body: JSON.stringify({ service: getPrimaryServiceKey(state.services) || getActiveServiceKey(), data: stripInlineBinaryForCloud(state.data) }),
+                    body: JSON.stringify({ data: stripInlineBinaryForCloud(state.data) }),
                 });
                 const payload = await res.json().catch(function() { return {}; });
                 if (res.ok && payload.saved) {
@@ -2742,19 +2682,17 @@
             if (!token) return;
             // 1. Hydrate workspace_files metadata + fresh signed URLs
             try {
-                const res = await fetch("./api/files?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
+                const res = await fetch("./api/files", {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
                 const data = await res.json().catch(function() { return {}; });
                 if (res.ok && data.persistence === "supabase" && Array.isArray(data.files)) {
                     cloudPersistenceState.files = "supabase";
-                    const activeService = getPrimaryServiceKey(state.services) || getActiveServiceKey();
-                    const serviceData = state.data[activeService] || (state.data[activeService] = createEmptyWorkspaceData()[activeService]);
-                    const evList = serviceData.evidence || (serviceData.evidence = []);
-                    const vnList = serviceData.voiceNotes || (serviceData.voiceNotes = []);
+                    const evList = state.data.siwes.evidence || [];
+                    const vnList = state.data.siwes.voiceNotes || [];
                     data.files.forEach(function(f) {
-                        if (f.category === "evidence" && f.service === activeService) {
+                        if (f.category === "evidence" && f.service === "siwes") {
                             const existing = evList.find(function(x) { return x.fileId === f.id; });
                             if (existing) {
                                 existing.signedUrl = f.signedUrl || existing.signedUrl || "";
@@ -2781,7 +2719,7 @@
                                     cloudBacked: true,
                                 });
                             }
-                        } else if (f.category === "voice_note" && f.service === activeService) {
+                        } else if (f.category === "voice_note" && f.service === "siwes") {
                             const existingVn = vnList.find(function(x) { return x.fileId === f.id; });
                             if (existingVn) {
                                 existingVn.signedUrl = f.signedUrl || "";
@@ -2811,7 +2749,7 @@
                                     notes: "",
                                 });
                                 if (f.week_number != null) {
-                                    const wk = (serviceData.logbook || []).find(function(w) { return Number(w.week) === Number(f.week_number); });
+                                    const wk = (state.data.siwes.logbook || []).find(function(w) { return Number(w.week) === Number(f.week_number); });
                                     if (wk) {
                                         wk.voiceNoteIds = Array.isArray(wk.voiceNoteIds) ? wk.voiceNoteIds : [];
                                         if (wk.voiceNoteIds.indexOf(newVnId) === -1) wk.voiceNoteIds.push(newVnId);
@@ -2820,22 +2758,22 @@
                             }
                         }
                     });
-                    serviceData.evidence = evList;
-                    serviceData.voiceNotes = vnList;
+                    state.data.siwes.evidence = evList;
+                    state.data.siwes.voiceNotes = vnList;
                 }
             } catch (_e) { /* non-fatal */ }
 
             // 2. Hydrate saved_diagrams
             try {
-                const dRes = await fetch("./api/diagrams?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
+                const dRes = await fetch("./api/diagrams", {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
                 const dData = await dRes.json().catch(function() { return {}; });
                 if (dRes.ok && dData.persistence === "supabase" && Array.isArray(dData.diagrams)) {
                     cloudPersistenceState.diagrams = "supabase";
-                    const activeService = getPrimaryServiceKey(state.services) || getActiveServiceKey();
-                    state.data[activeService].savedDiagrams = dData.diagrams.filter(function(d) { return d.service === activeService; });
+                    ensureSiwesMeta();
+                    state.data.siwes.savedDiagrams = dData.diagrams.filter(function(d) { return d.service === "siwes"; });
                 }
             } catch (_e) { /* non-fatal */ }
         }
@@ -2845,7 +2783,7 @@
             const token = await getAuthBearerToken();
             if (!token) return;
             try {
-                const res = await fetch("./api/workspace?service=" + encodeURIComponent(getPrimaryServiceKey(state.services) || getActiveServiceKey()), {
+                const res = await fetch("./api/workspace", {
                     headers: { Authorization: "Bearer " + token },
                     cache: "no-store",
                 });
@@ -2920,8 +2858,6 @@
                 },
                 body: JSON.stringify({
                     category: (meta && meta.category) || "evidence",
-                    service: (meta && meta.service) || "siwes",
-                    weekNumber: meta && meta.weekNumber != null ? Number(meta.weekNumber) : null,
                     mimeType: rawMime,
                     fileSize: fileSize,
                 }),
@@ -3136,13 +3072,14 @@
                             userId: authUser.id,
                             fullName: authUser.fullName,
                             email: authUser.email,
+                            username: authUser.username,
                             avatarDataUrl: "",
                             avatarUrl: initialAvatarUrl,
                             createdAt: authUser.createdAt ? String(authUser.createdAt).slice(0, 10) : todayIso(),
                         },
                         academic: meta.academic && typeof meta.academic === "object" ?
-                            meta.academic : { institution: "", department: "", level: "", matricId: "" },
-                        services: ["siwes"],
+                            meta.academic : { institution: "", institutionType: "", department: "", level: "", matricId: "" },
+                        services: Array.isArray(meta.services) && meta.services.length ? [meta.services[0]] : ["siwes"],
                         serviceSetup: meta.serviceSetup && typeof meta.serviceSetup === "object" ?
                             meta.serviceSetup : { siwes: { workingDays: [] }, swep: { workingDays: [] } },
                         settings: {
@@ -3157,6 +3094,7 @@
                         userId: authUser.id,
                         fullName: state.account.fullName || authUser.fullName,
                         email: authUser.email || state.account.email || "",
+                        username: state.account.username || authUser.username || "",
                         avatarUrl: getSafeExternalAvatarUrl(state.account.avatarUrl) || initialAvatarUrl,
                     });
                 }
@@ -3211,9 +3149,19 @@
         let brainstormMembersOpen = false;
         let brainstormRoomLoading = false;
         let siwesLogbookTab = "weekly";
+        let selectedLogbookWeek = null;
+        let selectedLogbookDate = "";
+        let logbookSaveFeedback = { mode: "", text: "" };
         let evidenceFilter = "all";
+        let evidenceViewMode = "grid";
+        let activeCameraStream = null;
+        let aiHistoryDrawerOpen = false;
         const aiState = {
-            mode: "assistant",
+            mode: "general",
+            webSearch: true,
+            researchDepth: "standard",
+            historyQuery: "",
+            streamStatus: "",
             conversationId: null,
             conversations: [],
             conversationsLoaded: false,
@@ -3233,9 +3181,19 @@
             drawerAbort: null,
             drawerMessages: [],
         };
-        const AI_LOCAL_HISTORY_KEY = "kolevo_ai_history_" + String((authUser && authUser.id) || (state.account && state.account.email) || "local").toLowerCase();
+        const AI_LOCAL_HISTORY_KEY = "kolevo_ai_conversations_v1";
+
+        function stopActiveCamera() {
+            if (activeCameraStream) {
+                try {
+                    activeCameraStream.getTracks().forEach(function(t) { t.stop(); });
+                } catch (_err) { /* ignore */ }
+                activeCameraStream = null;
+            }
+        }
 
         function cleanupMedia() {
+            stopActiveCamera();
             if (activeRecorder && activeRecorder.stopSilent) {
                 activeRecorder.stopSilent();
                 activeRecorder = null;
@@ -3436,30 +3394,16 @@
                 });
             } else if (primary === "swep") {
                 activeGroups.push({
-                    id: "workspace",
-                    label: "SWEP Workspace",
+                    id: "swep",
+                    label: "SWEP",
                     accent: "swep",
                     items: [
-                        { view: "swep-overview", label: "Dashboard", icon: ICONS.home, accent: "swep" },
-                        { view: "swep-records", label: "Programme Record", icon: ICONS.wrench, accent: "swep" },
+                        { view: "swep-overview", label: "Overview", icon: ICONS.grid, accent: "swep" },
+                        { view: "swep-records", label: "Programme Records", icon: ICONS.wrench, accent: "swep" },
+                        { view: "swep-activities", label: "Activities", icon: ICONS.calendar, accent: "swep" },
                         { view: "swep-evidence", label: "Evidence", icon: ICONS.image, accent: "swep" },
-                        { view: "swep-reports", label: "SWEP Report PDF", icon: ICONS.file, accent: "swep" },
-                    ],
-                });
-                activeGroups.push({
-                    id: "intelligence",
-                    label: "Intelligence",
-                    accent: "ai",
-                    items: [
-                        { view: "swep-ai", label: "KOLEVO AI", icon: ICONS.sparkles, accent: "ai" },
-                    ],
-                });
-                activeGroups.push({
-                    id: "account",
-                    label: "Account",
-                    accent: "",
-                    items: [
-                        { view: "settings", label: "Settings", icon: ICONS.settings, accent: "" },
+                        { view: "swep-reports", label: "Reports", icon: ICONS.file, accent: "swep" },
+                        { view: "swep-reminders", label: "Reminders", icon: ICONS.bell, accent: "swep" },
                     ],
                 });
             } else if (primary === "projects") {
@@ -3489,7 +3433,7 @@
             const activeGroups = buildNavGroups();
             let html = "";
 
-            if (primary !== "siwes" && primary !== "swep") {
+            if (primary !== "siwes") {
                 const dashActive = currentView === "dashboard";
                 html +=
                     '<div class="sidebar-group">' +
@@ -3539,9 +3483,10 @@
         }
 
         function isViewAllowed(view) {
-            if (view.indexOf("siwes-") === 0) return state.services.includes("siwes");
-            if (view.indexOf("swep-") === 0) return state.services.includes("swep");
-            if (view.indexOf("projects-") === 0) return state.services.includes("projects");
+            const activeServices = Array.isArray(state.services) && state.services.length ? state.services : ["siwes"];
+            if (view.indexOf("siwes-") === 0) return activeServices.includes("siwes");
+            if (view.indexOf("swep-") === 0) return activeServices.includes("swep");
+            if (view.indexOf("projects-") === 0) return activeServices.includes("projects");
             return true;
         }
 
@@ -4115,17 +4060,87 @@
            KOLEVO AI Utilities — Safe Markdown, Custom SVG Diagrams, SSE Streaming
            ---------------------------------------------------------------------- */
         const AI_MODES = [
-            { id: "assistant", label: "KOLEVO AI", hint: "One assistant for your SIWES logbook, evidence, reports, research, learning and everyday academic questions." },
+            { id: "general", label: "Ask Anything", shortLabel: "Ask", icon: "chat", defaultWeb: true, headline: "Ask anything. Learn faster.", hint: "Ask general, technical, coding, academic, or everyday questions with optional live web search." },
+            { id: "research", label: "Research", shortLabel: "Research", icon: "globe", defaultWeb: true, headline: "Research with verified sources.", hint: "Run web-grounded research, compare concepts, paste links to summarize, and inspect cited sources." },
+            { id: "logbook", label: "Logbook", shortLabel: "Logbook", icon: "book", defaultWeb: false, headline: "Refine real logbook entries.", hint: "Polish descriptions strictly from activities you actually performed. Confirm before saving." },
+            { id: "diagram", label: "Diagrams", shortLabel: "Diagrams", icon: "layers", defaultWeb: false, headline: "Draft technical schematics.", hint: "Generate editable black-and-white ITF diagrams and attach them directly to a logbook week." },
+            { id: "report", label: "Reports", shortLabel: "Reports", icon: "file", defaultWeb: false, headline: "Structure your SIWES report.", hint: "Draft report chapters grounded strictly in your saved academic, placement, and logbook records." },
+            { id: "progress", label: "Progress", shortLabel: "Progress", icon: "activity", defaultWeb: false, headline: "Audit your workspace progress.", hint: "Review completed weeks, documentation gaps, and missing evidence across your records." },
         ];
 
         const AI_STARTER_PROMPTS = {
-            assistant: [
-                "Help me improve a SIWES daily logbook entry using only the activity I provide.",
-                "Explain a technical concept related to my industrial training in simple terms.",
-                "Help me organise my SIWES report using my saved logbook records.",
-                "Research a topic using reliable, current sources and provide citations.",
+            general: [
+                { title: "Explain a concept", text: "Explain how PID controllers work with a clear real-world engineering example." },
+                { title: "Compare technologies", text: "Compare REST APIs vs GraphQL for a student web app project in a concise table." },
+                { title: "Debug or write code", text: "Write a clean Python function to validate email addresses and explain each step." },
+                { title: "Plan & study", text: "Create a 5-day revision plan for learning SQL joins and database indexing." },
+            ],
+            research: [
+                { title: "Standards & safety", text: "What international safety standards apply during electrical distribution panel inspection?" },
+                { title: "Industry comparison", text: "Compare preventive, predictive, and corrective maintenance strategies with examples." },
+                { title: "Recent developments", text: "Summarize recent advances in grid-scale battery storage and solar inverter efficiency." },
+                { title: "Technical deep dive", text: "Research best practices for securing Node.js and PostgreSQL APIs in production." },
+            ],
+            logbook: [
+                { title: "Polish today's notes", text: "Improve the clarity and technical wording of my latest recorded activity without adding new facts." },
+                { title: "Structure rough points", text: "Turn these rough notes from today into a structured ITF logbook entry." },
+                { title: "Clarify tools used", text: "Rewrite my draft activity description so the tools and steps read clearly and professionally." },
+                { title: "Check wording tone", text: "Make this weekly summary concise and formal while keeping every recorded fact unchanged." },
+            ],
+            diagram: [
+                { title: "Maintenance workflow", text: "Create a flowchart diagram for inspecting, testing, and logging equipment maintenance." },
+                { title: "Control loop", text: "Create a block diagram showing a sensor-controller-actuator feedback loop." },
+                { title: "Network topology", text: "Create a network diagram showing router, firewall, switch, server, and workstation nodes." },
+                { title: "Software data flow", text: "Create a data flow diagram from user input through API validation to database storage." },
+            ],
+            report: [
+                { title: "Chapter 1 outline", text: "Draft Chapter 1 Introduction strictly from my saved academic profile and placement setup." },
+                { title: "Chapter 3 work done", text: "Draft Chapter 3 Work Done strictly from my saved weekly logbook entries." },
+                { title: "Challenges & lessons", text: "Summarize the challenges and technical lessons explicitly recorded in my logbook." },
+                { title: "Conclusion draft", text: "Draft a concise Chapter 4 conclusion grounded in my saved SIWES records." },
+            ],
+            progress: [
+                { title: "Find missing weeks", text: "Review my saved SIWES records and highlight missing weeks, unrecorded gaps, and missing evidence." },
+                { title: "Weekly review prep", text: "What should I prioritise documenting before my next weekly supervisor review?" },
+                { title: "Evidence check", text: "Which recorded weeks currently have zero linked evidence files or diagrams?" },
+                { title: "Action checklist", text: "List the top three concrete actions to complete my logbook documentation this week." },
+            ],
+            academic: [
+                { title: "Core concept", text: "Explain what a single-line diagram is and how to read it during industrial training." },
+                { title: "Analysis method", text: "Summarize the purpose of a root cause analysis report in simple terms." },
             ],
         };
+
+        function getAiModeMeta(modeId) {
+            const found = AI_MODES.find(function(m) { return m.id === modeId; });
+            if (found) return found;
+            if (modeId === "academic") return AI_MODES[0];
+            return AI_MODES[0];
+        }
+
+        function getSourceDomain(rawUrl) {
+            try {
+                const u = new URL(String(rawUrl || ""));
+                return u.hostname.replace(/^www\./i, "");
+            } catch (_err) {
+                return "";
+            }
+        }
+
+        function formatAiRelativeTime(iso) {
+            if (!iso) return "";
+            const ts = Date.parse(iso);
+            if (!ts || isNaN(ts)) return "";
+            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            if (diffSec < 60) return "Just now";
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return diffMin + "m ago";
+            const diffHr = Math.floor(diffMin / 60);
+            if (diffHr < 24) return diffHr + "h ago";
+            const diffDay = Math.floor(diffHr / 24);
+            if (diffDay < 7) return diffDay + "d ago";
+            return formatDate(iso);
+        }
 
         function isSafeHttpLink(url) {
             const s = String(url || "").trim();
@@ -4140,9 +4155,16 @@
             });
 
             const codeBlocks = [];
-            const withPlaceholders = cleaned.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, function(_m, _lang, code) {
+            const withPlaceholders = cleaned.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_m, lang, code) {
                 const idx = codeBlocks.length;
-                codeBlocks.push("<pre><code>" + esc(code.replace(/\n$/, "")) + "</code></pre>");
+                const cleanLang = String(lang || "").trim().toLowerCase() || "code";
+                const body = String(code || "").replace(/\n$/, "");
+                codeBlocks.push(
+                    '<div class="ai-code-block">' +
+                    '<div class="ai-code-head"><span>' + esc(cleanLang) + "</span>" +
+                    '<button type="button" class="ai-code-copy" data-ai-code-copy="1">Copy</button></div>' +
+                    "<pre><code>" + esc(body) + "</code></pre></div>"
+                );
                 return "\n@@CODEBLOCK_" + idx + "@@\n";
             });
 
@@ -4152,7 +4174,8 @@
                 out = out.replace(/`([^`\n]+)`/g, function(_m, c) { return "<code>" + c + "</code>"; });
                 // Bold
                 out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-                out = out.replace(/\*\*/g, "");
+                // Italic (avoid matching bold or list markers)
+                out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
                 // Markdown links [label](url) — strictly http/https only
                 out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, function(_m, label, url) {
                     return isSafeHttpLink(url) ?
@@ -4164,17 +4187,59 @@
 
             const lines = withPlaceholders.split(/\r?\n/);
             const html = [];
-            let inList = false;
+            let listType = "";
+            let tableRows = [];
 
             function closeList() {
-                if (inList) {
-                    html.push("</ul>");
-                    inList = false;
+                if (listType) {
+                    html.push("</" + listType + ">");
+                    listType = "";
                 }
+            }
+
+            function isTableRowLine(s) {
+                return /^\|.*\|$/.test(s);
+            }
+
+            function isTableDividerLine(s) {
+                return /^\|[\s:-]+(?:\|[\s:-]+)+\|$/.test(s);
+            }
+
+            function flushTable() {
+                if (!tableRows.length) return;
+                const parsed = tableRows.map(function(r) {
+                    return r.replace(/^\||\|$/g, "").split("|").map(function(cell) { return cell.trim(); });
+                });
+                let headerRow = null;
+                let bodyRows = parsed;
+                if (parsed.length >= 2 && isTableDividerLine(tableRows[1])) {
+                    headerRow = parsed[0];
+                    bodyRows = parsed.slice(2);
+                }
+                let out = '<div class="ai-table-wrap"><table class="ai-table">';
+                if (headerRow) {
+                    out += "<thead><tr>" + headerRow.map(function(c) { return "<th>" + formatInline(c) + "</th>"; }).join("") + "</tr></thead>";
+                }
+                if (bodyRows.length) {
+                    out += "<tbody>" + bodyRows.map(function(row) {
+                        return "<tr>" + row.map(function(c) { return "<td>" + formatInline(c) + "</td>"; }).join("") + "</tr>";
+                    }).join("") + "</tbody>";
+                }
+                out += "</table></div>";
+                html.push(out);
+                tableRows = [];
             }
 
             lines.forEach(function(line) {
                 const trimmed = line.trim();
+                if (isTableRowLine(trimmed)) {
+                    closeList();
+                    tableRows.push(trimmed);
+                    return;
+                } else if (tableRows.length) {
+                    flushTable();
+                }
+
                 const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
                 if (cbMatch) {
                     closeList();
@@ -4185,9 +4250,19 @@
                     closeList();
                     return;
                 }
-                if (/^###\s+/.test(trimmed)) {
+                if (/^---+$|^\*\*\*+$/.test(trimmed)) {
                     closeList();
-                    html.push("<h4>" + formatInline(trimmed.replace(/^###\s+/, "")) + "</h4>");
+                    html.push("<hr />");
+                    return;
+                }
+                if (/^>\s?/.test(trimmed)) {
+                    closeList();
+                    html.push("<blockquote>" + formatInline(trimmed.replace(/^>\s?/, "")) + "</blockquote>");
+                    return;
+                }
+                if (/^###+\s+/.test(trimmed)) {
+                    closeList();
+                    html.push("<h4>" + formatInline(trimmed.replace(/^###+\s+/, "")) + "</h4>");
                     return;
                 }
                 if (/^#{1,2}\s+/.test(trimmed)) {
@@ -4195,18 +4270,28 @@
                     html.push("<h3>" + formatInline(trimmed.replace(/^#{1,2}\s+/, "")) + "</h3>");
                     return;
                 }
-                if (/^[-*]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed)) {
-                    if (!inList) {
-                        html.push("<ul>");
-                        inList = true;
+                if (/^\d+\.\s+/.test(trimmed)) {
+                    if (listType !== "ol") {
+                        closeList();
+                        html.push("<ol>");
+                        listType = "ol";
                     }
-                    const itemText = trimmed.replace(/^([-*]|\d+\.)\s+/, "");
-                    html.push("<li>" + formatInline(itemText) + "</li>");
+                    html.push("<li>" + formatInline(trimmed.replace(/^\d+\.\s+/, "")) + "</li>");
+                    return;
+                }
+                if (/^[-*]\s+/.test(trimmed)) {
+                    if (listType !== "ul") {
+                        closeList();
+                        html.push("<ul>");
+                        listType = "ul";
+                    }
+                    html.push("<li>" + formatInline(trimmed.replace(/^[-*]\s+/, "")) + "</li>");
                     return;
                 }
                 closeList();
                 html.push("<p>" + formatInline(trimmed) + "</p>");
             });
+            if (tableRows.length) flushTable();
             closeList();
             return html.join("");
         }
@@ -4321,25 +4406,20 @@
         }
 
         function buildAiWorkspaceContext() {
-            const serviceKey = getPrimaryServiceKey(state.services) || "siwes";
-            const workspace = (state.data && state.data[serviceKey]) || {};
+            const siwes = (state.data && state.data.siwes) || {};
             const acad = state.academic || {};
-            const setup = (state.serviceSetup && state.serviceSetup[serviceKey]) || {};
-            const isSwep = serviceKey === "swep";
-            const logbook = (workspace.logbook || []).slice().sort(function(a,b){ return (Number(a.week)||0)-(Number(b.week)||0); });
-            const daily = (workspace.dailyRecords || []).slice(0,30);
-            const activities = (workspace.activities || []).slice().sort(function(a,b){ return String(b.date||"").localeCompare(String(a.date||"")); }).slice(0,40);
-            const records = (workspace.programmeRecords || []).slice(0,30);
-            const evidence = (workspace.evidence || []).slice(0,30);
-            const reminders = (workspace.reminders || []).slice(0,20);
+            const setup = (state.serviceSetup && state.serviceSetup.siwes) || {};
+            const logbook = (siwes.logbook || []).slice().sort(function(a, b) {
+                return (Number(a.week) || 0) - (Number(b.week) || 0);
+            });
+            const daily = (siwes.dailyRecords || []).slice(0, 30);
+            const ev = (siwes.evidence || []).slice(0, 30);
+            const rem = (siwes.reminders || []).slice(0, 20);
             return {
-                activeService: serviceKey,
-                serviceLabel: isSwep ? "SWEP" : serviceKey === "projects" ? "Project Collaboration" : "SIWES",
                 studentName: state.account ? state.account.fullName : "",
                 academic: {
                     institution: acad.institution || "",
                     department: acad.department || "",
-                    engineeringDiscipline: isSwep ? (acad.department || "Engineering") : "",
                     faculty: acad.faculty || "",
                     level: acad.level || "",
                     matricId: acad.matricId || "",
@@ -4357,28 +4437,63 @@
                 },
                 stats: {
                     weeklyLogs: logbook.length,
-                    completedWeeks: logbook.filter(function(w){return w.status === "Completed";}).length,
-                    dailyRecords: daily.length,
-                    programmeRecords: records.length,
-                    practicalActivities: activities.length,
-                    completedPracticalActivities: activities.filter(function(a){return a.status === "Completed";}).length,
-                    evidenceItems: evidence.length,
-                    voiceNotes: (workspace.voiceNotes || []).length,
-                    openReminders: reminders.filter(function(r){return !r.done;}).length,
+                    completedWeeks: logbook.filter(function(w) { return w.status === "Completed"; }).length,
+                    dailyRecords: (siwes.dailyRecords || []).length,
+                    evidenceItems: (siwes.evidence || []).length,
+                    voiceNotes: (siwes.voiceNotes || []).length,
+                    openReminders: rem.filter(function(r) { return !r.done; }).length,
                 },
-                weeklyLogbook: logbook.map(function(w){
-                    return { week:w.week, dateRange:w.dateRange||"", status:w.status||"Draft", summary:String(w.summary||"").slice(0,600), tools:String(w.tools||"").slice(0,240), challenges:String(w.challenges||"").slice(0,300), dayEntries:Object.keys(w.dayEntries||{}).map(function(day){const entry=w.dayEntries[day]||{};return {day:day,date:entry.date||"",text:String(entry.text||"").slice(0,900)};}), attachmentsCount:(w.attachments||[]).length, hasDiagram:Boolean(w.diagram), diagramTitle:w.diagram&&w.diagram.title?String(w.diagram.title).slice(0,120):""};
+                weeklyLogbook: logbook.map(function(w) {
+                    return {
+                        week: w.week,
+                        dateRange: w.dateRange || "",
+                        status: w.status || "Draft",
+                        summary: String(w.summary || "").slice(0, 600),
+                        tools: String(w.tools || "").slice(0, 240),
+                        challenges: String(w.challenges || "").slice(0, 300),
+                        attachmentsCount: (w.attachments || []).length,
+                        hasDiagram: Boolean(w.diagram),
+                    };
                 }),
-                recentDailyRecords: daily.map(function(d){return {date:d.date||"",day:d.dayOfWeek||"",status:d.status||"Draft",title:String(d.title||"").slice(0,120),description:String(d.description||"").slice(0,600),tools:String(d.tools||"").slice(0,160),technologies:String(d.technologies||"").slice(0,160),skills:String(d.skills||"").slice(0,240),challenges:String(d.challenges||"").slice(0,240),lessons:String(d.lessons||"").slice(0,240)};}),
-                programmeRecords: records.map(function(r){return {week:r.week||"",station:r.station||"",supervisor:r.supervisor||"",equipment:String(r.equipment||"").slice(0,300),workPerformed:String(r.summary||"").slice(0,700),observations:String(r.observations||"").slice(0,400),results:String(r.results||"").slice(0,400),status:r.status||"Draft"};}),
-                practicalActivities: activities.map(function(a){return {date:a.date||"",title:a.title||"",type:a.type||"",attendance:a.attendance||"Present",objective:String(a.objective||"").slice(0,400),equipment:String(a.equipment||"").slice(0,400),procedure:String(a.procedure||"").slice(0,700),observations:String(a.observations||"").slice(0,400),results:String(a.results||"").slice(0,400),notes:String(a.notes||"").slice(0,400),status:a.status||"Draft"};}),
-                evidence: evidence.map(function(e){return {title:e.title||e.fileName||"Attachment",fileName:e.fileName||"",date:e.date||"",linkedWeek:e.linkedWeek||null,note:String(e.note||"").slice(0,240)};}),
-                openReminders: reminders.filter(function(r){return !r.done;}).map(function(r){return {title:r.title,due:r.due};}),
+                recentDailyRecords: daily.map(function(d) {
+                    return {
+                        date: d.date || "",
+                        day: d.dayOfWeek || "",
+                        status: d.status || "Draft",
+                        title: String(d.title || "").slice(0, 120),
+                        description: String(d.description || "").slice(0, 400),
+                        tools: String(d.tools || "").slice(0, 160),
+                    };
+                }),
+                evidence: ev.map(function(e) {
+                    return {
+                        title: e.title || e.fileName || "Attachment",
+                        fileName: e.fileName || "",
+                        date: e.date || "",
+                        linkedWeek: e.linkedWeek || null,
+                        note: String(e.note || "").slice(0, 160),
+                    };
+                }),
+                openReminders: rem.filter(function(r) { return !r.done; }).map(function(r) {
+                    return { title: r.title, due: r.due };
+                }),
             };
         }
 
-        function readLocalAiConversations() { return []; }
-        function writeLocalAiConversations(_list) { /* Session-only: never write chat content to storage. */ }
+        function readLocalAiConversations() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(AI_LOCAL_HISTORY_KEY) || "[]");
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_err) {
+                return [];
+            }
+        }
+
+        function writeLocalAiConversations(list) {
+            try {
+                localStorage.setItem(AI_LOCAL_HISTORY_KEY, JSON.stringify((list || []).slice(0, 25)));
+            } catch (_err) { /* ignore quota */ }
+        }
 
         async function getAuthBearerToken() {
             if (auth && typeof auth.getSessionToken === "function") {
@@ -4396,6 +4511,16 @@
                 return;
             }
 
+            const reqBody = {
+                mode: opts.mode || "general",
+                prompt: opts.prompt || "",
+                history: opts.history || [],
+                conversationId: opts.conversationId || undefined,
+                workspaceContext: opts.workspaceContext || buildAiWorkspaceContext(),
+            };
+            if (typeof opts.webSearch === "boolean") reqBody.webSearch = opts.webSearch;
+            if (opts.researchDepth) reqBody.researchDepth = opts.researchDepth;
+
             const res = await fetch("./api/ai/stream", {
                 method: "POST",
                 headers: {
@@ -4403,13 +4528,7 @@
                     Authorization: "Bearer " + token,
                     Accept: "text/event-stream",
                 },
-                body: JSON.stringify({
-                    service: getPrimaryServiceKey(state.services) || getActiveServiceKey(),
-                    mode: opts.mode || "academic",
-                    prompt: opts.prompt || "",
-                    history: opts.history || [],
-                    workspaceContext: opts.workspaceContext || buildAiWorkspaceContext(),
-                }),
+                body: JSON.stringify(reqBody),
                 signal: opts.signal,
             });
 
@@ -4444,6 +4563,7 @@
                 try { payload = JSON.parse(dataLines.join("\n")); } catch (_e) { return; }
 
                 if (eventName === "meta" && opts.onMeta) opts.onMeta(payload);
+                else if (eventName === "status" && opts.onStatus) opts.onStatus(payload);
                 else if (eventName === "delta" && payload.text && opts.onDelta) opts.onDelta(payload.text);
                 else if (eventName === "sources" && Array.isArray(payload.sources) && opts.onSources) opts.onSources(payload.sources);
                 else if (eventName === "error") {
@@ -4538,7 +4658,7 @@
                     const applyBtn = typeof cfg.onApply === "function" && m.text.trim() ?
                         '<div class="ai-msg-actions"><button class="btn btn-secondary btn-sm" type="button" data-aid-apply="' + idx + '">Use this draft</button></div>' :
                         "";
-                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + (m.text ? renderSafeMarkdown(m.text) : '<span class="ai-typing" role="status" aria-label="KOLEVO AI is thinking"><i></i><i></i><i></i></span>') + "</div>" + sourcesHtml + applyBtn + "</div>";
+                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Thinking...") + "</div>" + sourcesHtml + applyBtn + "</div>";
                 }).join("");
                 msgWrap.innerHTML = intro + body;
                 msgWrap.scrollTop = msgWrap.scrollHeight;
@@ -4635,20 +4755,23 @@
                 setCrumb(null, "Dashboard");
                 setQuickAction(null, null);
                 const firstNameOther = (state.account.fullName || "Student").trim().split(/\s+/)[0];
+                const phaseNote = primary === "swep" ?
+                    "SWEP is planned for an upcoming phase of KOLEVO. You can preview your local workspace below." :
+                    "Project Collaboration is planned for an upcoming phase of KOLEVO. You can preview your local workspace below.";
                 let cardHtml = "";
                 if (primary === "swep") {
                     cardHtml =
-                        '<div class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">SWEP Workspace</h2><button class="btn btn-primary btn-sm" type="button" data-go="swep-overview">Open SWEP Overview</button></div>' +
-                        '<div class="cmd-card-body"><p class="cmd-list-meta">' + state.data.swep.programmeRecords.length + " workshop record(s) · " + state.data.swep.activities.length + " activity entry(ies).</p></div></div>";
+                        '<div class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">SWEP Workspace Preview</h2><button class="btn btn-primary btn-sm" type="button" data-go="swep-overview">Open SWEP</button></div>' +
+                        '<div class="kv-card-body"><p class="kv-muted-line">' + esc(phaseNote) + '</p><p class="kv-muted-line" style="margin-top:0.5rem;">' + state.data.swep.programmeRecords.length + " workshop record(s) · " + state.data.swep.activities.length + " activity entry(ies).</p></div></div>";
                 } else {
                     const openTasks = state.data.projects.tasks.filter(function(t) { return t.status !== "Done"; }).length;
                     cardHtml =
-                        '<div class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Project Collaboration</h2><button class="btn btn-primary btn-sm" type="button" data-go="projects-overview">Open Project Overview</button></div>' +
-                        '<div class="cmd-card-body"><p class="cmd-list-meta">' + state.data.projects.items.length + " project(s) · " + openTasks + " open task(s).</p></div></div>";
+                        '<div class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Project Collaboration Preview</h2><button class="btn btn-primary btn-sm" type="button" data-go="projects-overview">Open Projects</button></div>' +
+                        '<div class="kv-card-body"><p class="kv-muted-line">' + esc(phaseNote) + '</p><p class="kv-muted-line" style="margin-top:0.5rem;">' + state.data.projects.items.length + " project(s) · " + openTasks + " open task(s).</p></div></div>";
                 }
                 main.innerHTML =
                     '<div class="view-stage">' +
-                    '<div class="cmd-header"><div><span class="cmd-eyebrow">Student Workspace</span><h1 class="cmd-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="cmd-meta">' + esc(state.academic.institution || "Institution not set") + (state.academic.department ? " · " + esc(state.academic.department) : "") + '</p></div></div>' +
+                    '<header class="dash-hero"><div><p class="dash-eyebrow">Student Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">' + esc(state.academic.institution || "Institution not set") + (state.academic.department ? " · " + esc(state.academic.department) : "") + '</p></div></header>' +
                     cardHtml + "</div>";
                 main.querySelectorAll("[data-go]").forEach(function(b) {
                     b.addEventListener("click", function() { navigate(b.getAttribute("data-go")); });
@@ -4657,25 +4780,25 @@
             }
 
             setCrumb("Workspace", "Dashboard");
-            setQuickAction("Log today's entry", function() {
-                siwesLogbookTab = "daily";
+            setQuickAction("Log Daily Entry", function() {
+                selectedLogbookDate = todayIso();
+                const setupTmp = state.serviceSetup.siwes || {};
+                if (setupTmp.startDate) {
+                    const diffDays = Math.floor((Date.parse(todayIso()) - Date.parse(getMondayIso(setupTmp.startDate))) / 86400000);
+                    selectedLogbookWeek = Math.max(1, Math.min(52, Math.floor(diffDays / 7) + 1));
+                }
                 editingDailyId = null;
-                draftAttachments = [];
-                draftVoiceIds = [];
-                showDailyForm = false;
                 navigate("siwes-logbook");
             });
 
-            const firstName = (state.account.fullName || "Student").trim().split(/\s+/)[0];
+            const fullName = (state.account.fullName || "Student").trim();
+            const firstName = fullName.split(/\s+/)[0] || "Student";
             const setup = state.serviceSetup.siwes || {};
             const acad = state.academic || {};
-            const siwes = state.data.siwes;
+            const siwes = state.data.siwes || {};
             const logbook = (siwes.logbook || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
-            const dailies = siwes.dailyRecords || [];
-            const evidence = siwes.evidence || [];
-            const voices = siwes.voiceNotes || [];
-            const reminders = siwes.reminders || [];
-            const openReminders = reminders.filter(function(r) { return !r.done; }).sort(function(a, b) { return String(a.due).localeCompare(String(b.due)); });
+            const dailies = Array.isArray(siwes.dailyRecords) ? siwes.dailyRecords : [];
+            const voices = Array.isArray(siwes.voiceNotes) ? siwes.voiceNotes : [];
             const cfgDays = normalizeDays(setup.workingDays);
 
             // Compute expected placement duration & completion strictly from real configured dates + saved records
@@ -4683,244 +4806,260 @@
             if (setup.startDate && setup.endDate) {
                 const ms = Date.parse(setup.endDate) - Date.parse(setup.startDate);
                 if (ms > 0) totalWeeks = Math.max(1, Math.min(52, Math.round(ms / (7 * 86400000))));
-            } else if (typeof inferPlacementDurationWeeks === "function") {
-                totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup.startDate, setup.endDate)) || 24);
+            } else {
+                totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup)) || 24);
             }
 
             const weekByNum = {};
             logbook.forEach(function(w) { weekByNum[Number(w.week)] = w; });
             const completedWeeks = logbook.filter(function(w) { return w.status === "Completed"; }).length;
-            const draftWeeks = logbook.filter(function(w) { return w.status !== "Completed"; }).length;
+            const recordedWeeks = logbook.filter(function(w) {
+                const hasDays = w.dayEntries && Object.keys(w.dayEntries).some(function(k) { return w.dayEntries[k] && String(w.dayEntries[k].text || "").trim(); });
+                return hasDays || String(w.summary || "").trim();
+            }).length;
+            const draftWeeks = Math.max(0, recordedWeeks - completedWeeks);
             const progressPct = totalWeeks ? Math.min(100, Math.round((completedWeeks / totalWeeks) * 100)) : 0;
 
-            // Weeks with attached/linked evidence coverage
-            const weeksWithEvidence = new Set();
-            logbook.forEach(function(w) {
-                if ((w.attachments && w.attachments.length) || w.diagram) weeksWithEvidence.add(Number(w.week));
-            });
-            evidence.forEach(function(ev) {
-                if (ev.linkedWeek) weeksWithEvidence.add(Number(ev.linkedWeek));
-            });
-            const recordedWithoutEvidence = logbook.filter(function(w) { return !weeksWithEvidence.has(Number(w.week)); });
-
-            // Elapsed calendar placement percentage (if dates exist)
-            let elapsedLabel = "Configure placement dates to track calendar progress";
+            // Determine current calendar week number if placement dates are configured
+            let activeCalendarWeek = 1;
+            let elapsedLabel = "Set placement dates in Settings to track calendar pace.";
             if (setup.startDate && setup.endDate) {
                 const startMs = Date.parse(setup.startDate);
                 const endMs = Date.parse(setup.endDate);
                 const nowMs = Date.now();
                 if (nowMs < startMs) {
-                    elapsedLabel = "Starts " + formatDate(setup.startDate);
+                    elapsedLabel = "Training begins " + formatDate(setup.startDate);
+                    activeCalendarWeek = 1;
                 } else if (nowMs > endMs) {
                     elapsedLabel = "Placement period concluded " + formatDate(setup.endDate);
+                    activeCalendarWeek = totalWeeks;
                 } else {
                     const calPct = Math.round(((nowMs - startMs) / (endMs - startMs)) * 100);
-                    elapsedLabel = calPct + "% of scheduled period elapsed · Ends " + formatDate(setup.endDate);
+                    const wElapsed = Math.max(1, Math.min(totalWeeks, Math.floor((nowMs - startMs) / (7 * 86400000)) + 1));
+                    activeCalendarWeek = wElapsed;
+                    elapsedLabel = "Week " + wElapsed + " of " + totalWeeks + " · " + calPct + "% of placement period elapsed";
+                }
+            } else if (setup.startDate) {
+                const startMs = Date.parse(setup.startDate);
+                const nowMs = Date.now();
+                if (nowMs >= startMs) {
+                    activeCalendarWeek = Math.max(1, Math.min(totalWeeks, Math.floor((nowMs - startMs) / (7 * 86400000)) + 1));
+                    elapsedLabel = "Currently in Week " + activeCalendarWeek + " · Started " + formatDate(setup.startDate);
+                } else {
+                    elapsedLabel = "Starts " + formatDate(setup.startDate);
                 }
             }
 
-            // Real recent activity timeline across all saved record types
+            // Compute subtitle strictly from real profile data
+            const subtitleParts = [];
+            if (acad.institution) subtitleParts.push(acad.institution);
+            if (acad.department) subtitleParts.push(acad.department);
+            if (setup.orgName) subtitleParts.push(setup.orgName);
+            const heroSubtitle = subtitleParts.length ? subtitleParts.join(" · ") : "Your SIWES training workspace at a glance.";
+
+            // Count real records logged this active week
+            const activeWeekStart = setup.startDate ?
+                getMondayIso(addDaysIso(setup.startDate, (activeCalendarWeek - 1) * 7)) :
+                getMondayIso(todayIso());
+            const activeWeekEnd = addDaysIso(activeWeekStart, 6);
+            const savedThisWeekCount = dailies.filter(function(d) {
+                return d.date && d.date >= activeWeekStart && d.date <= activeWeekEnd;
+            }).length;
+
+            // Real recent activity timeline (Logbook weeks, Daily records, Voice notes)
             const timeline = [];
-            logbook.forEach(function(w) {
+            dailies.forEach(function(d) {
+                const wkNum = setup.startDate && d.date ?
+                    Math.max(1, Math.floor((Date.parse(d.date) - Date.parse(getMondayIso(setup.startDate))) / (7 * 86400000)) + 1) :
+                    null;
                 timeline.push({
-                    date: w.weekStart || w.updatedAt || "",
+                    sortDate: d.updatedAt || d.date || "",
+                    displayDate: d.date || "",
+                    title: (d.description || d.title || "Daily record").split(/\n/)[0].slice(0, 140),
+                    meta: "Daily record" + (wkNum ? " · Week " + wkNum : "") + (d.status ? " · " + d.status : ""),
+                    kind: "daily",
+                    week: wkNum || activeCalendarWeek,
+                    date: d.date || "",
+                });
+            });
+            logbook.forEach(function(w) {
+                if (!String(w.summary || "").trim()) return;
+                timeline.push({
+                    sortDate: w.updatedAt || w.weekStart || "",
+                    displayDate: w.weekStart || "",
                     title: "Week " + w.week + (w.dateRange ? " · " + w.dateRange : ""),
                     meta: "Weekly logbook · " + (w.status || "Draft"),
-                    go: "siwes-logbook",
-                    tab: "weekly",
-                });
-            });
-            dailies.forEach(function(d) {
-                timeline.push({
-                    date: d.date || "",
-                    title: d.title || "Daily activity record",
-                    meta: "Daily record · " + (d.status || "Draft"),
-                    go: "siwes-logbook",
-                    tab: "daily",
-                });
-            });
-            evidence.forEach(function(ev) {
-                timeline.push({
-                    date: ev.date || "",
-                    title: ev.title || ev.fileName || "Supporting evidence",
-                    meta: "Evidence Library" + (ev.linkedWeek ? " · Week " + ev.linkedWeek : " · Unlinked"),
-                    go: "siwes-evidence",
-                    tab: "",
+                    kind: "week",
+                    week: Number(w.week) || 1,
+                    date: "",
                 });
             });
             voices.forEach(function(v) {
                 timeline.push({
-                    date: v.date || v.createdAt || "",
+                    sortDate: v.date || v.createdAt || "",
+                    displayDate: v.date || "",
                     title: v.title || "Voice note recording",
-                    meta: "Voice note" + (v.duration ? " · " + v.duration : ""),
-                    go: "siwes-logbook",
-                    tab: "voice",
+                    meta: "Voice note" + (v.durationSec ? " · " + formatDuration(v.durationSec) : "") + (v.weekNumber ? " · Week " + v.weekNumber : ""),
+                    kind: "voice",
+                    week: v.weekNumber || activeCalendarWeek,
+                    date: v.date || "",
                 });
             });
-            timeline.sort(function(a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+            timeline.sort(function(a, b) { return String(b.sortDate || "").localeCompare(String(a.sortDate || "")); });
 
             // Week cells matrix
             const matrixCells = [];
             for (let wn = 1; wn <= totalWeeks; wn++) {
                 const rec = weekByNum[wn];
-                const cls = rec ? (rec.status === "Completed" ? " is-done" : " is-draft") : "";
-                const label = rec ? ("Week " + wn + ": " + (rec.status || "Draft")) : ("Week " + wn + ": not recorded");
-                matrixCells.push('<button type="button" class="cmd-week-cell' + cls + '" data-open-week="' + wn + '" title="' + esc(label) + '">W' + wn + "</button>");
+                const hasWeekDaily = setup.startDate ?
+                    (function() {
+                        const ws = getMondayIso(addDaysIso(setup.startDate, (wn - 1) * 7));
+                        const we = addDaysIso(ws, 6);
+                        return dailies.some(function(d) { return d.date && d.date >= ws && d.date <= we; });
+                    })() :
+                    false;
+                const isDone = rec && rec.status === "Completed";
+                const isDraft = (rec && !isDone) || (!rec && hasWeekDaily);
+                const isCurrent = wn === activeCalendarWeek;
+                const cls = (isDone ? " is-done" : (isDraft ? " is-draft" : "")) + (isCurrent ? " is-current" : "");
+                const label = "Week " + wn + ": " + (isDone ? "Completed" : (isDraft ? "In progress" : "Not recorded yet"));
+                matrixCells.push(
+                    '<button type="button" class="dash-week-cell' + cls + '" data-open-week="' + wn + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">W' + wn + "</button>"
+                );
             }
 
-            const showDashReminders = !state.settings || state.settings.reminderDigest !== false;
             const missingSetup = !setup.orgName || !setup.startDate || !cfgDays.length;
 
             main.innerHTML =
-                '<div class="view-stage">' +
-                // 1. Header + quick actions
-                '<div class="cmd-header cmd-hero">' +
-                '<div><span class="cmd-eyebrow">SIWES Command Centre</span>' +
-                '<h1 class="cmd-title">Welcome back, ' + esc(firstName) + '.</h1>' +
-                '<p class="cmd-meta">Your SIWES workspace at a glance.</p></div>' +
-                '<div class="cmd-ring" style="--p:' + progressPct + '" role="img" aria-label="Training progress ' + progressPct + '%"><span>' + progressPct + '%</span></div>' +
-                '<div class="cmd-quick-bar">' +
-                '<button class="btn btn-primary btn-sm" type="button" data-dash-nav="daily">Log Daily Entry</button>' +
-                '<button class="btn btn-secondary btn-sm" type="button" data-dash-nav="weekly">Logbook</button>' +
-                '<button class="btn btn-ai-subtle btn-sm" type="button" data-dash-nav="ai">' + ICONS.sparkles + ' Ask KOLEVO AI</button>' +
-                "</div></div>" +
+                '<div class="view-stage dash-stage">' +
+                // 1. Welcome section with ONLY 3 quick actions
+                '<header class="dash-hero">' +
+                '<div class="dash-hero-copy">' +
+                '<p class="dash-eyebrow">SIWES Command Centre</p>' +
+                '<h1 class="dash-title">Welcome back, ' + esc(firstName) + '.</h1>' +
+                '<p class="dash-subtitle">' + esc(heroSubtitle) + '</p>' +
+                '</div>' +
+                '<div class="dash-actions" role="group" aria-label="Quick actions">' +
+                '<button class="btn btn-primary" type="button" data-dash-nav="log-daily">' + ICONS.plus + '<span>Log Daily Entry</span></button>' +
+                '<button class="btn btn-secondary" type="button" data-dash-nav="logbook">' + ICONS.book + '<span>Logbook</span></button>' +
+                '<button class="btn btn-ai-subtle" type="button" data-dash-nav="ai">' + ICONS.sparkles + '<span>Ask KOLEVO AI</span></button>' +
+                '</div></header>' +
                 (missingSetup ?
-                    '<div class="cmd-alert-strip"><span>Finish setting your host organisation, placement dates, and working days so week tracking stays accurate.</span><button class="btn btn-secondary btn-sm" type="button" data-go="placement">Edit placement</button></div>' :
+                    '<div class="kv-inline-banner" role="status"><span>Complete your host organisation, placement dates, and working days in Settings so weekly date ranges stay accurate.</span><button class="btn btn-secondary btn-sm" type="button" data-go="placement">Edit placement</button></div>' :
                     "") +
-                // 2. Real statistics strip
-                '<div class="cmd-stat-strip" role="region" aria-label="SIWES metrics">' +
-                '<div class="cmd-stat"><span class="cmd-stat-label">Completed weeks</span><span class="cmd-stat-value">' + completedWeeks + '<span style="font-size: 1rem; color: var(--ink-muted); font-weight: 600;"> / ' + totalWeeks + '</span></span><span class="cmd-stat-sub">' + draftWeeks + ' draft week(s)</span></div>' +
-                '<div class="cmd-stat"><span class="cmd-stat-label">Daily records</span><span class="cmd-stat-value">' + dailies.length + '</span><span class="cmd-stat-sub">' + voices.length + ' voice note(s)</span></div>' +
-                "</div>" +
-                // Asymmetric 2-column command grid
-                '<div class="cmd-grid">' +
-                // Left Primary Column
-                '<div class="cmd-col">' +
-                // 3. Training Progress & Week Matrix
-                '<section class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Training progress &amp; logbook completion</h2><span class="field-hint">' + esc(elapsedLabel) + '</span></div>' +
-                '<div class="cmd-card-body">' +
-                '<div class="cmd-progress-row"><span style="font-size: 0.88rem; color: var(--ink-body);">' + completedWeeks + " of " + totalWeeks + ' expected weeks marked completed</span><span class="cmd-progress-pct">' + progressPct + '%</span></div>' +
-                '<div class="cmd-track"><div class="cmd-track-fill" style="width: ' + progressPct + '%;"></div></div>' +
-                '<div class="cmd-week-matrix">' + matrixCells.join("") + '</div>' +
-                '<div class="cmd-week-legend">' +
-                '<span><i class="cmd-legend-swatch is-done"></i>Completed</span>' +
-                '<span><i class="cmd-legend-swatch is-draft"></i>Draft</span>' +
-                '<span><i class="cmd-legend-swatch"></i>Not recorded</span>' +
-                "</div></div></section>" +
-                // 4. Recent Activity Timeline
-                '<section class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Recent activity</h2><button class="inline-action" type="button" data-dash-nav="weekly">View logbook</button></div>' +
+                // 2. Real KPI strip (strictly derived from saved records)
+                '<section class="dash-metrics" aria-label="SIWES progress metrics">' +
+                '<div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span><span class="dash-metric-sub">' + draftWeeks + ' week(s) in progress</span></div>' +
+                '<div class="dash-metric"><span class="dash-metric-label">Daily records</span><span class="dash-metric-value">' + dailies.length + '</span><span class="dash-metric-sub">' + savedThisWeekCount + ' logged in Week ' + activeCalendarWeek + '</span></div>' +
+                '<div class="dash-metric"><span class="dash-metric-label">Voice notes</span><span class="dash-metric-value">' + voices.length + '</span><span class="dash-metric-sub">' + (voices.length ? "Saved audio recordings" : "None recorded yet") + '</span></div>' +
+                '<div class="dash-metric"><span class="dash-metric-label">Overall completion</span><span class="dash-metric-value">' + progressPct + '%</span><span class="dash-metric-sub">' + esc(setup.startDate && setup.endDate ? ("Ends " + formatDate(setup.endDate)) : "Set end date in placement") + '</span></div>' +
+                '</section>' +
+                // 3. Asymmetric 2-column command grid
+                '<div class="dash-grid">' +
+                '<div class="dash-col-main">' +
+                // Weekly Progress Presentation
+                '<section class="kv-card">' +
+                '<div class="kv-card-head">' +
+                '<div><h2 class="kv-card-title">Weekly training progress</h2><p class="kv-card-meta">' + esc(elapsedLabel) + '</p></div>' +
+                '<span class="dash-pct-readout">' + progressPct + '%</span>' +
+                '</div>' +
+                '<div class="kv-card-body">' +
+                '<div class="dash-track" role="progressbar" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="SIWES completion progress">' +
+                '<div class="dash-track-fill" style="width: ' + progressPct + '%;"></div></div>' +
+                '<div class="dash-week-matrix">' + matrixCells.join("") + '</div>' +
+                '<div class="dash-week-legend">' +
+                '<span><i class="dash-legend-dot is-done"></i>Completed</span>' +
+                '<span><i class="dash-legend-dot is-draft"></i>In progress</span>' +
+                '<span><i class="dash-legend-dot"></i>Not recorded</span>' +
+                '<span><i class="dash-legend-dot is-current"></i>Current week</span>' +
+                '</div>' +
+                '</div></section>' +
+                // Recent Activity
+                '<section class="kv-card">' +
+                '<div class="kv-card-head"><h2 class="kv-card-title">Recent activity</h2><button class="inline-action" type="button" data-dash-nav="logbook">Open Logbook</button></div>' +
                 (timeline.length ?
-                    '<div class="cmd-list">' + timeline.slice(0, 7).map(function(item) {
-                        return '<div class="cmd-list-row"><div class="cmd-list-main"><p class="cmd-list-title">' + esc(item.title) + '</p><p class="cmd-list-meta">' + esc(item.meta) + (item.date ? " · " + esc(formatDate(item.date)) : "") + '</p></div><button class="inline-action" type="button" data-tl-go="' + item.go + '" data-tl-tab="' + item.tab + '">Open</button></div>';
-                    }).join("") + "</div>" :
-                    '<div class="cmd-card-body"><p class="field-hint">No activities recorded yet. Log your first daily entry or weekly record to build your timeline.</p></div>') +
-                "</section>" +
-                "</div>" +
-                // Right Secondary Column
-                '<div class="cmd-col">' +
-                // 6. Live Context-Aware KOLEVO AI Insights
-                '<section class="cmd-card cmd-card--ai"><div class="cmd-card-head"><h2 class="cmd-card-title">' + ICONS.sparkles + ' KOLEVO AI Insights</h2>' +
+                    '<div class="dash-activity-list">' + timeline.slice(0, 7).map(function(item) {
+                        return '<button type="button" class="dash-activity-row" data-act-week="' + esc(item.week || 1) + '" data-act-date="' + esc(item.date || "") + '">' +
+                            '<div class="dash-activity-copy">' +
+                            '<p class="dash-activity-title">' + esc(item.title) + '</p>' +
+                            '<p class="dash-activity-meta">' + esc(item.meta) + (item.displayDate ? " · " + esc(formatDate(item.displayDate)) : "") + '</p>' +
+                            '</div>' +
+                            '<span class="dash-activity-arrow" aria-hidden="true">' + ICONS.arrowRight + '</span>' +
+                            '</button>';
+                    }).join("") + '</div>' :
+                    '<div class="kv-card-body"><p class="kv-muted-line">No saved records yet. Click Log Daily Entry to record your first day of training.</p></div>') +
+                '</section>' +
+                '</div>' +
+                '<div class="dash-col-side">' +
+                // Live KOLEVO AI Insights (compact, grounded, streaming)
+                '<section class="kv-card kv-card--ai">' +
+                '<div class="kv-card-head">' +
+                '<h2 class="kv-card-title kv-card-title--ai">' + ICONS.sparkles + '<span>KOLEVO AI Insights</span></h2>' +
                 '<button class="btn btn-ai-subtle btn-sm" type="button" id="dash-ai-run"' + (aiState.dashboardInsightStreaming ? " disabled" : "") + '>' +
-                (aiState.dashboardInsight ? "Refresh" : "Generate summary") + '</button></div>' +
-                '<div class="cmd-card-body">' +
+                (aiState.dashboardInsight ? "Refresh" : "Summarise") + '</button>' +
+                '</div>' +
+                '<div class="kv-card-body">' +
                 '<div id="dash-ai-error" class="ai-error-banner" style="margin: 0 0 0.75rem;"' + (aiState.dashboardInsightError ? "" : " hidden") + '>' + esc(aiState.dashboardInsightError || "") + '</div>' +
-                '<div id="dash-ai-body" class="ai-msg-body" style="font-size: 0.85rem; color: var(--ink-body);">' +
+                '<div id="dash-ai-body" class="ai-msg-body dash-ai-body">' +
                 (aiState.dashboardInsight ?
                     renderSafeMarkdown(aiState.dashboardInsight) :
-                    '<p class="field-hint" style="margin: 0;">Generate a live weekly progress summary strictly from your saved placement, logbook, and evidence records. Nothing is fabricated.</p>') +
+                    '<p class="kv-muted-line">Generate a concise progress summary from your actual saved placement and logbook entries.</p>') +
                 '</div>' +
-                '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem;">' +
+                '<div class="dash-ai-foot">' +
                 (aiState.dashboardInsightStreaming ? '<button class="btn btn-secondary btn-sm" type="button" id="dash-ai-stop">Stop</button>' : "") +
-                '<button class="inline-action" type="button" data-dash-nav="ai" style="color: var(--violet-700);">Open KOLEVO AI workspace</button>' +
-                "</div></div></section>" +
-                // 7. Placement Context Card
-                '<section class="cmd-card"><div class="cmd-card-head"><h2 class="cmd-card-title">Placement details</h2><button class="inline-action" type="button" data-go="placement">Edit</button></div>' +
-                '<div class="cmd-card-body"><div class="cmd-kv-grid">' +
-                '<div><span class="cmd-kv-label">Organisation</span><span class="cmd-kv-value">' + esc(setup.orgName || "Not set") + '</span></div>' +
-                '<div><span class="cmd-kv-label">Department / Unit</span><span class="cmd-kv-value">' + esc(setup.unit || "Not set") + '</span></div>' +
-                '<div><span class="cmd-kv-label">Supervisor</span><span class="cmd-kv-value">' + esc(setup.supervisor || "Not set") + '</span></div>' +
-                '<div><span class="cmd-kv-label">Schedule</span><span class="cmd-kv-value">' + esc(cfgDays.length ? cfgDays.map(function(d) { return DAY_SHORT_MAP[d]; }).join(", ") : "Not set") + '</span></div>' +
-                '<div><span class="cmd-kv-label">Start date</span><span class="cmd-kv-value">' + esc(setup.startDate ? formatDate(setup.startDate) : "Not set") + '</span></div>' +
-                '<div><span class="cmd-kv-label">End date</span><span class="cmd-kv-value">' + esc(setup.endDate ? formatDate(setup.endDate) : "Not set") + '</span></div>' +
-                "</div></div></section>" +
-                "</div></div></div>";
+                '<button class="inline-action kv-ai-link" type="button" data-dash-nav="ai">Open KOLEVO AI</button>' +
+                '</div></div></section>' +
+                // Placement Snapshot
+                '<section class="kv-card">' +
+                '<div class="kv-card-head"><h2 class="kv-card-title">Placement details</h2><button class="inline-action" type="button" data-go="placement">Edit</button></div>' +
+                '<div class="kv-card-body"><dl class="dash-kv">' +
+                '<div><dt>Organisation</dt><dd>' + esc(setup.orgName || "Not set") + '</dd></div>' +
+                '<div><dt>Department / Unit</dt><dd>' + esc(setup.unit || "Not set") + '</dd></div>' +
+                '<div><dt>Supervisor</dt><dd>' + esc(setup.supervisor || "Not set") + '</dd></div>' +
+                '<div><dt>Working days</dt><dd>' + esc(cfgDays.length ? cfgDays.map(function(d) { return DAY_SHORT_MAP[d]; }).join(", ") : "Not set") + '</dd></div>' +
+                '<div><dt>Start date</dt><dd>' + esc(setup.startDate ? formatDate(setup.startDate) : "Not set") + '</dd></div>' +
+                '<div><dt>End date</dt><dd>' + esc(setup.endDate ? formatDate(setup.endDate) : "Not set") + '</dd></div>' +
+                '</dl></div></section>' +
+                '</div></div></div>';
 
-            // Navigation handlers
+            // Bindings
             main.querySelectorAll("[data-go]").forEach(function(b) {
                 b.addEventListener("click", function() { navigate(b.getAttribute("data-go")); });
             });
             main.querySelectorAll("[data-dash-nav]").forEach(function(b) {
                 b.addEventListener("click", function() {
                     const dest = b.getAttribute("data-dash-nav");
-                    if (dest === "daily") {
-                        siwesLogbookTab = "daily";
-                        showDailyForm = false;
+                    if (dest === "log-daily") {
+                        selectedLogbookWeek = activeCalendarWeek;
+                        selectedLogbookDate = todayIso();
                         navigate("siwes-logbook");
-                    } else if (dest === "weekly") {
-                        siwesLogbookTab = "weekly";
-                        showLogbookForm = false;
+                        window.setTimeout(function() {
+                            const ta = document.getElementById("lb-main-note");
+                            if (ta) ta.focus();
+                        }, 60);
+                    } else if (dest === "logbook") {
+                        selectedLogbookWeek = activeCalendarWeek;
                         navigate("siwes-logbook");
-                    } else if (dest === "evidence") { navigate("siwes-evidence"); } else if (dest === "ai") { navigate("siwes-ai"); }
-                });
-            });
-            main.querySelectorAll("[data-tl-go]").forEach(function(b) {
-                b.addEventListener("click", function() {
-                    const tab = b.getAttribute("data-tl-tab");
-                    if (tab) siwesLogbookTab = tab;
-                    navigate(b.getAttribute("data-tl-go"));
+                    } else if (dest === "ai") {
+                        navigate("siwes-ai");
+                    }
                 });
             });
             main.querySelectorAll("[data-open-week]").forEach(function(cell) {
                 cell.addEventListener("click", function() {
-                    const wn = Number(cell.getAttribute("data-open-week"));
-                    const match = logbook.find(function(w) { return Number(w.week) === wn; });
-                    siwesLogbookTab = "weekly";
-                    if (match) {
-                        editingLogbookId = match.id;
-                        draftAttachments = match.attachments ? match.attachments.slice() : [];
-                        draftVoiceIds = match.voiceNoteIds ? match.voiceNoteIds.slice() : [];
-                        expandedLogbookWeeks.add(match.id);
-                        showLogbookForm = false;
-                    } else {
-                        showLogbookForm = true;
-                        editingLogbookId = null;
-                    }
+                    selectedLogbookWeek = Number(cell.getAttribute("data-open-week")) || 1;
+                    selectedLogbookDate = "";
+                    navigate("siwes-logbook");
+                });
+            });
+            main.querySelectorAll("[data-act-week]").forEach(function(row) {
+                row.addEventListener("click", function() {
+                    selectedLogbookWeek = Number(row.getAttribute("data-act-week")) || activeCalendarWeek;
+                    selectedLogbookDate = row.getAttribute("data-act-date") || "";
                     navigate("siwes-logbook");
                 });
             });
 
-            // Inline task handlers
-            const rmForm = document.getElementById("dash-rm-form");
-            if (rmForm) {
-                rmForm.addEventListener("submit", function(e) {
-                    e.preventDefault();
-                    const titleVal = document.getElementById("dash-rm-title").value.trim();
-                    const dueVal = document.getElementById("dash-rm-due").value || todayIso();
-                    if (!titleVal) return;
-                    state.data.siwes.reminders.unshift({ id: uid("rm"), title: titleVal, due: dueVal, done: false });
-                    saveAndRefresh();
-                    toast("Task added.", "success");
-                });
-            }
-            main.querySelectorAll("[data-dash-rm-toggle]").forEach(function(chk) {
-                chk.addEventListener("change", function() {
-                    const it = state.data.siwes.reminders.find(function(x) { return x.id === chk.getAttribute("data-dash-rm-toggle"); });
-                    if (it) {
-                        it.done = chk.checked;
-                        saveAndRefresh();
-                    }
-                });
-            });
-            main.querySelectorAll("[data-dash-rm-del]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const id = btn.getAttribute("data-dash-rm-del");
-                    state.data.siwes.reminders = state.data.siwes.reminders.filter(function(x) { return x.id !== id; });
-                    saveAndRefresh();
-                    toast("Task removed.");
-                });
-            });
-
-            // Real-time Gemini Dashboard Insights trigger
             const aiRunBtn = document.getElementById("dash-ai-run");
             if (aiRunBtn) {
                 aiRunBtn.addEventListener("click", async function() {
@@ -4934,7 +5073,7 @@
 
                     await streamKolevoAi({
                         mode: "dashboard_insight",
-                        prompt: "Summarize my real SIWES progress, documentation gaps, missing evidence, and top next actions for this week based strictly on my saved workspace records.",
+                        prompt: "Summarize my actual SIWES training progress, logbook documentation gaps, and recommended next actions based strictly on my saved records.",
                         signal: ctrl.signal,
                         onDelta: function(chunk) {
                             aiState.dashboardInsight += chunk;
@@ -4944,12 +5083,8 @@
                         onError: function(msg) {
                             aiState.dashboardInsightError = msg;
                         },
-                        onAbort: function() {
-                            // keep partial output
-                        },
-                        onDone: function() {
-                            // done
-                        },
+                        onAbort: function() { /* keep partial output */ },
+                        onDone: function() { /* done */ },
                     });
 
                     aiState.dashboardInsightStreaming = false;
@@ -4969,221 +5104,623 @@
            KOLEVO AI — Central Intelligence Workspace
            ---------------------------------------------------------------------- */
         async function loadAiConversations() {
-            aiState.conversations = [];
-            try {
-                const saved = localStorage.getItem(AI_LOCAL_HISTORY_KEY);
-                const parsed = saved ? JSON.parse(saved) : [];
-                aiState.conversations = Array.isArray(parsed) ? parsed.filter(function(item) {
-                    return item && typeof item.id === "string" && Array.isArray(item.messages);
-                }).slice(0, 30) : [];
-            } catch (_err) {
-                aiState.conversations = [];
+            const token = await getAuthBearerToken();
+            if (!token) {
+                aiState.conversations = readLocalAiConversations();
+                aiState.persistence = "local";
+                aiState.conversationsLoaded = true;
+                return;
             }
             try {
-                const token = await getAuthBearerToken();
-                if (token) {
-                    const statusRes = await fetch("./api/ai/status", {
-                        headers: { Authorization: "Bearer " + token },
-                        cache: "no-store",
-                    });
-                    if (statusRes.ok) {
-                        const st = await statusRes.json().catch(function() { return {}; });
-                        aiState.configured = Boolean(st.configured);
-                    }
+                const res = await fetch("./api/ai/conversations", {
+                    headers: { Authorization: "Bearer " + token },
+                    cache: "no-store",
+                });
+                const data = await res.json().catch(function() { return {}; });
+                if (res.ok && data.persistence === "supabase") {
+                    aiState.conversations = Array.isArray(data.conversations) ? data.conversations : [];
+                    aiState.persistence = "supabase";
+                } else {
+                    aiState.conversations = readLocalAiConversations();
+                    aiState.persistence = "local";
                 }
             } catch (_err) {
-                aiState.configured = null;
-            } finally {
-                aiState.conversationsLoaded = true;
+                aiState.conversations = readLocalAiConversations();
+                aiState.persistence = "local";
             }
+            aiState.conversationsLoaded = true;
+            try {
+                const statusRes = await fetch("./api/ai/status", {
+                    headers: { Authorization: "Bearer " + token },
+                    cache: "no-store",
+                });
+                if (statusRes.ok) {
+                    const st = await statusRes.json().catch(function() { return {}; });
+                    aiState.configured = Boolean(st.configured);
+                }
+            } catch (_err) { /* ignore */ }
         }
 
         function saveLocalAiSnapshot(title) {
-            if (!Array.isArray(aiState.messages) || !aiState.messages.length) return;
-            if (!aiState.conversationId) aiState.conversationId = uid("chat");
-            const existingIndex = aiState.conversations.findIndex(function(item) { return item.id === aiState.conversationId; });
-            const firstUser = aiState.messages.find(function(item) { return item.role === "user"; });
-            const snapshot = {
-                id: aiState.conversationId,
-                title: String(title || (firstUser && firstUser.text) || "New conversation").trim().slice(0, 64),
-                messages: aiState.messages.map(function(item) {
-                    return { role: item.role, text: item.text || "", sources: Array.isArray(item.sources) ? item.sources.slice() : [], grounded: Boolean(item.grounded) };
-                }),
-                updatedAt: Date.now(),
+            if (aiState.persistence !== "local" || !aiState.messages.length) return;
+            const list = readLocalAiConversations();
+            const id = aiState.conversationId || uid("aic");
+            aiState.conversationId = id;
+            const entry = {
+                id: id,
+                mode: aiState.mode,
+                title: (title || aiState.messages[0].text || "Conversation").replace(/\s+/g, " ").slice(0, 72),
+                updated_at: new Date().toISOString(),
+                messages: aiState.messages.slice(-40),
             };
-            if (existingIndex >= 0) aiState.conversations[existingIndex] = snapshot;
-            else aiState.conversations.unshift(snapshot);
-            aiState.conversations = aiState.conversations.slice(0, 30);
-            try { localStorage.setItem(AI_LOCAL_HISTORY_KEY, JSON.stringify(aiState.conversations)); } catch (_err) { /* storage may be full or disabled */ }
+            const filtered = list.filter(function(c) { return c.id !== id; });
+            filtered.unshift(entry);
+            writeLocalAiConversations(filtered);
+            aiState.conversations = filtered;
+        }
+
+        function openInsertLogbookStatementModal(rawStatement) {
+            const statement = String(rawStatement || "").trim();
+            if (!statement) return;
+            const setup = (state.serviceSetup && state.serviceSetup.siwes) || {};
+            const siwes = ensureSiwesMeta();
+            siwes.logbook = Array.isArray(siwes.logbook) ? siwes.logbook : [];
+            siwes.dailyRecords = Array.isArray(siwes.dailyRecords) ? siwes.dailyRecords : [];
+
+            const configuredDays = normalizeDays(setup.workingDays);
+            const effectiveDays = configuredDays.length ? configuredDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const defaultDate = selectedLogbookDate || todayIso();
+            const anchorMonday = setup.startDate ? getMondayIso(setup.startDate) : getMondayIso(defaultDate);
+
+            const wrap = document.createElement("div");
+            wrap.className = "ai-insert-modal";
+            wrap.innerHTML =
+                '<form class="modal-form" id="ai-insert-form">' +
+                '<div class="field">' +
+                '<label class="field-label" for="ai-insert-date">Target logbook date</label>' +
+                '<input class="input" id="ai-insert-date" type="date" value="' + esc(defaultDate) + '" required />' +
+                "</div>" +
+                '<div class="field">' +
+                '<label class="field-label">Statement to insert</label>' +
+                '<div class="ai-insert-preview" id="ai-insert-preview">' + esc(statement) + "</div>" +
+                '<p class="field-hint">Only the refined statement above will be saved into the selected day\'s activity field.</p>' +
+                "</div>" +
+                '<div class="modal-footer">' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="ai-insert-cancel">Cancel</button>' +
+                '<button class="btn btn-primary btn-sm" type="submit" id="ai-insert-confirm">Insert statement</button>' +
+                "</div></form>";
+
+            const modal = openModal({ title: "Insert into Logbook", content: wrap });
+            const cancelBtn = wrap.querySelector("#ai-insert-cancel");
+            if (cancelBtn) cancelBtn.addEventListener("click", function() { modal.close(); });
+
+            wrap.querySelector("#ai-insert-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                const dateInp = wrap.querySelector("#ai-insert-date");
+                const targetDate = (dateInp && dateInp.value) || defaultDate;
+                const dayName = getWeekdayName(targetDate) || "Monday";
+                const headline = statement.split(/[\n.!?]/)[0].trim().slice(0, 72) || (dayName + " logbook entry");
+
+                // Update dailyRecords with ONLY the refined statement
+                let dr = siwes.dailyRecords.find(function(d) { return d.date === targetDate; });
+                if (dr) {
+                    dr.entryType = dr.entryType || "quick";
+                    dr.dayOfWeek = dayName;
+                    dr.title = headline;
+                    dr.description = statement;
+                    dr.status = "Completed";
+                    dr.updatedAt = new Date().toISOString();
+                } else {
+                    dr = {
+                        id: uid("dr"),
+                        entryType: "quick",
+                        date: targetDate,
+                        dayOfWeek: dayName,
+                        resumptionTime: "",
+                        closingTime: "",
+                        title: headline,
+                        description: statement,
+                        tools: "",
+                        technologies: "",
+                        skills: "",
+                        challenges: "",
+                        lessons: "",
+                        notes: "",
+                        status: "Completed",
+                        attachments: [],
+                        voiceNoteIds: [],
+                        updatedAt: new Date().toISOString(),
+                    };
+                    siwes.dailyRecords.unshift(dr);
+                }
+
+                // Sync matching weekly logbook record so Dashboard, PDF export & AI context stay aligned
+                const targetMonday = getMondayIso(targetDate);
+                const diffDays = Math.floor((Date.parse(targetMonday) - Date.parse(anchorMonday)) / 86400000);
+                const weekNum = Math.max(1, Math.min(52, Math.floor(diffDays / 7) + 1));
+                const activeSlots = computeWeekWorkingSlots(targetMonday, effectiveDays);
+                const dateRangeLabel = activeSlots.length ?
+                    formatWeekRangeLabel(activeSlots) :
+                    (formatDate(targetMonday) + " – " + formatDate(addDaysIso(targetMonday, 6)));
+
+                let weekRec = siwes.logbook.find(function(w) { return Number(w.week) === weekNum; });
+                if (!weekRec) {
+                    weekRec = {
+                        id: uid("lb"),
+                        week: weekNum,
+                        weekStart: targetMonday,
+                        dateRange: dateRangeLabel,
+                        status: "Draft",
+                        summary: "",
+                        tools: "",
+                        skills: "",
+                        dailyRecordIds: [],
+                        challenges: "",
+                        dayEntries: {},
+                        voiceNoteIds: [],
+                        attachments: [],
+                    };
+                    siwes.logbook.push(weekRec);
+                }
+                weekRec.weekStart = targetMonday;
+                weekRec.dateRange = dateRangeLabel;
+                weekRec.dayEntries = weekRec.dayEntries && typeof weekRec.dayEntries === "object" ? weekRec.dayEntries : {};
+                const prevVoiceIds = (weekRec.dayEntries[dayName] && Array.isArray(weekRec.dayEntries[dayName].voiceNoteIds)) ?
+                    weekRec.dayEntries[dayName].voiceNoteIds : [];
+                weekRec.dayEntries[dayName] = {
+                    date: targetDate,
+                    text: statement,
+                    voiceNoteIds: prevVoiceIds.slice(),
+                };
+                weekRec.dailyRecordIds = Array.from(new Set((weekRec.dailyRecordIds || []).concat([dr.id])));
+                weekRec.summary = buildSummaryFromDayEntries(weekRec.dayEntries, activeSlots) || statement;
+                const filledCount = activeSlots.filter(function(sl) {
+                    const entry = weekRec.dayEntries[sl.day];
+                    return Boolean(entry && ((entry.text && entry.text.trim()) || (Array.isArray(entry.voiceNoteIds) && entry.voiceNoteIds.length)));
+                }).length;
+                weekRec.status = (activeSlots.length && filledCount >= activeSlots.length) ? "Completed" : "Draft";
+                weekRec.updatedAt = new Date().toISOString();
+
+                selectedLogbookWeek = weekNum;
+                selectedLogbookDate = targetDate;
+                logbookSaveFeedback = { mode: "saved", text: "Inserted refined statement for " + dayName + ", " + formatDate(targetDate) + "." };
+                writeState(state);
+                scheduleCloudWorkspaceSync();
+                modal.close();
+                toast("Inserted into Week " + weekNum + " (" + dayName + ").", "success");
+            });
         }
 
         function renderKolevoAI() {
-            aiState.mode = "assistant";
             setCrumb("Intelligence", "KOLEVO AI");
-            setQuickAction("New conversation", function() {
-                saveLocalAiSnapshot();
+            setQuickAction("New chat", function() {
                 if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
                 aiState.conversationId = null;
                 aiState.messages = [];
                 aiState.error = "";
+                aiState.streamStatus = "";
                 aiState.streaming = false;
+                aiHistoryDrawerOpen = false;
                 renderKolevoAI();
             });
 
             if (!aiState.conversationsLoaded) {
                 loadAiConversations().then(function() {
-                    if (currentView === "siwes-ai" || currentView === "swep-ai") renderKolevoAI();
+                    if (currentView === "siwes-ai") renderKolevoAI();
                 });
             }
 
-            const modeMeta = AI_MODES.find(function(m) { return m.id === aiState.mode; }) || AI_MODES[0];
-            const starters = AI_STARTER_PROMPTS[aiState.mode] || [];
+            const modeMeta = getAiModeMeta(aiState.mode);
+            const starters = AI_STARTER_PROMPTS[aiState.mode] || AI_STARTER_PROMPTS.general;
             const chapters = (state.data.siwes && state.data.siwes.reportChapters) || [];
-            const weeks = ((state.data.siwes && state.data.siwes.logbook) || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
+            const weeks = ((state.data.siwes && state.data.siwes.logbook) || [])
+                .slice()
+                .sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
 
-            const historyHtml = aiState.conversations.length ?
-                '<div class="ai-history-list">' + aiState.conversations.map(function(item) {
-                    const preview = (item.messages.find(function(m) { return m.role === "user"; }) || {}).text || "";
-                    return '<div class="ai-history-row"><button class="ai-history-item' + (item.id === aiState.conversationId ? ' is-active' : '') + '" type="button" data-ai-load="' + esc(item.id) + '"><span class="ai-history-title">' + esc(item.title || "Conversation") + '</span><span class="ai-history-preview">' + esc(preview.slice(0, 72)) + '</span></button><button class="ai-history-del" type="button" data-ai-delete="' + esc(item.id) + '" aria-label="Delete conversation">×</button></div>';
-                }).join("") + '</div>' :
-                '<div class="ai-history-empty"><strong>No conversations yet</strong><p>Your saved conversations will appear here.</p></div>';
+            function buildHistoryItemsHtml(query) {
+                const q = String(query || "").trim().toLowerCase();
+                const filtered = aiState.conversations.filter(function(c) {
+                    if (!q) return true;
+                    const mLabel = getAiModeMeta(c.mode).label.toLowerCase();
+                    return String(c.title || "").toLowerCase().indexOf(q) !== -1 || mLabel.indexOf(q) !== -1;
+                });
+                if (!aiState.conversations.length) {
+                    return '<div class="ai-history-empty">' +
+                        '<strong>No conversations yet</strong>' +
+                        '<span>Ask a question or start a research thread to save it here.</span>' +
+                        '</div>';
+                }
+                if (!filtered.length) {
+                    return '<div class="ai-history-empty">' +
+                        '<strong>No matches</strong>' +
+                        '<span>Try another keyword to find a past conversation.</span>' +
+                        '</div>';
+                }
+                return filtered.map(function(c) {
+                    const active = c.id === aiState.conversationId;
+                    const cMode = getAiModeMeta(c.mode);
+                    const relTime = formatAiRelativeTime(c.updated_at);
+                    return '<div class="ai-history-item' + (active ? " is-active" : "") + '" data-ai-load="' + esc(c.id) + '">' +
+                        '<button type="button" class="ai-history-load" data-ai-load-btn="' + esc(c.id) + '">' +
+                        '<span class="ai-history-title">' + esc(c.title || "Conversation") + "</span>" +
+                        '<span class="ai-history-meta">' + esc(cMode.shortLabel) + (relTime ? " · " + esc(relTime) : "") + "</span>" +
+                        "</button>" +
+                        '<button class="ai-history-del" type="button" data-ai-del="' + esc(c.id) + '" aria-label="Delete conversation">' + ICONS.trash + "</button>" +
+                        "</div>";
+                }).join("");
+            }
+
+            const historyHtml = buildHistoryItemsHtml(aiState.historyQuery);
+
+            const typingIndicatorHtml =
+                '<div class="ai-thinking" aria-label="KOLEVO AI is working on your response">' +
+                '<div class="ai-typing" aria-hidden="true"><span></span><span></span><span></span></div>' +
+                '<span class="ai-thinking-label" id="ai-thinking-label">' +
+                esc(aiState.streamStatus || (aiState.webSearch ? "Searching web sources and drafting response..." : "Thinking...")) +
+                "</span></div>";
+
+            const modeTabsHtml = AI_MODES.map(function(m) {
+                const isActive = m.id === modeMeta.id;
+                return '<button type="button" class="ai-mode-tab' + (isActive ? " is-active" : "") + '" data-ai-mode="' + esc(m.id) + '" aria-pressed="' + String(isActive) + '">' +
+                    '<span class="ai-mode-tab-icon" aria-hidden="true">' + (ICONS[m.icon] || ICONS.chat) + "</span>" +
+                    '<span>' + esc(m.shortLabel) + "</span></button>";
+            }).join("");
 
             const messagesHtml = aiState.messages.length ?
                 aiState.messages.map(function(m, idx) {
                     if (m.role === "user") {
-                        return '<div class="ai-msg ai-msg--user">' + esc(m.text) + "</div>";
+                        return '<article class="ai-msg-row ai-msg-row--user">' +
+                            '<div class="ai-msg ai-msg--user">' + esc(m.text) + "</div>" +
+                            "</article>";
                     }
-                    const spec = null;
+                    const isLast = idx === aiState.messages.length - 1;
+                    const isThinking = aiState.streaming && isLast && !String(m.text || "").trim();
+                    const spec = extractDiagramSpec(m.text);
                     const diagramHtml = spec ?
                         '<div class="ai-diagram-box">' +
-                        '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem;">' +
-                        '<strong style="font-size: 0.84rem; color: var(--ink-indigo);">Editable Diagram Preview · ' + esc(spec.title) + '</strong>' +
-                        '<span class="field-hint">Black &amp; white ITF style</span></div>' +
-                        '<div class="ai-diagram-preview" id="ai-diag-svg-' + idx + '">' + buildCustomDiagramSvg(spec) + '</div>' +
-                        '<div class="form-grid-2" style="margin-bottom: 0.55rem;">' +
+                        '<div class="ai-diagram-head">' +
+                        '<strong>Editable Diagram · ' + esc(spec.title) + "</strong>" +
+                        '<span class="ai-diagram-sub">Black &amp; white ITF style</span></div>' +
+                        '<div class="ai-diagram-preview" id="ai-diag-svg-' + idx + '">' + buildCustomDiagramSvg(spec) + "</div>" +
+                        '<div class="form-grid-2" style="margin-bottom: 0.6rem;">' +
                         '<div class="field"><label class="field-label">Diagram title</label><input class="input" type="text" data-diag-title="' + idx + '" value="' + esc(spec.title) + '" /></div>' +
                         '<div class="field"><label class="field-label">Caption</label><input class="input" type="text" data-diag-cap="' + idx + '" value="' + esc(spec.caption) + '" /></div>' +
-                        '</div>' +
-                        '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; margin-bottom: 0.65rem;">' +
+                        "</div>" +
+                        '<div class="ai-diagram-nodes">' +
                         spec.nodes.map(function(n, ni) {
-                            return '<input class="input" type="text" data-diag-node="' + idx + ':' + ni + '" value="' + esc(n.label) + '" aria-label="Node ' + (ni + 1) + ' label" />';
+                            return '<input class="input" type="text" data-diag-node="' + idx + ":" + ni + '" value="' + esc(n.label) + '" aria-label="Node ' + (ni + 1) + ' label" />';
                         }).join("") + "</div>" +
-                        '<div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;">' +
-                        '<button class="btn btn-secondary btn-sm" type="button" data-diag-dl="' + idx + '">Download SVG</button>' +
+                        '<div class="ai-diagram-actions">' +
+                        '<button class="btn btn-secondary btn-sm" type="button" data-diag-dl="' + idx + '">' + ICONS.download + " Download SVG</button>" +
                         (weeks.length ?
-                            '<select class="select" data-diag-week="' + idx + '" style="max-width: 170px;">' +
+                            '<select class="select ai-diag-week" data-diag-week="' + idx + '">' +
                             weeks.map(function(w) { return '<option value="' + esc(w.id) + '">Week ' + esc(w.week) + "</option>"; }).join("") +
                             '</select><button class="btn btn-primary btn-sm" type="button" data-diag-attach="' + idx + '">Attach to week</button>' :
-                            '<span class="field-hint">Create a weekly logbook entry to attach this diagram.</span>') +
+                            '<span class="field-hint">Save a logbook week to attach this diagram.</span>') +
                         "</div></div>" :
                         "";
 
-                    const sourcesHtml = m.sources && m.sources.length ?
-                        '<div class="ai-sources"><p class="ai-sources-title">Researched web sources</p><ul class="ai-sources-list">' +
-                        m.sources.map(function(s) {
-                            return isSafeHttpLink(s.url) ?
-                                '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title || s.url) + "</a></li>" :
-                                "";
-                        }).join("") + "</ul></div>" :
+                    const validSources = Array.isArray(m.sources) ?
+                        m.sources.filter(function(s) { return s && isSafeHttpLink(s.url); }) : [];
+                    const sourcesHtml = validSources.length ?
+                        '<div class="ai-sources">' +
+                        '<div class="ai-sources-head">' +
+                        '<span class="ai-sources-title">Sources · ' + validSources.length + "</span>" +
+                        "</div>" +
+                        '<div class="ai-sources-grid">' +
+                        validSources.map(function(s, si) {
+                            const domain = getSourceDomain(s.url) || "web";
+                            return '<a class="ai-source-card" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' +
+                                '<div class="ai-source-card-top">' +
+                                '<span class="ai-source-index">' + (si + 1) + "</span>" +
+                                '<span class="ai-source-domain">' + esc(domain) + "</span>" +
+                                '<span class="ai-source-ext" aria-hidden="true">' + ICONS.externalLink + "</span>" +
+                                "</div>" +
+                                '<span class="ai-source-name">' + esc(s.title || domain) + "</span>" +
+                                "</a>";
+                        }).join("") + "</div></div>" :
                         "";
 
+                    const metaParts = ["KOLEVO AI"];
+                    if (m.grounded) metaParts.push("Web grounded");
+                    if (m.depth === "deep") metaParts.push("Deep research");
+                    if (m.urlContext) metaParts.push("Link context");
+
+                    const actions = [];
+                    if (m.text && m.text.trim() && !(aiState.streaming && isLast)) {
+                        actions.push('<button class="ai-msg-action" type="button" data-ai-copy="' + idx + '">' + ICONS.copy + " Copy</button>");
+                        if (isLast && aiState.lastPrompt) {
+                            actions.push('<button class="ai-msg-action" type="button" data-ai-regen="1">' + ICONS.refresh + " Regenerate</button>");
+                        }
+                        if (aiState.mode === "logbook") {
+                            actions.push('<button class="ai-msg-action ai-msg-action--primary" type="button" data-ai-insert-logbook="' + idx + '">' + ICONS.arrowRight + " Insert into Logbook</button>");
+                        }
+                        if (aiState.mode === "report" && chapters.length) {
+                            actions.push('<button class="ai-msg-action ai-msg-action--primary" type="button" data-ai-save-chapter="' + idx + '">Save to chapter</button>');
+                        }
+                    }
+
                     return (
+                        '<article class="ai-msg-row ai-msg-row--assistant">' +
+                        '<div class="ai-msg-avatar" aria-hidden="true"><span>K</span></div>' +
                         '<div class="ai-msg ai-msg--assistant">' +
-                        '<span class="ai-msg-role">KOLEVO AI' + (m.grounded ? " · Web grounded" : "") + '</span>' +
-                        '<div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Thinking...") + "</div>" +
+                        '<div class="ai-msg-meta">' + metaParts.map(function(p, pi) {
+                            return pi === 0 ? "<strong>" + esc(p) + "</strong>" : "<span>· " + esc(p) + "</span>";
+                        }).join(" ") + "</div>" +
+                        '<div class="ai-msg-body">' + (isThinking ? typingIndicatorHtml : renderSafeMarkdown(m.text || "")) + "</div>" +
                         diagramHtml +
                         sourcesHtml +
-                        "</div>"
+                        (actions.length ? '<div class="ai-msg-actions">' + actions.join("") + "</div>" : "") +
+                        "</div></article>"
                     );
                 }).join("") :
-                '<div class="ai-welcome">' +
-                '<div class="ai-welcome-orb" aria-hidden="true"><span></span></div>' +
-                '<p class="ai-welcome-kicker">YOUR KOLEVO ASSISTANT</p>' +
-                '<h2>How can I help you today?</h2>' +
-                '<p class="ai-welcome-copy">Ask questions, explore ideas, work through technical problems and get support with your academic workspace.</p>' +
-                '<div class="ai-inline-prompts">' +
+                '<div class="ai-empty">' +
+                '<div class="ai-empty-mark" aria-hidden="true">' +
+                '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>' +
+                "</svg></div>" +
+                '<p class="ai-empty-kicker">KOLEVO AI · ' + esc(modeMeta.label) + "</p>" +
+                '<h2 class="ai-empty-title">' + esc(modeMeta.headline) + "</h2>" +
+                '<p class="ai-empty-sub">' + esc(modeMeta.hint) + "</p>" +
+                '<div class="ai-starters">' +
                 starters.map(function(st) {
-                    return '<button class="ai-prompt-chip" type="button" data-ai-starter="' + esc(st) + '">' + esc(st) + "</button>";
+                    return '<button class="ai-starter-btn" type="button" data-ai-starter="' + esc(st.text) + '">' +
+                        '<div class="ai-starter-copy">' +
+                        '<span class="ai-starter-title">' + esc(st.title) + "</span>" +
+                        '<span class="ai-starter-text">' + esc(st.text) + "</span>" +
+                        "</div>" +
+                        '<span class="ai-starter-arrow" aria-hidden="true">' + ICONS.arrowRight + "</span>" +
+                        "</button>";
                 }).join("") +
                 "</div></div>";
 
             const configNotice = aiState.configured === false ?
-                '<div class="ai-error-banner" style="margin-top: 0.75rem;"><span>GEMINI_API_KEY is not configured on the server yet. Add it to your server environment variables to enable live responses.</span></div>' :
+                '<div class="ai-error-banner"><span>Live AI is not configured on the server yet. Add GEMINI_API_KEY in your server environment variables to enable responses.</span></div>' :
                 "";
 
+            const reportToolbar = aiState.mode === "report" && chapters.length ?
+                '<div class="ai-context-strip">' +
+                '<label class="ai-context-label" for="ai-report-chapter">Target chapter</label>' +
+                '<select class="select ai-context-select" id="ai-report-chapter">' +
+                chapters.map(function(ch) {
+                    return '<option value="' + esc(ch.id) + '"' + (ch.id === aiState.reportChapterId ? " selected" : "") + ">" + esc(ch.title) + "</option>";
+                }).join("") +
+                "</select>" +
+                '<button class="btn btn-secondary btn-sm" type="button" id="ai-report-pdf">' + ICONS.download + " Export PDF</button>" +
+                "</div>" :
+                "";
 
+            const showDepthToggle = modeMeta.id === "general" || modeMeta.id === "research";
+            const composerPlaceholder =
+                modeMeta.id === "research" ?
+                "Ask a research question or paste a URL to investigate…" :
+                modeMeta.id === "general" ?
+                "Ask anything — concepts, code, research, comparisons, or paste a link…" :
+                "Message KOLEVO AI (" + modeMeta.label.toLowerCase() + ")…";
 
             main.innerHTML =
-                '<div class="view-stage">' +
-                '<div class="ai-studio">' +
-                '<aside class="ai-history" aria-label="Conversation history">' +
-                '<div class="ai-history-head"><strong>History</strong><button class="ai-history-new" id="ai-new-chat" type="button">＋ New chat</button></div>' +
-                historyHtml +
-                '</aside>' +
-                '<section class="ai-main-pane">' +
-                configNotice +
-                '<div class="ai-messages" id="ai-messages">' + messagesHtml + "</div>" +
-                (aiState.error ?
-                    '<div class="ai-error-banner"><span>' + esc(aiState.error) + '</span>' +
-                    (aiState.lastPrompt ? '<button class="btn btn-secondary btn-sm" type="button" id="ai-retry-btn">Retry</button>' : "") + "</div>" :
-                    "") +
-                '<form class="ai-composer" id="ai-composer-form">' +
-                '<div class="ai-composer-row">' +
-                '<textarea class="textarea" id="ai-prompt-input" rows="1" placeholder="Message KOLEVO AI…" aria-label="Message KOLEVO AI"' + (aiState.streaming ? " disabled" : "") + '></textarea>' +
-                (aiState.streaming ?
-                    '<button class="ai-send-control is-stop" type="button" id="ai-stop-btn" aria-label="Stop response">Stop</button>' :
-                    '<button class="ai-send-control" type="submit" id="ai-send-btn" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>') +
+                '<div class="ai-workspace' + (aiHistoryDrawerOpen ? " is-history-open" : "") + '">' +
+                '<div class="ai-sidebar-backdrop" id="ai-sidebar-backdrop" aria-hidden="true"></div>' +
+                '<aside class="ai-sidebar" id="ai-sidebar" aria-label="Conversation history">' +
+                '<div class="ai-sidebar-head">' +
+                '<button class="btn btn-primary btn-sm ai-new-chat-btn" type="button" id="ai-new-chat">' + ICONS.plus + " New chat</button>" +
+                '<button class="ai-icon-btn ai-sidebar-close" type="button" id="ai-sidebar-close" aria-label="Close conversation history">' + ICONS.close + "</button>" +
                 "</div>" +
-                '<div class="ai-composer-controls">' +
-                (aiState.streaming ? '<span class="field-hint ai-stream-status">KOLEVO AI is responding…</span>' : '<span class="field-hint">KOLEVO AI can make mistakes. Review important information.</span>') +
-                "</div></form></section></div></div>";
+                '<div class="ai-history-search-wrap">' +
+                '<span class="ai-history-search-icon" aria-hidden="true">' + ICONS.search + "</span>" +
+                '<input type="search" class="ai-history-search" id="ai-history-search" placeholder="Filter conversations…" value="' + esc(aiState.historyQuery || "") + '" aria-label="Filter conversations" />' +
+                "</div>" +
+                '<div class="ai-history-section-label">Recent threads</div>' +
+                '<div class="ai-history-list" id="ai-history-list">' + historyHtml + "</div>" +
+                '<div class="ai-sidebar-foot">' +
+                '<span class="ai-sync-note">' + (aiState.persistence === "supabase" ? "Synced to your account" : "Saved in this browser") + "</span>" +
+                "</div>" +
+                "</aside>" +
+                '<section class="ai-chat-pane" aria-label="KOLEVO AI conversation">' +
+                '<header class="ai-chat-head">' +
+                '<div class="ai-chat-head-left">' +
+                '<button class="ai-icon-btn ai-history-toggle" type="button" id="ai-history-toggle" aria-label="Toggle conversation history" aria-expanded="' + String(Boolean(aiHistoryDrawerOpen)) + '">' + ICONS.panelLeft + "</button>" +
+                '<div class="ai-head-title-wrap">' +
+                '<h1 class="ai-head-title">KOLEVO AI</h1>' +
+                "</div></div>" +
+                '<div class="ai-mode-tabs" role="group" aria-label="Assistant mode">' + modeTabsHtml + "</div>" +
+                "</header>" +
+                reportToolbar +
+                configNotice +
+                '<div class="ai-messages" id="ai-messages" role="log" aria-live="polite">' +
+                '<div class="ai-messages-inner">' + messagesHtml + "</div>" +
+                "</div>" +
+                (aiState.error ?
+                    '<div class="ai-error-banner" role="alert"><span>' + esc(aiState.error) + "</span>" +
+                    (aiState.lastPrompt ? '<button class="btn btn-secondary btn-sm" type="button" id="ai-retry-btn">' + ICONS.refresh + " Retry</button>" : "") + "</div>" :
+                    "") +
+                '<div class="ai-composer-shell">' +
+                '<form class="ai-composer" id="ai-composer-form">' +
+                '<textarea class="ai-composer-input" id="ai-prompt-input" rows="1" placeholder="' + esc(composerPlaceholder) + '"' + (aiState.streaming ? " disabled" : "") + ' aria-label="Message KOLEVO AI"></textarea>' +
+                '<div class="ai-composer-bar">' +
+                '<div class="ai-composer-tools">' +
+                '<button type="button" class="ai-tool-toggle' + (aiState.webSearch ? " is-active" : "") + '" id="ai-web-toggle" aria-pressed="' + String(Boolean(aiState.webSearch)) + '">' +
+                ICONS.globe + "<span>Web Search</span></button>" +
+                (showDepthToggle ?
+                    '<div class="ai-depth-switch" role="group" aria-label="Research depth">' +
+                    '<button type="button" class="ai-depth-btn' + (aiState.researchDepth !== "deep" ? " is-active" : "") + '" data-ai-depth="standard" aria-pressed="' + String(aiState.researchDepth !== "deep") + '">Standard</button>' +
+                    '<button type="button" class="ai-depth-btn' + (aiState.researchDepth === "deep" ? " is-active" : "") + '" data-ai-depth="deep" aria-pressed="' + String(aiState.researchDepth === "deep") + '">Deep</button>' +
+                    "</div>" :
+                    "") +
+                "</div>" +
+                '<div class="ai-composer-submit">' +
+                '<span class="ai-composer-hint">Enter to send</span>' +
+                (aiState.streaming ?
+                    '<button class="btn btn-secondary btn-sm ai-stop-btn" type="button" id="ai-stop-btn">' + ICONS.stop + " Stop</button>" :
+                    '<button class="btn btn-primary btn-sm ai-send-btn" type="submit" id="ai-send-btn">' + ICONS.send + "<span>Send</span></button>") +
+                "</div></div></form>" +
+                '<p class="ai-composer-disclaimer">Paste any URL to read and summarize it directly. Verify important facts against cited sources.</p>' +
+                "</div></section></div>";
 
             const msgEl = document.getElementById("ai-messages");
             if (msgEl) msgEl.scrollTop = msgEl.scrollHeight;
 
+            const historyToggle = document.getElementById("ai-history-toggle");
+            const sidebarClose = document.getElementById("ai-sidebar-close");
+            const backdrop = document.getElementById("ai-sidebar-backdrop");
+
+            function setDrawerOpen(next) {
+                aiHistoryDrawerOpen = Boolean(next);
+                const ws = main.querySelector(".ai-workspace");
+                if (ws) ws.classList.toggle("is-history-open", aiHistoryDrawerOpen);
+                if (historyToggle) historyToggle.setAttribute("aria-expanded", String(aiHistoryDrawerOpen));
+            }
+            if (historyToggle) historyToggle.addEventListener("click", function() { setDrawerOpen(!aiHistoryDrawerOpen); });
+            if (sidebarClose) sidebarClose.addEventListener("click", function() { setDrawerOpen(false); });
+            if (backdrop) backdrop.addEventListener("click", function() { setDrawerOpen(false); });
+
+            function bindHistoryHandlers() {
+                const listRoot = document.getElementById("ai-history-list");
+                if (!listRoot) return;
+                listRoot.querySelectorAll("[data-ai-load-btn]").forEach(function(btn) {
+                    btn.addEventListener("click", async function() {
+                        const id = btn.getAttribute("data-ai-load-btn");
+                        aiHistoryDrawerOpen = false;
+                        if (aiState.persistence === "supabase") {
+                            const token = await getAuthBearerToken();
+                            if (!token) return;
+                            const res = await fetch("./api/ai/conversations/" + encodeURIComponent(id), {
+                                headers: { Authorization: "Bearer " + token },
+                                cache: "no-store",
+                            });
+                            const data = await res.json().catch(function() { return {}; });
+                            if (res.ok && data.conversation) {
+                                aiState.conversationId = data.conversation.id;
+                                aiState.mode = data.conversation.mode || aiState.mode;
+                                aiState.messages = (data.messages || []).map(function(m) {
+                                    return { role: m.role, text: m.content || "", sources: Array.isArray(m.sources) ? m.sources : [] };
+                                });
+                                aiState.error = "";
+                                renderKolevoAI();
+                            } else {
+                                toast(data.error || "Could not load conversation.", "error");
+                            }
+                        } else {
+                            const local = readLocalAiConversations().find(function(c) { return c.id === id; });
+                            if (local) {
+                                aiState.conversationId = local.id;
+                                aiState.mode = local.mode || aiState.mode;
+                                aiState.messages = Array.isArray(local.messages) ? local.messages.slice() : [];
+                                aiState.error = "";
+                                renderKolevoAI();
+                            }
+                        }
+                    });
+                });
+
+                listRoot.querySelectorAll("[data-ai-del]").forEach(function(delBtn) {
+                    delBtn.addEventListener("click", function(e) {
+                        e.stopPropagation();
+                        const id = delBtn.getAttribute("data-ai-del");
+                        confirmAction("Delete conversation?", "This removes the conversation history permanently.", "Delete", async function() {
+                            if (aiState.persistence === "supabase") {
+                                const token = await getAuthBearerToken();
+                                if (token) {
+                                    await fetch("./api/ai/conversations/" + encodeURIComponent(id), {
+                                        method: "DELETE",
+                                        headers: { Authorization: "Bearer " + token },
+                                    });
+                                }
+                                aiState.conversations = aiState.conversations.filter(function(c) { return c.id !== id; });
+                            } else {
+                                const next = readLocalAiConversations().filter(function(c) { return c.id !== id; });
+                                writeLocalAiConversations(next);
+                                aiState.conversations = next;
+                            }
+                            if (aiState.conversationId === id) {
+                                aiState.conversationId = null;
+                                aiState.messages = [];
+                            }
+                            renderKolevoAI();
+                        });
+                    });
+                });
+            }
+            bindHistoryHandlers();
+
+            const histSearch = document.getElementById("ai-history-search");
+            if (histSearch) {
+                histSearch.addEventListener("input", function() {
+                    aiState.historyQuery = histSearch.value;
+                    const listRoot = document.getElementById("ai-history-list");
+                    if (listRoot) {
+                        listRoot.innerHTML = buildHistoryItemsHtml(aiState.historyQuery);
+                        bindHistoryHandlers();
+                    }
+                });
+            }
+
+            main.querySelectorAll("[data-ai-mode]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const nextMode = btn.getAttribute("data-ai-mode");
+                    if (!nextMode || nextMode === aiState.mode) return;
+                    aiState.mode = nextMode;
+                    const nextMeta = getAiModeMeta(nextMode);
+                    aiState.webSearch = Boolean(nextMeta.defaultWeb);
+                    aiState.error = "";
+                    renderKolevoAI();
+                });
+            });
+
+            const webToggle = document.getElementById("ai-web-toggle");
+            if (webToggle) {
+                webToggle.addEventListener("click", function() {
+                    aiState.webSearch = !aiState.webSearch;
+                    webToggle.classList.toggle("is-active", aiState.webSearch);
+                    webToggle.setAttribute("aria-pressed", String(aiState.webSearch));
+                });
+            }
+
+            main.querySelectorAll("[data-ai-depth]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const depth = btn.getAttribute("data-ai-depth") === "deep" ? "deep" : "standard";
+                    aiState.researchDepth = depth;
+                    main.querySelectorAll("[data-ai-depth]").forEach(function(other) {
+                        const active = other.getAttribute("data-ai-depth") === depth;
+                        other.classList.toggle("is-active", active);
+                        other.setAttribute("aria-pressed", String(active));
+                    });
+                });
+            });
+
             const newChatBtn = document.getElementById("ai-new-chat");
             if (newChatBtn) {
                 newChatBtn.addEventListener("click", function() {
-                    saveLocalAiSnapshot();
                     if (aiState.abortController) { try { aiState.abortController.abort(); } catch (_e) { /* ignore */ } }
                     aiState.conversationId = null;
                     aiState.messages = [];
                     aiState.error = "";
+                    aiState.streamStatus = "";
                     aiState.streaming = false;
+                    aiHistoryDrawerOpen = false;
                     renderKolevoAI();
                 });
             }
 
+            const chSel = document.getElementById("ai-report-chapter");
+            if (chSel) chSel.addEventListener("change", function() { aiState.reportChapterId = chSel.value; });
+            const pdfBtn = document.getElementById("ai-report-pdf");
+            if (pdfBtn) pdfBtn.addEventListener("click", function() { exportServicePdf("siwes", pdfBtn); });
 
-
-            main.querySelectorAll("[data-ai-load]").forEach(function(item) {
-                item.addEventListener("click", function() {
-                    if (aiState.streaming) return;
-                    const snapshot = aiState.conversations.find(function(chat) { return chat.id === item.getAttribute("data-ai-load"); });
-                    if (!snapshot) return;
-                    saveLocalAiSnapshot();
-                    aiState.conversationId = snapshot.id;
-                    aiState.mode = "assistant";
-                    aiState.messages = snapshot.messages.map(function(message) {
-                        return { role: message.role, text: message.text || "", sources: Array.isArray(message.sources) ? message.sources.slice() : [], grounded: Boolean(message.grounded) };
+            // Code block Copy button delegation
+            if (msgEl) {
+                msgEl.addEventListener("click", function(e) {
+                    const btn = e.target && e.target.closest ? e.target.closest("[data-ai-code-copy]") : null;
+                    if (!btn) return;
+                    const wrap = btn.closest(".ai-code-block");
+                    const codeEl = wrap ? wrap.querySelector("code") : null;
+                    if (!codeEl || !navigator.clipboard) return;
+                    navigator.clipboard.writeText(codeEl.textContent || "").then(function() {
+                        btn.textContent = "Copied";
+                        window.setTimeout(function() { btn.textContent = "Copy"; }, 1400);
                     });
-                    aiState.error = "";
-                    aiState.streaming = false;
-                    renderKolevoAI();
                 });
-            });
-            main.querySelectorAll("[data-ai-delete]").forEach(function(item) {
-                item.addEventListener("click", function() {
-                    const id = item.getAttribute("data-ai-delete");
-                    aiState.conversations = aiState.conversations.filter(function(chat) { return chat.id !== id; });
-                    try { localStorage.setItem(AI_LOCAL_HISTORY_KEY, JSON.stringify(aiState.conversations)); } catch (_err) {}
-                    if (aiState.conversationId === id) {
-                        aiState.conversationId = null;
-                        aiState.messages = [];
-                    }
-                    renderKolevoAI();
-                });
-            });
+            }
 
             // Editable Diagram Studio bindings
             const diagramDrafts = {};
@@ -5219,10 +5756,8 @@
 
             main.querySelectorAll("[data-diag-dl]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
-                    const idx = Number(btn.getAttribute("data-diag-dl"));
-                    const spec = diagramDrafts[idx];
-                    if (!spec) return;
-                    downloadSvgString(buildCustomDiagramSvg(spec), "kolevo-ai-diagram.svg");
+                    const spec = diagramDrafts[Number(btn.getAttribute("data-diag-dl"))];
+                    if (spec) downloadSvgString(buildCustomDiagramSvg(spec), "kolevo-ai-diagram.svg");
                 });
             });
 
@@ -5255,6 +5790,25 @@
                 });
             });
 
+            main.querySelectorAll("[data-ai-copy]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const msg = aiState.messages[Number(btn.getAttribute("data-ai-copy"))];
+                    if (!msg || !navigator.clipboard) return;
+                    navigator.clipboard.writeText(msg.text || "").then(function() {
+                        toast("Copied to clipboard.", "success");
+                    });
+                });
+            });
+
+            main.querySelectorAll("[data-ai-insert-logbook]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const msg = aiState.messages[Number(btn.getAttribute("data-ai-insert-logbook"))];
+                    if (msg && msg.text && msg.text.trim()) {
+                        openInsertLogbookStatementModal(msg.text.trim());
+                    }
+                });
+            });
+
             main.querySelectorAll("[data-ai-save-chapter]").forEach(function(btn) {
                 btn.addEventListener("click", function() {
                     const msg = aiState.messages[Number(btn.getAttribute("data-ai-save-chapter"))];
@@ -5275,42 +5829,62 @@
                 });
             });
 
-            async function sendAiPrompt(promptText) {
+            async function sendAiPrompt(promptText, opts) {
                 const clean = String(promptText || "").trim();
                 if (!clean || aiState.streaming) return;
+                const isRegen = Boolean(opts && opts.regenerate);
                 aiState.error = "";
+                aiState.streamStatus = "";
                 aiState.lastPrompt = clean;
-                aiState.messages.push({ role: "user", text: clean });
-                const reply = { role: "assistant", text: "", sources: [], grounded: false };
+                if (isRegen && aiState.messages.length >= 2 && aiState.messages[aiState.messages.length - 1].role === "assistant") {
+                    aiState.messages.pop();
+                } else {
+                    aiState.messages.push({ role: "user", text: clean });
+                }
+                const reply = {
+                    role: "assistant",
+                    text: "",
+                    sources: [],
+                    grounded: Boolean(aiState.webSearch),
+                    depth: showDepthToggle ? aiState.researchDepth : "standard",
+                    urlContext: /https?:\/\/[^\s<>"']+/i.test(clean),
+                };
                 aiState.messages.push(reply);
                 aiState.streaming = true;
                 const ctrl = new AbortController();
                 aiState.abortController = ctrl;
                 renderKolevoAI();
 
-                let pendingAiText = "";
-                let aiRenderFrame = 0;
-                const flushAiText = function() {
-                    aiRenderFrame = 0;
-                    const boxes = main.querySelectorAll(".ai-msg--assistant .ai-msg-body");
-                    const lastBox = boxes[boxes.length - 1];
-                    const scroller = document.getElementById("ai-messages");
-                    const stick = scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
-                    if (lastBox) lastBox.innerHTML = renderSafeMarkdown(pendingAiText);
-                    if (scroller && stick) scroller.scrollTop = scroller.scrollHeight;
-                };
                 await streamKolevoAi({
                     mode: aiState.mode,
+                    webSearch: Boolean(aiState.webSearch),
+                    researchDepth: showDepthToggle ? aiState.researchDepth : "standard",
                     prompt: clean,
                     history: aiState.messages.slice(0, -2),
+                    conversationId: aiState.persistence === "supabase" ? aiState.conversationId : null,
                     signal: ctrl.signal,
                     onMeta: function(meta) {
-                        if (meta && meta.grounded) reply.grounded = true;
+                        if (meta && meta.conversationId && meta.persisted) {
+                            aiState.conversationId = meta.conversationId;
+                            aiState.persistence = "supabase";
+                        }
+                        if (meta && typeof meta.grounded === "boolean") reply.grounded = meta.grounded;
+                        if (meta && typeof meta.urlContext === "boolean") reply.urlContext = meta.urlContext;
+                    },
+                    onStatus: function(st) {
+                        if (st && st.message) {
+                            aiState.streamStatus = st.message;
+                            const lbl = document.getElementById("ai-thinking-label");
+                            if (lbl) lbl.textContent = st.message;
+                        }
                     },
                     onDelta: function(chunk) {
                         reply.text += chunk;
-                        pendingAiText = reply.text;
-                        if (!aiRenderFrame) aiRenderFrame = requestAnimationFrame(flushAiText);
+                        const boxes = main.querySelectorAll(".ai-msg--assistant .ai-msg-body");
+                        const lastBox = boxes[boxes.length - 1];
+                        if (lastBox) lastBox.innerHTML = renderSafeMarkdown(reply.text);
+                        const scroller = document.getElementById("ai-messages");
+                        if (scroller) scroller.scrollTop = scroller.scrollHeight;
                     },
                     onSources: function(sources) {
                         reply.sources = sources;
@@ -5326,13 +5900,22 @@
                         if (reply.text.trim()) saveLocalAiSnapshot(clean);
                     },
                 });
-                if (aiRenderFrame) cancelAnimationFrame(aiRenderFrame);
-                if (pendingAiText) flushAiText();
 
                 aiState.streaming = false;
+                aiState.streamStatus = "";
                 aiState.abortController = null;
-                if (currentView === "siwes-ai" || currentView === "swep-ai") renderKolevoAI();
+                if (aiState.persistence === "supabase" && aiState.conversationId) {
+                    loadAiConversations().then(function() { if (currentView === "siwes-ai") renderKolevoAI(); });
+                } else if (currentView === "siwes-ai") {
+                    renderKolevoAI();
+                }
             }
+
+            main.querySelectorAll("[data-ai-regen]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    if (aiState.lastPrompt) sendAiPrompt(aiState.lastPrompt, { regenerate: true });
+                });
+            });
 
             main.querySelectorAll("[data-ai-starter]").forEach(function(chip) {
                 chip.addEventListener("click", function() { sendAiPrompt(chip.getAttribute("data-ai-starter")); });
@@ -5355,16 +5938,18 @@
 
             const form = document.getElementById("ai-composer-form");
             const inp = document.getElementById("ai-prompt-input");
-            if (inp) inp.addEventListener("input", function() {
-                inp.style.height = "auto";
-                inp.style.height = Math.min(inp.scrollHeight, 160) + "px";
-            });
             if (form && inp) {
+                function autoSizeComposer() {
+                    inp.style.height = "auto";
+                    inp.style.height = Math.min(180, Math.max(46, inp.scrollHeight)) + "px";
+                }
+                inp.addEventListener("input", autoSizeComposer);
                 form.addEventListener("submit", function(e) {
                     e.preventDefault();
                     const val = inp.value.trim();
-                    if (!val) return;
+                    if (!val || aiState.streaming) return;
                     inp.value = "";
+                    inp.style.height = "auto";
                     sendAiPrompt(val);
                 });
                 inp.addEventListener("keydown", function(e) {
@@ -5376,411 +5961,6 @@
             }
         }
 
-        function renderSwepRecords() {
-            setCrumb("SWEP", "Programme Record");
-            setQuickAction("Add weekly record", openSwepRecordModal);
-            const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
-            const workingDays = normalizeDays(setup.workingDays);
-            const records = state.data.swep.programmeRecords || [];
-            const voiceNotes = state.data.swep.voiceNotes || [];
-
-            // Fold older practical-activity entries into the weekly record model once.
-            const legacyActivities = state.data.swep.activities || [];
-            if (legacyActivities.length) {
-                legacyActivities.forEach(function(activity) {
-                    const date = activity.date ? new Date(activity.date + "T12:00:00") : null;
-                    let day = date && !Number.isNaN(date.getTime()) ? FULL_WEEKDAYS[date.getDay() === 0 ? 6 : date.getDay() - 1] : "";
-                    if (workingDays.length && !workingDays.includes(day)) day = workingDays[0];
-                    const text = [activity.objective, activity.procedure, activity.notes].filter(Boolean).join("\n\n");
-                    const week = String(activity.week || "Week 1");
-                    records.push({
-                        id: activity.id || uid("sp"),
-                        week: week,
-                        station: activity.title || "Engineering practical work",
-                        supervisor: activity.supervisor || "",
-                        equipment: activity.equipment || "",
-                        dayEntries: day ? {[day]: text || activity.title || ""} : {},
-                        status: activity.status === "Completed" ? "Completed" : "In progress",
-                        updatedAt: activity.updatedAt || new Date().toISOString()
-                    });
-                });
-                state.data.swep.activities = [];
-                writeState(state);
-                scheduleCloudWorkspaceSync();
-            }
-
-            const grouped = {};
-            records.forEach(function(record) {
-                const week = String(record.week || "Week 1").trim() || "Week 1";
-                if (!grouped[week]) grouped[week] = [];
-                grouped[week].push(record);
-            });
-            const weeks = Object.keys(grouped).sort(function(a,b) { return a.localeCompare(b, undefined, {numeric:true}); });
-            const weekHtml = weeks.map(function(week, index) {
-                const weekRecords = grouped[week];
-                const dayLines = weekRecords.map(function(record) {
-                    const entries = record.dayEntries || {};
-                    const days = workingDays.length ? workingDays : Object.keys(entries);
-                    const body = days.map(function(day) {
-                        const value = String(entries[day] || "").trim();
-                        return value ? '<div class="swep-day-record"><strong>' + esc(day) + '</strong><p>' + esc(value) + '</p></div>' : '';
-                    }).filter(Boolean).join("");
-                    return '<article class="swep-saved-record"><div class="swep-saved-record-head"><div><strong>' + esc(record.station || "Engineering work") + '</strong><span class="field-hint">' + esc(record.status || "In progress") + (record.supervisor ? ' · ' + esc(record.supervisor) : '') + '</span></div><div class="swep-record-actions"><button class="inline-action" type="button" data-swep-edit-record="' + esc(record.id) + '">Edit</button><button class="inline-action" type="button" data-swep-del-record="' + esc(record.id) + '">Delete</button></div></div>' + (body || '<p class="field-hint">No daily entries saved yet.</p>') + (record.equipment ? '<p class="field-hint"><strong>Equipment, tools or materials:</strong> ' + esc(record.equipment) + '</p>' : '') + '</article>';
-                }).join("");
-                const weekNo = Number((week.match(/\d+/) || [])[0]) || null;
-                const notes = voiceNotes.filter(function(note) { return Number(note.weekNumber) === weekNo; });
-                return '<details class="swep-week-card"' + (index === 0 ? ' open' : '') + '><summary><span class="swep-week-title">' + esc(week) + '</span><span class="swep-week-meta">' + weekRecords.length + ' weekly record' + (weekRecords.length === 1 ? '' : 's') + ' · ' + notes.length + ' voice note' + (notes.length === 1 ? '' : 's') + '</span></summary><div class="swep-week-content">' + dayLines + '<details class="swep-voice-details"><summary>Voice note</summary><div class="swep-voice-notes">' + (notes.length ? notes.map(function(note) { return '<p class="field-hint">' + esc(note.title || "Voice note") + ' · ' + esc(note.status || "Saved") + '</p>'; }).join("") : '<p class="field-hint">No voice note saved for this week.</p>') + '<div class="swep-recorder-slot" data-swep-recorder="' + esc(week) + '"></div></div></details></div></details>';
-            }).join("");
-            const emptyHtml = !weeks.length ? renderEmpty("No weekly records yet", "Add one weekly engineering record and document each selected working day.", "Add weekly record", "swep-record-empty") : "";
-            main.innerHTML = '<div class="view-stage swep-workspace"><div class="module-header module-header--mint"><div><span class="module-eyebrow">ENGINEERING WORKSPACE</span><h1 class="view-title">Programme Record</h1><p class="view-subtitle">' + esc((state.academic && state.academic.department) || "Engineering programme") + ' · Record each selected working day, with your instructor and equipment details.</p></div><div class="module-actions"><button class="btn btn-primary" id="swep-add-record" type="button">Add weekly record</button></div></div><div class="swep-week-list">' + (weekHtml || emptyHtml) + '</div></div>';
-            const add = document.getElementById("swep-add-record"); if (add) add.addEventListener("click", openSwepRecordModal);
-            const empty = document.getElementById("swep-record-empty"); if (empty) empty.addEventListener("click", openSwepRecordModal);
-            main.querySelectorAll("[data-swep-edit-record]").forEach(function(button) { button.addEventListener("click", function() { openSwepRecordModal(button.getAttribute("data-swep-edit-record")); }); });
-            main.querySelectorAll("[data-swep-del-record]").forEach(function(button) { button.addEventListener("click", function() { const id = button.getAttribute("data-swep-del-record"); confirmAction("Delete weekly record?", "This weekly record will be removed from your SWEP workspace.", "Delete", function() { state.data.swep.programmeRecords = state.data.swep.programmeRecords.filter(function(x) { return x.id !== id; }); saveAndRefresh(); toast("Weekly record deleted.", "success"); }); }); });
-            main.querySelectorAll(".swep-voice-details").forEach(function(details) {
-                details.addEventListener("toggle", function() {
-                    if (!details.open) return;
-                    const slot = details.querySelector("[data-swep-recorder]");
-                    if (!slot || slot.dataset.mounted) return;
-                    const match = String(slot.getAttribute("data-swep-recorder")).match(/\d+/);
-                    mountVoiceRecorder(slot, "swep", {weekNumber: match ? Number(match[0]) : null, title: "Record this week's engineering voice note", defaultPrefix: "SWEP " + slot.getAttribute("data-swep-recorder") + " voice note"});
-                    slot.dataset.mounted = "true";
-                });
-            });
-        }
-
-        function openSwepRecordModal(recordId) {
-            const rows = state.data.swep.programmeRecords || [];
-            const existing = recordId ? rows.find(function(x) { return x.id === recordId; }) : null;
-            const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
-            const selectedDays = normalizeDays(setup.workingDays);
-            const days = selectedDays.length ? selectedDays : FULL_WEEKDAYS.slice(0, 5);
-            const entries = existing && existing.dayEntries && typeof existing.dayEntries === "object" ? existing.dayEntries : {};
-            const wrap = document.createElement("div");
-            const val = function(key) { return esc(existing && existing[key] || ""); };
-            const dayFields = days.map(function(day) {
-                return '<div class="field swep-day-input"><label class="field-label" for="spr-day-' + esc(day.toLowerCase()) + '">' + esc(day) + '</label><textarea class="textarea" id="spr-day-' + esc(day.toLowerCase()) + '" rows="3" placeholder="Describe the engineering work carried out on ' + esc(day) + '">' + esc(entries[day] || "") + '</textarea></div>';
-            }).join("");
-            const weekValue = val("week") || "Week 1";
-            const weekMatch = weekValue.match(/\d+/);
-            const weekNumber = weekMatch ? Number(weekMatch[0]) : null;
-            wrap.innerHTML = '<form id="swep-record-form" class="auth-form">' +
-                '<div class="field"><label class="field-label" for="spr-week">Week</label><input class="input" id="spr-week" required value="' + weekValue + '" placeholder="Week 1"></div>' +
-                '<div class="field"><label class="field-label">Daily engineering record</label><p class="field-hint">The days shown are based on the working days selected in your SWEP setup.</p></div>' +
-                dayFields +
-                '<div class="field"><label class="field-label" for="spr-supervisor">Instructor / supervisor</label><input class="input" id="spr-supervisor" value="' + val("supervisor") + '" placeholder="Instructor or supervisor name"></div>' +
-                '<div class="field"><label class="field-label" for="spr-equipment">Equipment, tools or materials</label><textarea class="textarea" id="spr-equipment" rows="2" placeholder="List the equipment, tools or materials used">' + val("equipment") + '</textarea></div>' +
-                '<details class="swep-form-voice"><summary>Voice note</summary><div class="swep-recorder-slot" id="spr-voice-recorder"></div></details>' +
-                '<div class="field"><span class="field-label">Progress</span><p class="field-hint" id="spr-progress-hint">This week remains in progress until every selected working day has an entry.</p></div>' +
-                '<div class="modal-footer"><button class="btn btn-secondary" type="button" id="spr-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save weekly record</button></div></form>';
-            const modal = openModal({title: existing ? "Edit weekly record" : "Add weekly record", content: wrap});
-            const recorderDetails = wrap.querySelector(".swep-form-voice");
-            recorderDetails.addEventListener("toggle", function() {
-                if (!recorderDetails.open) return;
-                const slot = wrap.querySelector("#spr-voice-recorder");
-                if (!slot.dataset.mounted) {
-                    mountVoiceRecorder(slot, "swep", {weekNumber: weekNumber, title: "Record this week's engineering voice note", defaultPrefix: "SWEP " + weekValue + " voice note"});
-                    slot.dataset.mounted = "true";
-                }
-            });
-            const updateProgress = function() {
-                const completed = days.filter(function(day) {
-                    const field = wrap.querySelector("#spr-day-" + day.toLowerCase());
-                    return field && field.value.trim().length > 0;
-                }).length;
-                const hint = wrap.querySelector("#spr-progress-hint");
-                if (hint) hint.textContent = completed + " of " + days.length + " selected days recorded · " + (completed === days.length ? "Week complete" : "In progress");
-            };
-            days.forEach(function(day) {
-                const field = wrap.querySelector("#spr-day-" + day.toLowerCase());
-                if (field) field.addEventListener("input", updateProgress);
-            });
-            updateProgress();
-            wrap.querySelector("#spr-cancel").addEventListener("click", function() { modal.close(); });
-            wrap.querySelector("#swep-record-form").addEventListener("submit", function(e) {
-                e.preventDefault();
-                const dayEntries = {};
-                days.forEach(function(day) {
-                    const field = wrap.querySelector("#spr-day-" + day.toLowerCase());
-                    dayEntries[day] = field ? field.value.trim() : "";
-                });
-                const completed = days.every(function(day) { return Boolean(dayEntries[day]); });
-                const week = wrap.querySelector("#spr-week").value.trim();
-                if (!week) return;
-                const value = {
-                    id: existing ? existing.id : uid("sp"),
-                    week: week,
-                    station: "Engineering weekly record",
-                    supervisor: wrap.querySelector("#spr-supervisor").value.trim(),
-                    equipment: wrap.querySelector("#spr-equipment").value.trim(),
-                    dayEntries: dayEntries,
-                    status: completed ? "Completed" : "In progress",
-                    updatedAt: new Date().toISOString()
-                };
-                if (existing) Object.assign(existing, value);
-                else state.data.swep.programmeRecords.unshift(value);
-                writeState(state);
-                scheduleCloudWorkspaceSync();
-                modal.close();
-                renderSwepRecords();
-                toast("Weekly record saved.", "success");
-            });
-        }
-
-        function renderSwepReportPdf() {
-            setCrumb("SWEP", "SWEP Report PDF");
-            setQuickAction(null, null);
-            const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
-            const academic = state.academic || {};
-            const records = state.data.swep.programmeRecords || [];
-            const evidence = state.data.swep.evidence || [];
-            main.innerHTML = '<div class="view-stage"><div class="module-header module-header--mint"><div><h1 class="view-title">SWEP Report PDF</h1><p class="view-subtitle">' + esc(academic.department || "Engineering programme") + '</p></div><button class="btn btn-primary" id="swep-export-report" type="button">Download SWEP Report PDF</button></div>' +
-                '<div class="kpi-grid"><div class="kpi-card"><span class="kpi-label">Weekly records</span><span class="kpi-value tabular">' + records.length + '</span></div><div class="kpi-card"><span class="kpi-label">Voice notes</span><span class="kpi-value tabular">' + (state.data.swep.voiceNotes || []).length + '</span></div><div class="kpi-card"><span class="kpi-label">Evidence files</span><span class="kpi-value tabular">' + evidence.length + '</span></div></div>' +
-                '<div class="panel"><div class="panel-head"><h2 class="panel-title">Report contents</h2></div><div class="panel-body"><div class="entry-list"><div class="entry-row"><div class="entry-main"><p class="entry-title">Student and programme details</p><p class="field-hint">Name, institution, department, level and programme venue.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Weekly engineering records</p><p class="field-hint">Daily work entries, instructor or supervisor details, and equipment, tools or materials used.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Voice notes</p><p class="field-hint">Audio notes saved against each programme week.</p></div></div><div class="entry-row"><div class="entry-main"><p class="entry-title">Evidence register</p><p class="field-hint">Saved evidence titles and file details. Original files remain in the Evidence Library.</p></div></div></div></div></div></div>';
-            document.getElementById("swep-export-report").addEventListener("click", function(){ exportServicePdf("swep", this); });
-        }
-
-        function exportServicePdf(key, button) {
-            const JsPDF = window.jspdf && window.jspdf.jsPDF;
-            if (!JsPDF) {
-                toast("PDF export is unavailable. Check your internet connection, refresh, and try again.", "error");
-                return;
-            }
-
-            const original = button ? button.innerHTML : "";
-            if (button) {
-                button.disabled = true;
-                button.textContent = "Preparing PDF…";
-            }
-
-            try {
-                const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-                const acad = state.academic || {};
-                const setup = (state.serviceSetup && state.serviceSetup[key]) || {};
-                const isSiwes = key === "siwes";
-                const reportAccent = isSiwes ? [36, 87, 245] : [22, 128, 60];
-                const title = isSiwes ? "SIWES INDUSTRIAL TRAINING LOGBOOK" : "SWEP PROGRAMME REPORT";
-
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(16);
-                doc.setTextColor(23, 32, 51);
-                doc.text(title, 14, 18);
-                doc.setFont("helvetica", "normal");
-                doc.setFontSize(9);
-                doc.setTextColor(89, 101, 121);
-                doc.text("Generated from saved KOLEVO workspace records", 14, 24);
-
-                const info = [
-                    ["Student name", state.account && state.account.fullName || ""],
-                    ["Institution", acad.institution || ""],
-                    ["Department / discipline", acad.department || ""],
-                    ["Level", acad.level || ""],
-                    ["Matric number", acad.matricId || ""],
-                    ["Organisation / programme venue", setup.orgName || ""],
-                    ["Department / unit", setup.unit || ""],
-                    ["Supervisor", setup.supervisor || ""],
-                    ["Start date", setup.startDate ? formatDate(setup.startDate) : ""],
-                    ["End date", setup.endDate ? formatDate(setup.endDate) : ""],
-                    ["Working days", normalizeDays(setup.workingDays).join(", ")],
-                ];
-                if (!isSiwes) info.splice(6, 0, ["Engineering discipline", acad.department || "Engineering"]);
-
-                doc.autoTable({
-                    startY: 30,
-                    head: [["STUDENT & PLACEMENT DETAILS", ""]],
-                    body: info,
-                    theme: "grid",
-                    styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, textColor: [35, 45, 62] },
-                    headStyles: { fillColor: reportAccent, textColor: 255 },
-                    columnStyles: { 0: { fontStyle: "bold", cellWidth: 58 }, 1: { cellWidth: 120 } },
-                    margin: { left: 14, right: 14 },
-                });
-
-                let y = doc.lastAutoTable.finalY + 8;
-
-                if (isSiwes) {
-                    const weeks = (state.data.siwes.logbook || [])
-                        .slice()
-                        .sort((a, b) => (Number(a.week) || 0) - (Number(b.week) || 0));
-                    const workingDays = normalizeDays(setup.workingDays);
-                    const dayOffsets = {
-                        Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3,
-                        Friday: 4, Saturday: 5, Sunday: 6,
-                    };
-                    let exportedRows = 0;
-
-                    weeks.forEach(function (weekRecord) {
-                        const entries = weekRecord.dayEntries && typeof weekRecord.dayEntries === "object"
-                            ? weekRecord.dayEntries
-                            : {};
-                        const weekNumber = Number(weekRecord.week) || 0;
-                        const savedWeekStart = weekRecord.weekStart || "";
-                        const fallbackWeekStart = setup.startDate && weekNumber
-                            ? getMondayIso(addDaysIso(setup.startDate, (weekNumber - 1) * 7))
-                            : "";
-                        const monday = savedWeekStart || fallbackWeekStart;
-                        const daysToExport = workingDays.length
-                            ? workingDays
-                            : Object.keys(entries);
-
-                        const rows = [];
-                        daysToExport.forEach(function (day) {
-                            const entry = entries[day];
-                            const activity = typeof entry === "string"
-                                ? entry
-                                : entry && typeof entry === "object" ? String(entry.text || "") : "";
-                            if (!activity.trim()) return;
-
-                            let isoDate = entry && typeof entry === "object" && entry.date
-                                ? String(entry.date)
-                                : "";
-                            if (!isoDate && monday && Object.prototype.hasOwnProperty.call(dayOffsets, day)) {
-                                isoDate = addDaysIso(getMondayIso(monday), dayOffsets[day]);
-                            }
-
-                            // Keep the PDF within the placement dates when those dates are configured.
-                            if (isoDate && setup.startDate && isoDate < setup.startDate) return;
-                            if (isoDate && setup.endDate && isoDate > setup.endDate) return;
-
-                            rows.push([
-                                isoDate ? formatDate(isoDate) : "Date not recorded",
-                                day,
-                                activity.trim(),
-                            ]);
-                        });
-
-                        if (!rows.length) return;
-                        exportedRows += rows.length;
-
-                        if (y > 240) {
-                            doc.addPage();
-                            y = 18;
-                        }
-
-                        doc.setFont("helvetica", "bold");
-                        doc.setFontSize(10);
-                        doc.setTextColor(23, 32, 51);
-                        doc.text("WEEK " + (weekNumber || ""), 14, y);
-
-                        doc.autoTable({
-                            startY: y + 3,
-                            head: [["Date", "Working day", "Recorded activity"]],
-                            body: rows,
-                            theme: "grid",
-                            styles: {
-                                font: "helvetica",
-                                fontSize: 8,
-                                cellPadding: 2.3,
-                                overflow: "linebreak",
-                                valign: "top",
-                                textColor: [35, 45, 62],
-                            },
-                            headStyles: { fillColor: reportAccent, textColor: 255 },
-                            columnStyles: {
-                                0: { cellWidth: 31 },
-                                1: { cellWidth: 31, fontStyle: "bold" },
-                                2: { cellWidth: 116 },
-                            },
-                            margin: { left: 14, right: 14 },
-                            didDrawPage: function () {
-                                // AutoTable repeats the column headings when a week continues onto another page.
-                            },
-                        });
-                        y = doc.lastAutoTable.finalY + 7;
-                    });
-
-                    if (!exportedRows) {
-                        if (y > 265) {
-                            doc.addPage();
-                            y = 18;
-                        }
-                        doc.setFont("helvetica", "normal");
-                        doc.setFontSize(9);
-                        doc.setTextColor(89, 101, 121);
-                        doc.text("No saved weekly daily activities are available for this placement period.", 14, y);
-                    }
-                } else {
-                    const weeklyRows = (state.data.swep.programmeRecords || []).reduce(function(allRows, record) {
-                        const entries = record.dayEntries || {};
-                        Object.keys(entries).forEach(function(day) {
-                            const work = String(entries[day] || "").trim();
-                            if (!work) return;
-                            allRows.push([
-                                record.week || "",
-                                day,
-                                work,
-                                record.supervisor || "",
-                                record.equipment || "",
-                                record.status || "In progress"
-                            ]);
-                        });
-                        return allRows;
-                    }, []);
-                    if (weeklyRows.length) {
-                        doc.autoTable({
-                            startY: y,
-                            head: [["Week", "Day", "Engineering work carried out", "Instructor / supervisor", "Equipment, tools or materials", "Progress"]],
-                            body: weeklyRows,
-                            theme: "grid",
-                            styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak", valign: "top" },
-                            headStyles: { fillColor: reportAccent, textColor: 255 },
-                            margin: { left: 14, right: 14 },
-                        });
-                        y = doc.lastAutoTable.finalY + 8;
-                    }
-
-                    const evidenceItems = (state.data.swep.evidence || []).map(function(item) {
-                        return [item.date ? formatDate(item.date) : "", item.title || item.fileName || "Evidence", item.fileName || "", item.note || ""];
-                    });
-                    if (evidenceItems.length) {
-                        if (y > 245) { doc.addPage(); y = 18; }
-                        doc.setFont("helvetica", "bold");
-                        doc.setFontSize(11);
-                        doc.text("PROJECT & TECHNICAL EVIDENCE REGISTER", 14, y);
-                        doc.autoTable({
-                            startY: y + 3,
-                            head: [["Date", "Evidence", "File", "Description"]],
-                            body: evidenceItems,
-                            theme: "grid",
-                            styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak", valign: "top" },
-                            headStyles: { fillColor: reportAccent, textColor: 255 },
-                            margin: { left: 14, right: 14 },
-                        });
-                        y = doc.lastAutoTable.finalY + 6;
-                    }
-
-                    if (!weeklyRows.length && !evidenceItems.length) {
-                        doc.setFontSize(9);
-                        doc.text("No saved weekly engineering records are available for export.", 14, y);
-                    }
-                }
-
-                const pageCount = doc.getNumberOfPages();
-                for (let page = 1; page <= pageCount; page += 1) {
-                    doc.setPage(page);
-                    doc.setFont("helvetica", "normal");
-                    doc.setFontSize(8);
-                    doc.setTextColor(110, 118, 130);
-                    doc.text("KOLEVO  |  " + page + " / " + pageCount, 196, 289, { align: "right" });
-                }
-
-                const safeName = (state.account && state.account.fullName || "Student")
-                    .trim()
-                    .replace(/[^a-z0-9]+/gi, "-")
-                    .replace(/^-|-$/g, "");
-                doc.save((isSiwes ? "SIWES-" : "SWEP-") + (safeName || "Student") + "-Report.pdf");
-                toast("PDF generated from saved records.", "success");
-            } catch (error) {
-                console.error("PDF export failed", error);
-                toast("Could not generate the PDF. Please try again.", "error");
-            } finally {
-                if (button) {
-                    button.disabled = false;
-                    button.innerHTML = original || "Download PDF";
-                }
-            }
-        }
-
         /* ----------------------------------------------------------------------
            2. Dedicated Service Overviews (SWEP)
            ---------------------------------------------------------------------- */
@@ -5788,7 +5968,7 @@
             const label = SERVICE_META[key].short;
             const isSiwes = key === "siwes";
             setCrumb(label, label + " Overview");
-            setQuickAction(isSiwes ? "Quick Daily Record" : "Add weekly record", function() {
+            setQuickAction(isSiwes ? "Quick Daily Record" : "Add workshop record", function() {
                 if (isSiwes) {
                     editingDailyId = null;
                     draftAttachments = [];
@@ -5800,32 +5980,20 @@
                 }
             });
 
-            const swepWorkingDays = normalizeDays((state.serviceSetup && state.serviceSetup.swep && state.serviceSetup.swep.workingDays) || []);
             const primaryCount = isSiwes ? state.data.siwes.logbook.length : state.data.swep.programmeRecords.length;
             const donePrimary = isSiwes ?
                 state.data.siwes.logbook.filter(function(x) { return x.status === "Completed"; }).length :
-                state.data.swep.programmeRecords.filter(function(record) {
-                    const entries = record.dayEntries || {};
-                    const days = swepWorkingDays.length ? swepWorkingDays : Object.keys(entries);
-                    return days.length > 0 && days.every(function(day) { return String(entries[day] || "").trim().length > 0; });
-                }).length;
+                state.data.swep.programmeRecords.filter(function(x) { return x.status === "Completed"; }).length;
             const draftPrimary = primaryCount - donePrimary;
-            const secondaryCount = isSiwes ? state.data.siwes.dailyRecords.length : state.data.swep.programmeRecords.reduce(function(total, record) { return total + Object.keys(record.dayEntries || {}).filter(function(day) { return String((record.dayEntries || {})[day] || "").trim(); }).length; }, 0);
+            const secondaryCount = isSiwes ? state.data.siwes.dailyRecords.length : state.data.swep.activities.length;
             const evidenceCount = state.data[key].evidence.length;
             const voiceCount = (state.data[key].voiceNotes || []).length;
             const openReminders = state.data[key].reminders.filter(function(r) { return !r.done; }).length;
             const pct = primaryCount ? Math.round((donePrimary / primaryCount) * 100) : 0;
-            const swepSetup = (state.serviceSetup && state.serviceSetup.swep) || {};
-            const swepDuration = computeTrainingDuration(swepSetup.startDate, swepSetup.endDate);
-            const swepDurationPct = swepDuration.valid ? Math.min(100, Math.max(0, Math.round(((Date.now() - new Date(swepSetup.startDate + "T00:00:00").getTime()) / Math.max(1, swepDuration.days * 86400000)) * 100))) : 0;
-            const swepCompletedSessions = donePrimary;
-            const swepAttendance = secondaryCount;
-            const swepProjectActivities = secondaryCount;
-            const swepOutstanding = Math.max(0, primaryCount - donePrimary);
 
             const recentRecords = isSiwes ?
                 state.data.siwes.dailyRecords.slice().sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 4) :
-                state.data.swep.programmeRecords.slice().sort(function(a, b) { return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); }).slice(0, 4);
+                state.data.swep.activities.slice().sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 4);
 
             const recentWeeks = isSiwes ?
                 state.data.siwes.logbook.slice().sort(function(a, b) { return (Number(b.week) || 0) - (Number(a.week) || 0); }).slice(0, 3) :
@@ -5833,40 +6001,45 @@
 
             main.innerHTML =
                 '<div class="view-stage">' +
-                '<div class="module-header module-header--' + (isSiwes ? 'blue' : 'mint') + '"><div>' +
+                '<div class="module-header ' + (isSiwes ? "module-header--blue" : "module-header--mint") + '"><div>' +
                 '<span class="module-eyebrow">' + esc(SERVICE_META[key].label) + '</span>' +
-                '<h1 class="view-title">' + (isSiwes ? 'SIWES Overview' : 'SWEP Dashboard') + '</h1>' +
-                '<p class="view-subtitle">' + (isSiwes ? "Track logbook progress, daily activity records, evidence, and upcoming SIWES actions." : esc((state.academic && state.academic.department) || "Engineering") + " · Track practical sessions, projects and evidence.") + "</p>" +
+                '<h1 class="view-title">' + esc(label) + ' Overview</h1>' +
+                '<p class="view-subtitle">' + (isSiwes ? "Track logbook progress, daily activity records, evidence, and upcoming SIWES actions." : "Track workshop progress, station records, practical activities, and SWEP report readiness.") + "</p>" +
                 '</div><div class="module-actions">' +
-                '<button class="btn btn-pdf btn-sm" type="button" id="ov-download-pdf">' + (isSiwes ? "Download SIWES Logbook PDF" : "Download SWEP Report PDF") + '</button>' +
+                '<button class="btn btn-pdf btn-sm" type="button" id="ov-download-pdf">Download PDF</button>' +
                 "</div></div>" +
-                (isSiwes ? `<div class="kpi-grid"><div class="kpi-card kpi-card--blue"><span class="kpi-label">Logged weeks</span><span class="kpi-value tabular">${primaryCount}</span><span class="kpi-meta">${donePrimary} completed (${pct}%)</span></div><div class="kpi-card"><span class="kpi-label">Daily records</span><span class="kpi-value tabular">${secondaryCount}</span><span class="kpi-meta">Saved entries</span></div><div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">${evidenceCount}</span><span class="kpi-meta">Files &amp; photos</span></div><div class="kpi-card"><span class="kpi-label">Open reminders</span><span class="kpi-value tabular">${openReminders}</span><span class="kpi-meta">Upcoming tasks</span></div></div>` : `<div class="kpi-grid"><div class="kpi-card kpi-card--blue"><span class="kpi-label">Weekly records</span><span class="kpi-value tabular">${primaryCount}</span><span class="kpi-meta">${donePrimary} completed (${pct}%)</span></div><div class="kpi-card"><span class="kpi-label">Days recorded</span><span class="kpi-value tabular">${secondaryCount}</span><span class="kpi-meta">Saved daily entries</span></div><div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">${evidenceCount}</span><span class="kpi-meta">Files and photos</span></div><div class="kpi-card"><span class="kpi-label">Voice notes</span><span class="kpi-value tabular">${voiceCount}</span><span class="kpi-meta">Saved recordings</span></div></div>`) +
+                '<div class="kpi-grid">' +
+                '<div class="kpi-card ' + (isSiwes ? "kpi-card--blue" : "kpi-card--mint") + '"><span class="kpi-label">' + (isSiwes ? "Logged weeks" : "Programme records") + '</span><span class="kpi-value tabular">' + primaryCount + '</span><span class="kpi-meta">' + donePrimary + " completed (" + pct + "%)</span></div>" +
+                '<div class="kpi-card"><span class="kpi-label">' + (isSiwes ? "Daily records" : "Activities") + '</span><span class="kpi-value tabular">' + secondaryCount + '</span><span class="kpi-meta">Saved entries</span></div>' +
+                '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>' +
+                '<div class="kpi-card"><span class="kpi-label">Open reminders</span><span class="kpi-value tabular">' + openReminders + '</span><span class="kpi-meta">Upcoming tasks</span></div>' +
+                "</div>" +
                 '<div class="overview-focus-grid" style="margin-bottom: 1.25rem;">' +
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + (isSiwes ? "Logbook activity &amp; progress" : "Programme progress") + '</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open logbook" : "View records") + "</button></div>" +
                 '<div class="panel-body" style="display: grid; gap: 1rem;">' +
-                '<div><div class="preview-progress-top"><span>' + "Weekly completion" + '</span><span class="tabular">' + pct + '%</span></div><div class="progress-track"><div class="progress-fill ' + (isSiwes ? 'progress-fill--blue' : 'progress-fill--mint') + '" style="--progress:' + (pct / 100).toFixed(2) + '"></div></div></div>' +
+                '<div><div class="preview-progress-top"><span>' + (isSiwes ? "Weekly completion" : "Station completion") + '</span><span class="tabular">' + pct + '%</span></div><div class="progress-track"><div class="progress-fill ' + (isSiwes ? "progress-fill--blue" : "progress-fill--mint") + '" style="--progress:' + (pct / 100).toFixed(2) + '"></div></div></div>' +
                 '<div class="overview-status-list">' +
-                '<div class="overview-status-item"><div><strong>' + donePrimary + " completed · " + draftPrimary + ' in draft</strong><br/><span>' + (isSiwes ? "Weekly logbook status" : "Weekly engineering record status") + '</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">Open</button></div>' +
-                (isSiwes ? '<div class="overview-status-item"><div><strong>' + voiceCount + ' voice recording' + (voiceCount === 1 ? "" : "s") + '</strong><br/><span>Saved with your entries</span></div><button class="inline-action" type="button" data-go="siwes-daily">Manage</button></div>' : '<div class="overview-status-item"><div><strong>' + swepCompletedSessions + ' practical sessions completed</strong><br/><span>' + swepOutstanding + ' records need completion</span></div><button class="inline-action" type="button" data-go="swep-records">Manage</button></div>') +
+                '<div class="overview-status-item"><div><strong>' + donePrimary + " completed · " + draftPrimary + ' in draft</strong><br/><span>' + (isSiwes ? "Weekly logbook status" : "Workshop station status") + '</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">Open</button></div>' +
+                '<div class="overview-status-item"><div><strong>' + voiceCount + ' voice recording' + (voiceCount === 1 ? "" : "s") + '</strong><br/><span>Saved locally with your entries</span></div><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-activities") + '">Manage</button></div>' +
                 "</div>" +
                 (recentWeeks.length ?
                     '<div class="entry-list" style="border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);">' + recentWeeks.map(function(w) {
-                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + (isSiwes ? ("Week " + w.week + " · " + esc(w.dateRange)) : esc(w.week || "Weekly record")) + '</p><p class="field-hint">' + esc(w.status || "Draft") + '</p></div></div>';
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + (isSiwes ? ("Week " + w.week + " · " + esc(w.dateRange)) : esc(w.station || w.week || "Station record")) + '</p><p class="field-hint">' + esc(w.status || "Draft") + '</p></div></div>';
                     }).join("") + "</div>" :
-                    '<p class="field-hint">' + (isSiwes ? "No weekly logbook entries yet. Start your first week from Logbook." : "No weekly engineering records yet. Add your first week to begin tracking progress.") + "</p>") +
+                    '<p class="field-hint">' + (isSiwes ? "No weekly logbook entries yet. Start your first week from Logbook." : "No workshop station records yet. Add one above to track your rotation.") + "</p>") +
                 "</div></div>" +
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(label) + ' actions</h2></div>' +
                 '<div class="panel-body" style="display: grid; gap: 0.65rem;">' +
-                '<button class="btn btn-primary" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-records") + '">' + (isSiwes ? "Add Quick Daily Record" : "Add weekly record") + "</button>" +
-                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Logbook" : "Open Programme Records") + "</button>" +
+                '<button class="btn ' + (isSiwes ? "btn-accent" : "btn-primary") + '" ' + (isSiwes ? "" : 'style="background: var(--mint-600);" ') + 'type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-activities") + '">' + (isSiwes ? "Add Quick Daily Record" : "Add Practical Activity") + "</button>" +
+                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Weekly Logbook" : "Open Programme Records") + "</button>" +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-evidence">Manage Evidence</button>' +
-                '<button class="btn btn-secondary" type="button" data-go="' + key + '-reports">' + (isSiwes ? "Open Report Builder" : "SWEP Report PDF") + '</button>' +
-                (isSiwes ? '<button class="btn btn-secondary" type="button" data-go="siwes-reminders">View Reminders</button>' : '') +
+                '<button class="btn btn-secondary" type="button" data-go="' + key + '-reports">Open Report Builder</button>' +
+                '<button class="btn btn-secondary" type="button" data-go="' + key + '-reminders">View Reminders</button>' +
                 "</div></div></div>" +
-                '<div class="panel"><div class="panel-head"><h2 class="panel-title">Recent ' + esc(label) + ' records</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-records") + '">View all</button></div>' +
+                '<div class="panel"><div class="panel-head"><h2 class="panel-title">Recent ' + esc(label) + ' records</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-activities") + '">View all</button></div>' +
                 (recentRecords.length ?
                     '<div class="entry-list">' + recentRecords.map(function(r) {
-                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(isSiwes ? r.title : (r.week || "Weekly record")) + '</p><p class="field-hint">' + esc(isSiwes ? formatDate(r.date) : (r.status || "In progress")) + '</p></div></div>';
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(r.title) + '</p><p class="field-hint">' + esc(formatDate(r.date)) + " · " + esc(r.status || "Saved") + '</p></div></div>';
                     }).join("") + "</div>" :
                     '<div class="panel-body"><p class="field-hint">No ' + esc(label) + ' entries recorded yet. Use ' + (isSiwes ? "Quick Daily Record" : "Activities") + ' above to add your first entry.</p></div>') +
                 "</div></div>";
@@ -6382,65 +6555,575 @@
         }
 
         function renderSiwesDailyImpl() {
-            setCrumb('Workspace', 'Quick Daily Record');
-            setQuickAction(null, null);
-            const editing = editingDailyId ? (state.data.siwes.dailyRecords || []).find(function(item) { return item.id === editingDailyId; }) : null;
-            const noteText = editing ? String(editing.description || editing.details || editing.title || '') : '';
-            const recordDate = editing && editing.date ? editing.date : todayIso();
-            const rows = (state.data.siwes.dailyRecords || []).slice().sort(function(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
-            draftVoiceIds = editing && Array.isArray(editing.voiceNoteIds) ? editing.voiceNoteIds.slice() : [];
+            setCrumb("SIWES", "Quick Daily Record");
+            const setup = state.serviceSetup.siwes || {};
+            const scheduledDays = normalizeDays(setup.workingDays);
+
+            setQuickAction(showDailyForm ? "Back to Quick Daily Record" : "Open full daily record form", function() {
+                if (showDailyForm) {
+                    showDailyForm = false;
+                    editingDailyId = null;
+                    draftAttachments = [];
+                    draftVoiceIds = [];
+                    renderSiwesDaily();
+                } else {
+                    editingDailyId = null;
+                    draftAttachments = [];
+                    draftVoiceIds = [];
+                    showDailyForm = true;
+                    renderSiwesDaily();
+                }
+            });
+
+            if (showDailyForm) {
+                const existing = editingDailyId ?
+                    state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; }) :
+                    null;
+                const initDate = existing ? existing.date : todayIso();
+                const initDay = getWeekdayName(initDate);
+
+                const linkedVoices = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
+
+                main.innerHTML =
+                    '<div class="view-stage">' +
+                    '<div class="view-header"><div><h1 class="view-title">' + (existing ? "Edit detailed daily record" : "Full daily record form") + '</h1><p class="view-subtitle">Complete all relevant fields, attendance times, tools, reflections, files, and voice notes.</p></div></div>' +
+                    '<form class="editor-card" id="daily-full-form">' +
+                    '<div class="editor-section">' +
+                    '<p class="editor-section-title">1. Date, day &amp; attendance times</p>' +
+                    '<div><span class="field-hint" style="display: block; margin-bottom: 0.4rem;">Your configured working days: ' + esc(scheduledDays.length ? scheduledDays.join(", ") : "not configured yet") + "</span>" + renderWeekdayChips(scheduledDays) + "</div>" +
+                    '<div class="form-grid-3">' +
+                    '<div class="field"><label class="field-label" for="dr-date">Record date</label><input class="input" id="dr-date" type="date" value="' + esc(initDate) + '" required /></div>' +
+                    '<div class="field"><label class="field-label" for="dr-day">Day of the week</label><input class="input" id="dr-day" type="text" value="' + esc(initDay) + '" readonly /></div>' +
+                    '<div class="field"><label class="field-label" for="dr-status">Status</label><select class="select" id="dr-status"><option value="Draft"' + (existing && existing.status === "Draft" ? " selected" : "") + '>Draft</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div>" +
+                    "</div>" +
+                    '<div id="dr-day-hint" class="field-hint"></div>' +
+                    '<div class="siwes-holiday-row" id="dr-holiday-row"></div>' +
+                    '<div class="siwes-exception-grid">' +
+                    '<div class="field"><label class="field-label" for="dr-exc-type">Day exception (optional)</label><select class="select" id="dr-exc-type">' +
+                    SIWES_EXCEPTION_TYPES.map(function(et) { return '<option value="' + esc(et.value) + '">' + esc(et.label) + '</option>'; }).join("") +
+                    '</select></div>' +
+                    '<div class="field"><label class="field-label" for="dr-exc-note">Exception note (optional)</label><input class="input" id="dr-exc-note" type="text" placeholder="e.g. Verified public holiday or site outage details" /></div>' +
+                    '</div>' +
+                    '<div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="dr-rtime">Work resumption time</label><input class="input" id="dr-rtime" type="time" value="' + esc(existing ? (existing.resumptionTime || setup.startTime || "08:00") : (setup.startTime || "08:00")) + '" required /></div>' +
+                    '<div class="field"><label class="field-label" for="dr-ctime">Work closing time</label><input class="input" id="dr-ctime" type="time" value="' + esc(existing ? (existing.closingTime || setup.endTime || "16:30") : (setup.endTime || "16:30")) + '" required /></div>' +
+                    "</div></div>" +
+                    '<div class="editor-section">' +
+                    '<p class="editor-section-title">2. Activities performed &amp; observations</p>' +
+                    '<div class="field"><label class="field-label" for="dr-title">Main activities performed</label><input class="input" id="dr-title" type="text" value="' + esc(existing ? existing.title : "") + '" placeholder="Concise headline of tasks completed" required /></div>' +
+                    '<div class="field"><label class="field-label" for="dr-desc">Detailed description of work completed</label><textarea class="textarea" id="dr-desc" placeholder="Describe procedures, steps taken, and outcomes..." required>' + esc(existing ? (existing.description || "") : "") + '</textarea><div class="siwes-wc-row" id="dr-desc-wc" hidden></div></div>' +
+                    '<div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="dr-tools">Tools and equipment used</label><input class="input" id="dr-tools" type="text" value="' + esc(existing ? (existing.tools || "") : "") + '" placeholder="e.g. Multimeter, clamp meter" /></div>' +
+                    '<div class="field"><label class="field-label" for="dr-tech">Technologies or processes observed</label><input class="input" id="dr-tech" type="text" value="' + esc(existing ? (existing.technologies || "") : "") + '" placeholder="e.g. Protection relay logic" /></div>' +
+                    "</div></div>" +
+                    '<div class="editor-section">' +
+                    '<p class="editor-section-title">3. Reflection &amp; learning</p>' +
+                    '<div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="dr-skills">Skills acquired</label><textarea class="textarea" id="dr-skills" style="min-height: 84px;" placeholder="Technical or workplace skills practised">' + esc(existing ? (existing.skills || "") : "") + "</textarea></div>" +
+                    '<div class="field"><label class="field-label" for="dr-challenges">Challenges encountered</label><textarea class="textarea" id="dr-challenges" style="min-height: 84px;" placeholder="Difficulties or blockers experienced">' + esc(existing ? (existing.challenges || "") : "") + "</textarea></div>" +
+                    "</div>" +
+                    '<div class="form-grid-2">' +
+                    '<div class="field"><label class="field-label" for="dr-lessons">Lessons learned</label><textarea class="textarea" id="dr-lessons" style="min-height: 84px;" placeholder="Key takeaways from today">' + esc(existing ? (existing.lessons || "") : "") + "</textarea></div>" +
+                    '<div class="field"><label class="field-label" for="dr-notes">Student’s additional notes</label><textarea class="textarea" id="dr-notes" style="min-height: 84px;" placeholder="Questions for your supervisor or follow-ups">' + esc(existing ? (existing.notes || "") : "") + "</textarea></div>" +
+                    "</div></div>" +
+                    '<div class="editor-section">' +
+                    '<p class="editor-section-title">4. Integrated voice notes &amp; recording history</p>' +
+                    '<div id="dr-voice-recorder"></div>' +
+                    '<div id="dr-voice-list" class="audio-list">' +
+                    linkedVoices.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("") +
+                    "</div>" +
+                    '<div id="dr-voice-picker"></div>' +
+                    renderSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily) +
+                    "</div>" +
+                    '<div class="editor-section">' +
+                    '<p class="editor-section-title">5. Photo &amp; document attachments</p>' +
+                    '<div class="field"><label class="field-label" for="dr-file-input">Attach files</label><input class="input" id="dr-file-input" type="file" multiple /><div class="upload-feedback" id="dr-upload-feedback" hidden></div></div>' +
+                    '<div class="attach-list" id="dr-attach-list">' +
+                    draftAttachments.map(function(a, i) {
+                        return '<div class="attach-item"><span>' + esc(a.name) + ' · <span class="field-hint">' + esc(a.size) + '</span></span><button class="inline-action inline-action--danger" type="button" data-rm-att="' + i + '">Remove</button></div>';
+                    }).join("") +
+                    "</div></div>" +
+                    '<div style="display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 1rem;">' +
+                    '<button class="btn btn-secondary" type="button" id="dr-cancel-btn">Cancel</button>' +
+                    '<button class="btn btn-primary" type="submit" id="dr-save-btn">Save daily record</button>' +
+                    "</div></form></div>";
+
+                const dateInp = document.getElementById("dr-date");
+                const dayInp = document.getElementById("dr-day");
+                const dayHint = document.getElementById("dr-day-hint");
+
+                function updateDayCheck() {
+                    const wd = getWeekdayName(dateInp.value);
+                    dayInp.value = wd;
+                    if (!wd || !scheduledDays.length) {
+                        dayHint.textContent = "";
+                    } else if (scheduledDays.includes(wd)) {
+                        dayHint.textContent = wd + " is one of your configured working days.";
+                        dayHint.style.color = "var(--mint-700)";
+                    } else {
+                        dayHint.textContent = wd + " is outside your configured working days (" + scheduledDays.join(", ") + "). You can still log it if you worked that day.";
+                        dayHint.style.color = "var(--status-warning)";
+                    }
+                    const holRow = document.getElementById("dr-holiday-row");
+                    const excSel = document.getElementById("dr-exc-type");
+                    const excNote = document.getElementById("dr-exc-note");
+                    const exc = getSiwesDayException(dateInp.value);
+                    if (holRow) holRow.innerHTML = renderHolidayBadgeHtml(dateInp.value);
+                    if (excSel) excSel.value = exc ? exc.type : "";
+                    if (excNote) excNote.value = exc ? (exc.note || "") : "";
+                }
+                updateDayCheck();
+                dateInp.addEventListener("change", updateDayCheck);
+                const drExcType = document.getElementById("dr-exc-type");
+                const drExcNote = document.getElementById("dr-exc-note");
+
+                function persistDrExc() {
+                    setSiwesDayException(dateInp.value, drExcType ? drExcType.value : "", drExcNote ? drExcNote.value : "");
+                    const holRow = document.getElementById("dr-holiday-row");
+                    if (holRow) holRow.innerHTML = renderHolidayBadgeHtml(dateInp.value);
+                }
+                if (drExcType) drExcType.addEventListener("change", persistDrExc);
+                if (drExcNote) drExcNote.addEventListener("change", persistDrExc);
+                wireHandwritingCounter(document.getElementById("dr-desc"), document.getElementById("dr-desc-wc"));
+                bindSiwesVoiceToLogDrawer("dr", "dr-desc", renderSiwesDaily);
+
+                function refreshDrVoiceUI() {
+                    if (activeAudioEl) {
+                        try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
+                        activeAudioEl = null;
+                        activeAudioBtn = null;
+                    }
+                    const vList = document.getElementById("dr-voice-list");
+                    const vPicker = document.getElementById("dr-voice-picker");
+                    const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
+                    const unlinked = state.data.siwes.voiceNotes.filter(function(v) { return !draftVoiceIds.includes(v.id); });
+                    if (vList) {
+                        vList.innerHTML = linked.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("");
+                        bindAudioCards(vList, "siwes", {
+                            onDetach: function(id) {
+                                draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; });
+                                refreshDrVoiceUI();
+                            },
+                            onChanged: refreshDrVoiceUI,
+                        });
+                    }
+                    if (vPicker) {
+                        vPicker.innerHTML = unlinked.length ?
+                            '<details class="recording-history-details"><summary class="recording-history-summary"><span>Saved recording history (' + unlinked.length + ' available to play or attach)</span><span>Toggle</span></summary>' +
+                            '<div class="recording-history-body"><div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">' +
+                            '<select class="select" id="dr-attach-vn-select" style="max-width: 300px;"><option value="">Select recording to attach...</option>' +
+                            unlinked.map(function(v) { return '<option value="' + v.id + '">' + esc(v.title) + "</option>"; }).join("") +
+                            '</select><button class="btn btn-secondary btn-sm" type="button" id="dr-attach-vn-btn">Attach</button></div>' +
+                            '<div class="audio-list" id="dr-history-list">' + unlinked.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div></div></details>" :
+                            "";
+                        const attachVnBtn = document.getElementById("dr-attach-vn-btn");
+                        if (attachVnBtn) {
+                            attachVnBtn.addEventListener("click", function() {
+                                const sel = document.getElementById("dr-attach-vn-select").value;
+                                if (!sel) return;
+                                if (!draftVoiceIds.includes(sel)) draftVoiceIds.push(sel);
+                                refreshDrVoiceUI();
+                            });
+                        }
+                        const hList = document.getElementById("dr-history-list");
+                        if (hList) bindAudioCards(hList, "siwes", { onChanged: refreshDrVoiceUI });
+                    }
+                }
+
+                function refreshDrAttachUI() {
+                    const aList = document.getElementById("dr-attach-list");
+                    if (!aList) return;
+                    aList.innerHTML = draftAttachments.map(function(a, i) {
+                        return '<div class="attach-item"><span>' + esc(a.name) + ' · <span class="field-hint">' + esc(a.size) + '</span></span><button class="inline-action inline-action--danger" type="button" data-rm-att="' + i + '">Remove</button></div>';
+                    }).join("");
+                    aList.querySelectorAll("[data-rm-att]").forEach(function(b) {
+                        b.addEventListener("click", function() {
+                            draftAttachments.splice(Number(b.getAttribute("data-rm-att")), 1);
+                            refreshDrAttachUI();
+                        });
+                    });
+                }
+
+                mountVoiceRecorder(document.getElementById("dr-voice-recorder"), "siwes", {
+                    defaultPrefix: "Daily record note",
+                    onSaved: function(entry) {
+                        draftVoiceIds.push(entry.id);
+                        refreshDrVoiceUI();
+                    },
+                });
+                refreshDrVoiceUI();
+                refreshDrAttachUI();
+
+                document.getElementById("dr-file-input").addEventListener("change", function(e) {
+                    const files = Array.from(e.target.files || []);
+                    const fb = document.getElementById("dr-upload-feedback");
+                    if (!files.length) return;
+                    files.forEach(function(file, idx) {
+                        showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
+                        draftAttachments.push({
+                            id: uid("att"),
+                            name: file.name,
+                            size: formatFileSize(file.size),
+                            type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
+                            previewUrl: "",
+                        });
+                    });
+                    showInlineUploadProgress(fb, 100, files.length + " file(s) attached to this record.", "is-success");
+                    e.target.value = "";
+                    refreshDrAttachUI();
+                });
+
+                document.getElementById("dr-cancel-btn").addEventListener("click", function() {
+                    showDailyForm = false;
+                    editingDailyId = null;
+                    draftAttachments = [];
+                    draftVoiceIds = [];
+                    renderSiwesDaily();
+                });
+
+                document.getElementById("daily-full-form").addEventListener("submit", function(e) {
+                    e.preventDefault();
+                    const btn = document.getElementById("dr-save-btn");
+                    const payload = {
+                        id: existing ? existing.id : uid("dr"),
+                        entryType: "detailed",
+                        date: dateInp.value,
+                        dayOfWeek: getWeekdayName(dateInp.value),
+                        resumptionTime: document.getElementById("dr-rtime").value,
+                        closingTime: document.getElementById("dr-ctime").value,
+                        title: document.getElementById("dr-title").value.trim(),
+                        description: document.getElementById("dr-desc").value.trim(),
+                        tools: document.getElementById("dr-tools").value.trim(),
+                        technologies: document.getElementById("dr-tech").value.trim(),
+                        skills: document.getElementById("dr-skills").value.trim(),
+                        challenges: document.getElementById("dr-challenges").value.trim(),
+                        lessons: document.getElementById("dr-lessons").value.trim(),
+                        notes: document.getElementById("dr-notes").value.trim(),
+                        status: document.getElementById("dr-status").value,
+                        attachments: draftAttachments.slice(),
+                        voiceNoteIds: draftVoiceIds.slice(),
+                    };
+                    if (!payload.title || !payload.description) return;
+                    window.KOLEVO_UI.setButtonLoading(btn, true);
+                    window.setTimeout(function() {
+                        if (existing) Object.assign(existing, payload);
+                        else state.data.siwes.dailyRecords.unshift(payload);
+
+                        showDailyForm = false;
+                        editingDailyId = null;
+                        draftAttachments = [];
+                        draftVoiceIds = [];
+                        saveAndRefresh();
+                        toast("Daily record saved.", "success");
+                    }, 180);
+                });
+                return;
+            }
+
+            // DEFAULT VIEW: Streamlined Quick Daily Record + Saved Records List
+            const editingQuick = editingDailyId ?
+                state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; }) :
+                null;
+            const qInitDate = editingQuick ? editingQuick.date : todayIso();
+            const qInitNote = editingQuick ? (editingQuick.description || editingQuick.title || "") : "";
+
+            const rows = state.data.siwes.dailyRecords.slice().sort(function(a, b) {
+                return String(b.date).localeCompare(String(a.date));
+            });
+            const totalVoiceHistory = state.data.siwes.voiceNotes.length;
 
             main.innerHTML =
-                '<div class="view-stage lb-page lb-daily-page">' +
-                '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Quick Daily Record</h1></div><span class="lb-date-chip">' + esc(formatDate(recordDate)) + '</span></div>' +
-                '<section class="lb-quick-card"><form id="quick-daily-form"><label class="field-label" for="qr-note">Daily activity</label><textarea class="textarea lb-quick-textarea" id="qr-note" rows="5" placeholder="Write what you worked on or observed today..." required>' + esc(noteText) + '</textarea><div class="lb-quick-voice"><div><strong>Voice note</strong><p>Record a short audio summary or upload an existing recording.</p></div><div id="qr-voice-recorder"></div><div class="audio-list" id="qr-voice-list">' + draftVoiceIds.map(function(id) { const voice = (state.data.siwes.voiceNotes || []).find(function(item) { return item.id === id; }); return voice ? renderAudioCardMarkup(voice, {}) : ''; }).join('') + '</div></div><div class="lb-form-actions">' + (editing ? '<button class="btn btn-secondary" type="button" id="qr-cancel-edit">Cancel</button>' : '') + '<button class="btn btn-primary" type="submit" id="qr-save-final">' + (editing ? 'Update record' : 'Save daily record') + '</button></div></form></section>' +
-                '<div class="lb-saved-head"><div><h2>Saved daily records</h2><p>' + rows.length + ' saved entr' + (rows.length === 1 ? 'y' : 'ies') + '</p></div></div>' +
-                (rows.length ? '<div class="lb-daily-list">' + rows.map(function(item) {
-                    const voices = (state.data.siwes.voiceNotes || []).filter(function(voice) { return (item.voiceNoteIds || []).indexOf(voice.id) !== -1; });
-                    return '<article class="lb-daily-card"><div class="lb-daily-card-head"><span>' + esc(formatDate(item.date || todayIso())) + '</span><div><button class="inline-action" type="button" data-edit-dr="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-del-dr="' + esc(item.id) + '">Delete</button></div></div><p>' + esc(item.description || item.details || item.title || '') + '</p>' + (voices.length ? '<div class="audio-list" data-dr-audio="' + esc(item.id) + '">' + voices.map(function(voice) { return renderAudioCardMarkup(voice, {}); }).join('') + '</div>' : '') + '</article>';
-                }).join('') + '</div>' : renderEmpty('No daily records yet', 'Your saved daily activities will appear here.', '', '')) +
-                '</div>';
+                '<div class="view-stage">' +
+                '<div class="module-header module-header--blue"><div><span class="module-eyebrow">SIWES / Industrial Training</span><h1 class="view-title">Quick Daily Record</h1><p class="view-subtitle">Capture today’s activity fast with a short note, voice recording, or attachment—no attendance times required.</p></div></div>' +
+                '<section class="quick-record-card" aria-labelledby="qr-heading">' +
+                '<div class="quick-record-head"><div><h2 class="panel-title" id="qr-heading">' + (editingQuick ? "Edit quick record" : "New quick entry") + '</h2><p class="field-hint">Saved entries appear directly below and can be linked inside your weekly logbook.</p></div>' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="qr-open-full">Open full daily record form</button></div>' +
+                '<div class="quick-schedule-bar"><span class="field-hint" style="font-weight: 600;">Configured schedule:</span>' + renderWeekdayChips(scheduledDays) + '<span class="field-hint" id="qr-day-hint"></span></div>' +
+                '<form class="auth-form" id="quick-daily-form">' +
+                '<div class="form-grid-2">' +
+                '<div class="field"><label class="field-label" for="qr-date">Record date</label><input class="input" id="qr-date" type="date" value="' + esc(qInitDate) + '" required /></div>' +
+                '<div class="field"><label class="field-label" for="qr-file-input">Attachments</label><input class="input" id="qr-file-input" type="file" multiple /><div class="upload-feedback" id="qr-upload-feedback" hidden></div></div>' +
+                "</div>" +
+                '<div class="field"><label class="field-label" for="qr-note">Short activity note</label><textarea class="textarea" id="qr-note" style="min-height: 92px;" placeholder="What did you work on or observe today?" required>' + esc(qInitNote) + '</textarea><div class="siwes-wc-row" id="qr-note-wc" hidden></div></div>' +
+                '<div class="siwes-holiday-row" id="qr-holiday-row"></div>' +
+                '<div class="siwes-exception-grid">' +
+                '<div class="field"><label class="field-label" for="qr-exc-type">Day exception (optional)</label><select class="select" id="qr-exc-type">' +
+                SIWES_EXCEPTION_TYPES.map(function(et) { return '<option value="' + esc(et.value) + '">' + esc(et.label) + '</option>'; }).join("") +
+                '</select></div>' +
+                '<div class="field"><label class="field-label" for="qr-exc-note">Exception note (optional)</label><input class="input" id="qr-exc-note" type="text" placeholder="Optional note for holiday, sick leave, downtime..." /></div>' +
+                '</div>' +
+                '<div id="qr-voice-recorder"></div>' +
+                '<div id="qr-voice-list" class="audio-list"></div>' +
+                '<div id="qr-voice-history"></div>' +
+                renderSiwesVoiceToLogDrawer("qr", "qr-note", renderSiwesDaily) +
+                '<div id="qr-attach-list" class="attach-list"></div>' +
+                '<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; padding-top: 0.4rem;">' +
+                (editingQuick ? '<button class="btn btn-secondary btn-sm" type="button" id="qr-cancel-edit">Cancel edit</button>' : "") +
+                '<button class="btn btn-secondary" type="button" id="qr-save-draft">Save as draft</button>' +
+                '<button class="btn btn-primary" type="submit" id="qr-save-final">Save record</button>' +
+                "</div></form></section>" +
+                '<div class="view-header" style="margin-top: 1.5rem; margin-bottom: 0.85rem;"><div><h2 style="font-size: 1.15rem;">Saved daily records</h2><p class="field-hint">' + rows.length + " record(s) · " + totalVoiceHistory + " voice recording(s) saved locally</p></div></div>" +
+                (rows.length ?
+                    '<div style="display: grid; gap: 1rem;">' +
+                    rows.map(function(r) {
+                        const attachedVoices = state.data.siwes.voiceNotes.filter(function(v) {
+                            return (r.voiceNoteIds || []).includes(v.id);
+                        });
+                        const isQuick = r.entryType === "quick";
+                        return (
+                            '<article class="panel" style="margin-bottom: 0;">' +
+                            '<div class="panel-head">' +
+                            '<div><h3 class="panel-title">' + esc(r.title) + '</h3><div class="meta-line" style="margin-top: 0.2rem;"><span>' + esc(r.dayOfWeek || getWeekdayName(r.date)) + ", " + esc(formatDate(r.date)) + '</span>' +
+                            (!isQuick && r.resumptionTime ? '<span class="meta-sep">·</span><span>' + esc(r.resumptionTime) + " – " + esc(r.closingTime || "--:--") + "</span>" : "") +
+                            '<span class="meta-sep">·</span><span class="record-type-tag">' + (isQuick ? "Quick" : "Detailed") + '</span><span class="meta-sep">·</span><span class="status-text ' + (r.status === "Completed" ? "status-text--done" : "status-text--draft") + '">' + esc(r.status) + "</span></div>" +
+                            (renderHolidayBadgeHtml(r.date) ? '<div class="siwes-holiday-row">' + renderHolidayBadgeHtml(r.date) + '</div>' : '') +
+                            "</div>" +
+                            '<div class="entry-actions"><button class="inline-action" type="button" data-edit-dr="' + r.id + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-del-dr="' + r.id + '">Delete</button></div>' +
+                            "</div>" +
+                            '<div class="panel-body">' +
+                            '<p style="font-size: 0.92rem; color: var(--ink-body); line-height: 1.55;">' + esc(r.description || r.details || "") + "</p>" +
+                            (!isQuick && (r.tools || r.technologies || r.skills || r.challenges || r.lessons || r.notes) ?
+                                '<div class="daily-detail-grid">' +
+                                (r.tools ? '<div><span class="summary-label">Tools &amp; equipment</span><p style="font-size: 0.85rem;">' + esc(r.tools) + "</p></div>" : "") +
+                                (r.technologies ? '<div><span class="summary-label">Technologies / processes</span><p style="font-size: 0.85rem;">' + esc(r.technologies) + "</p></div>" : "") +
+                                (r.skills ? '<div><span class="summary-label">Skills acquired</span><p style="font-size: 0.85rem;">' + esc(r.skills) + "</p></div>" : "") +
+                                (r.challenges ? '<div><span class="summary-label">Challenges</span><p style="font-size: 0.85rem;">' + esc(r.challenges) + "</p></div>" : "") +
+                                (r.lessons ? '<div><span class="summary-label">Lessons learned</span><p style="font-size: 0.85rem;">' + esc(r.lessons) + "</p></div>" : "") +
+                                (r.notes ? '<div><span class="summary-label">Additional notes</span><p style="font-size: 0.85rem;">' + esc(r.notes) + "</p></div>" : "") +
+                                "</div>" :
+                                "") +
+                            (attachedVoices.length ?
+                                '<div style="margin-top: 1rem;"><span class="summary-label" style="margin-bottom: 0.45rem;">Attached voice notes</span><div class="audio-list" data-dr-audio="' + r.id + '">' +
+                                attachedVoices.map(function(v) { return renderAudioCardMarkup(v); }).join("") +
+                                "</div></div>" :
+                                "") +
+                            ((r.attachments || []).length ?
+                                '<div style="margin-top: 0.85rem;"><span class="summary-label" style="margin-bottom: 0.4rem;">Attachments</span><div class="attach-list">' +
+                                r.attachments.map(function(a) { return '<div class="attach-item"><span>' + esc(a.name) + " · " + esc(a.size) + "</span></div>"; }).join("") +
+                                "</div></div>" :
+                                "") +
+                            "</div></article>"
+                        );
+                    }).join("") +
+                    "</div>" :
+                    renderEmpty("No daily records recorded yet", "Save your first entry using the Quick Daily Record card above.", null, null)) +
+                "</div>";
 
-            const voiceList = document.getElementById('qr-voice-list');
-            function refreshVoiceList() {
-                if (!voiceList) return;
-                const voices = (state.data.siwes.voiceNotes || []).filter(function(voice) { return draftVoiceIds.indexOf(voice.id) !== -1; });
-                voiceList.innerHTML = voices.map(function(voice) { return renderAudioCardMarkup(voice, { onDetach: true }); }).join('');
-                bindAudioCards(voiceList, 'siwes', { onDetach: function(id) { draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; }); refreshVoiceList(); } });
+            const qDate = document.getElementById("qr-date");
+            const qDayHint = document.getElementById("qr-day-hint");
+
+            function updateQuickDayCheck() {
+                const wd = getWeekdayName(qDate.value);
+                if (!wd || !scheduledDays.length) {
+                    qDayHint.textContent = wd ? wd : "";
+                    qDayHint.style.color = "var(--ink-muted)";
+                } else if (scheduledDays.includes(wd)) {
+                    qDayHint.textContent = wd + " (scheduled day)";
+                    qDayHint.style.color = "var(--mint-700)";
+                } else {
+                    qDayHint.textContent = wd + " (outside configured schedule)";
+                    qDayHint.style.color = "var(--status-warning)";
+                }
+                const qHolRow = document.getElementById("qr-holiday-row");
+                const qExcSel = document.getElementById("qr-exc-type");
+                const qExcNote = document.getElementById("qr-exc-note");
+                const exc = getSiwesDayException(qDate.value);
+                if (qHolRow) qHolRow.innerHTML = renderHolidayBadgeHtml(qDate.value);
+                if (qExcSel) qExcSel.value = exc ? exc.type : "";
+                if (qExcNote) qExcNote.value = exc ? (exc.note || "") : "";
             }
-            mountVoiceRecorder(document.getElementById('qr-voice-recorder'), 'siwes', {
-                title: 'Daily voice note',
-                defaultPrefix: 'Daily record',
-                onSaved: function(voice) { if (voice && voice.id && draftVoiceIds.indexOf(voice.id) === -1) draftVoiceIds.push(voice.id); refreshVoiceList(); },
+            updateQuickDayCheck();
+            qDate.addEventListener("change", updateQuickDayCheck);
+            const qrExcType = document.getElementById("qr-exc-type");
+            const qrExcNote = document.getElementById("qr-exc-note");
+
+            function persistQrExc() {
+                setSiwesDayException(qDate.value, qrExcType ? qrExcType.value : "", qrExcNote ? qrExcNote.value : "");
+                const qHolRow = document.getElementById("qr-holiday-row");
+                if (qHolRow) qHolRow.innerHTML = renderHolidayBadgeHtml(qDate.value);
+            }
+            if (qrExcType) qrExcType.addEventListener("change", persistQrExc);
+            if (qrExcNote) qrExcNote.addEventListener("change", persistQrExc);
+            wireHandwritingCounter(document.getElementById("qr-note"), document.getElementById("qr-note-wc"));
+            bindSiwesVoiceToLogDrawer("qr", "qr-note", renderSiwesDaily);
+
+            function refreshQrVoiceUI() {
+                if (activeAudioEl) {
+                    try { activeAudioEl.pause(); } catch (_e) { /* ignore */ }
+                    activeAudioEl = null;
+                    activeAudioBtn = null;
+                }
+                const vList = document.getElementById("qr-voice-list");
+                const hWrap = document.getElementById("qr-voice-history");
+                const linked = state.data.siwes.voiceNotes.filter(function(v) { return draftVoiceIds.includes(v.id); });
+                const unlinked = state.data.siwes.voiceNotes.filter(function(v) { return !draftVoiceIds.includes(v.id); });
+                if (vList) {
+                    vList.innerHTML = linked.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("");
+                    bindAudioCards(vList, "siwes", {
+                        onDetach: function(id) {
+                            draftVoiceIds = draftVoiceIds.filter(function(x) { return x !== id; });
+                            refreshQrVoiceUI();
+                        },
+                        onChanged: refreshQrVoiceUI,
+                    });
+                }
+                if (hWrap) {
+                    hWrap.innerHTML = unlinked.length ?
+                        '<details class="recording-history-details"><summary class="recording-history-summary"><span>Previous recordings history (' + unlinked.length + ')</span><span>Show / Attach</span></summary>' +
+                        '<div class="recording-history-body"><div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">' +
+                        '<select class="select" id="qr-attach-vn-select" style="max-width: 300px;"><option value="">Attach an existing recording...</option>' +
+                        unlinked.map(function(v) { return '<option value="' + v.id + '">' + esc(v.title) + "</option>"; }).join("") +
+                        '</select><button class="btn btn-secondary btn-sm" type="button" id="qr-attach-vn-btn">Attach</button></div>' +
+                        '<div class="audio-list" id="qr-history-list">' + unlinked.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div></div></details>" :
+                        "";
+                    const attachBtn = document.getElementById("qr-attach-vn-btn");
+                    if (attachBtn) {
+                        attachBtn.addEventListener("click", function() {
+                            const sel = document.getElementById("qr-attach-vn-select").value;
+                            if (sel && !draftVoiceIds.includes(sel)) draftVoiceIds.push(sel);
+                            refreshQrVoiceUI();
+                        });
+                    }
+                    const hList = document.getElementById("qr-history-list");
+                    if (hList) bindAudioCards(hList, "siwes", { onChanged: refreshQrVoiceUI });
+                }
+            }
+
+            function refreshQrAttachUI() {
+                const aList = document.getElementById("qr-attach-list");
+                if (!aList) return;
+                aList.innerHTML = draftAttachments.map(function(a, i) {
+                    return '<div class="attach-item"><span>' + esc(a.name) + ' · <span class="field-hint">' + esc(a.size) + '</span></span><button class="inline-action inline-action--danger" type="button" data-qr-rm-att="' + i + '">Remove</button></div>';
+                }).join("");
+                aList.querySelectorAll("[data-qr-rm-att]").forEach(function(b) {
+                    b.addEventListener("click", function() {
+                        draftAttachments.splice(Number(b.getAttribute("data-qr-rm-att")), 1);
+                        refreshQrAttachUI();
+                    });
+                });
+            }
+
+            mountVoiceRecorder(document.getElementById("qr-voice-recorder"), "siwes", {
+                defaultPrefix: "Quick record note",
+                onSaved: function(entry) {
+                    draftVoiceIds.push(entry.id);
+                    refreshQrVoiceUI();
+                },
             });
-            refreshVoiceList();
-            const cancel = document.getElementById('qr-cancel-edit');
-            if (cancel) cancel.addEventListener('click', function() { editingDailyId = null; draftVoiceIds = []; renderSiwesDaily(); });
-            document.getElementById('quick-daily-form').addEventListener('submit', function(event) {
-                event.preventDefault();
-                const value = document.getElementById('qr-note').value.trim();
-                if (!value) { toast('Write your daily activity before saving.', 'error'); return; }
+            refreshQrVoiceUI();
+            refreshQrAttachUI();
+
+            document.getElementById("qr-file-input").addEventListener("change", function(e) {
+                const files = Array.from(e.target.files || []);
+                const fb = document.getElementById("qr-upload-feedback");
+                if (!files.length) return;
+                files.forEach(function(file, idx) {
+                    showInlineUploadProgress(fb, Math.round(((idx + 0.5) / files.length) * 100), "Adding " + file.name + "...");
+                    draftAttachments.push({
+                        id: uid("att"),
+                        name: file.name,
+                        size: formatFileSize(file.size),
+                        type: (file.type || "").indexOf("image/") === 0 ? "image" : "document",
+                        previewUrl: "",
+                    });
+                });
+                showInlineUploadProgress(fb, 100, files.length + " file(s) attached.", "is-success");
+                e.target.value = "";
+                refreshQrAttachUI();
+            });
+
+            document.getElementById("qr-open-full").addEventListener("click", function() {
+                editingDailyId = editingQuick ? editingQuick.id : null;
+                showDailyForm = true;
+                renderSiwesDaily();
+            });
+
+            const cancelEditBtn = document.getElementById("qr-cancel-edit");
+            if (cancelEditBtn) {
+                cancelEditBtn.addEventListener("click", function() {
+                    editingDailyId = null;
+                    draftAttachments = [];
+                    draftVoiceIds = [];
+                    renderSiwesDaily();
+                });
+            }
+
+            function saveQuickEntry(statusValue, triggerBtn) {
+                const noteText = document.getElementById("qr-note").value.trim();
+                if (!noteText) {
+                    toast("Write a short activity note before saving.", "error");
+                    document.getElementById("qr-note").focus();
+                    return;
+                }
+                const headline = noteText.split(/[\n.!?]/)[0].trim().slice(0, 72) || "Quick daily entry";
                 const payload = {
-                    id: editing ? editing.id : uid('dr'),
-                    entryType: 'quick',
-                    date: recordDate,
-                    dayOfWeek: getWeekdayName(recordDate),
-                    title: value.split(/[\n.!?]/)[0].trim().slice(0, 72) || 'Daily activity',
-                    description: value,
-                    status: 'Completed',
+                    id: editingQuick ? editingQuick.id : uid("dr"),
+                    entryType: "quick",
+                    date: qDate.value || todayIso(),
+                    dayOfWeek: getWeekdayName(qDate.value || todayIso()),
+                    resumptionTime: "",
+                    closingTime: "",
+                    title: headline,
+                    description: noteText,
+                    tools: "",
+                    technologies: "",
+                    skills: "",
+                    challenges: "",
+                    lessons: "",
+                    notes: "",
+                    status: statusValue,
+                    attachments: draftAttachments.slice(),
                     voiceNoteIds: draftVoiceIds.slice(),
-                    attachments: editing && Array.isArray(editing.attachments) ? editing.attachments.slice() : [],
                 };
-                if (editing) Object.assign(editing, payload); else state.data.siwes.dailyRecords.unshift(payload);
-                editingDailyId = null;
-                draftVoiceIds = [];
-                saveAndRefresh();
-                toast('Daily record saved.', 'success');
+                window.KOLEVO_UI.setButtonLoading(triggerBtn, true);
+                window.setTimeout(function() {
+                    if (editingQuick) Object.assign(editingQuick, payload);
+                    else state.data.siwes.dailyRecords.unshift(payload);
+                    editingDailyId = null;
+                    draftAttachments = [];
+                    draftVoiceIds = [];
+                    saveAndRefresh();
+                    toast(statusValue === "Draft" ? "Quick record saved as draft." : "Quick daily record saved.", "success");
+                }, 160);
+            }
+
+            document.getElementById("qr-save-draft").addEventListener("click", function() {
+                saveQuickEntry("Draft", document.getElementById("qr-save-draft"));
             });
-            main.querySelectorAll('[data-dr-audio]').forEach(function(el) { bindAudioCards(el, 'siwes', {}); });
-            main.querySelectorAll('[data-edit-dr]').forEach(function(button) { button.addEventListener('click', function() { editingDailyId = button.getAttribute('data-edit-dr'); renderSiwesDaily(); }); });
-            main.querySelectorAll('[data-del-dr]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-del-dr'); confirmAction('Delete daily record?', 'This removes the saved daily entry. Any separately saved voice notes remain in your voice library.', 'Delete record', function() { state.data.siwes.dailyRecords = state.data.siwes.dailyRecords.filter(function(item) { return item.id !== id; }); saveAndRefresh(); toast('Daily record deleted.', 'success'); }); }); });
-        }       /* ----------------------------------------------------------------------
+            document.getElementById("quick-daily-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                saveQuickEntry("Completed", document.getElementById("qr-save-final"));
+            });
+
+            main.querySelectorAll("[data-dr-audio]").forEach(function(el) { bindAudioCards(el, "siwes", { onChanged: renderSiwesDaily }); });
+            main.querySelectorAll("[data-edit-dr]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    editingDailyId = btn.getAttribute("data-edit-dr");
+                    const rec = state.data.siwes.dailyRecords.find(function(x) { return x.id === editingDailyId; });
+                    draftAttachments = rec && rec.attachments ? rec.attachments.slice() : [];
+                    draftVoiceIds = rec && rec.voiceNoteIds ? rec.voiceNoteIds.slice() : [];
+                    showDailyForm = !(rec && rec.entryType === "quick");
+                    renderSiwesDaily();
+                });
+            });
+            main.querySelectorAll("[data-del-dr]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const id = btn.getAttribute("data-del-dr");
+                    confirmAction("Delete daily record?", "Remove this daily record permanently from local browser storage?", "Delete", function() {
+                        state.data.siwes.dailyRecords = state.data.siwes.dailyRecords.filter(function(x) { return x.id !== id; });
+                        if (editingDailyId === id) {
+                            editingDailyId = null;
+                            draftAttachments = [];
+                            draftVoiceIds = [];
+                        }
+                        saveAndRefresh();
+                        toast("Daily record deleted.");
+                    });
+                });
+            });
+        }
+
+        /* ----------------------------------------------------------------------
            4. Weekly Working-Day LOGBOOK Editor (Dynamic Configured Days)
            ---------------------------------------------------------------------- */
         function addDaysIso(iso, offset) {
@@ -6495,29 +7178,54 @@
 
         function buildSiwesLogbookTabsHtml() {
             const siwes = state.data.siwes || {};
+            const wkCount = (siwes.logbook || []).length;
+            const drCount = (siwes.dailyRecords || []).length;
+            const vnCount = (siwes.voiceNotes || []).length;
+            const dgCount = (siwes.logbook || []).filter(function(w) { return Boolean(w.diagram); }).length;
             const tabs = [
-                { id: 'weekly', label: 'Logbook', count: (siwes.logbook || []).length },
-                { id: 'daily', label: 'Quick Daily Record', count: (siwes.dailyRecords || []).length },
-                { id: 'voice', label: 'Weekly Summary', count: (siwes.voiceNotes || []).length },
+                { id: "weekly", label: "Weekly Logbook", count: wkCount },
+                { id: "daily", label: "Daily Records", count: drCount },
+                { id: "voice", label: "Voice Notes", count: vnCount },
+                { id: "diagrams", label: "Technical Diagrams", count: dgCount },
             ];
-            return '<div class="lb-tabs" role="tablist" aria-label="Logbook sections">' + tabs.map(function(tab) {
-                return '<button type="button" role="tab" aria-selected="' + String(siwesLogbookTab === tab.id) + '" class="lb-tab' + (siwesLogbookTab === tab.id ? ' is-active' : '') + '" data-lb-tab="' + tab.id + '">' + esc(tab.label) + '<span>' + tab.count + '</span></button>';
-            }).join('') + '</div>';
+            return (
+                '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem;">' +
+                '<div class="seg-tabs" style="margin-bottom: 0;" role="tablist" aria-label="Logbook sections">' +
+                tabs.map(function(t) {
+                    return '<button type="button" role="tab" aria-selected="' + String(siwesLogbookTab === t.id) + '" class="seg-tab' + (siwesLogbookTab === t.id ? " is-active" : "") + '" data-lb-tab="' + t.id + '">' +
+                        esc(t.label) + ' <span class="seg-tab-count">' + t.count + "</span></button>";
+                }).join("") +
+                '</div>' +
+                '<button class="btn btn-ai-subtle btn-sm" type="button" id="lb-ask-ai-btn">' + ICONS.sparkles + ' Ask KOLEVO AI</button>' +
+                '</div>'
+            );
         }
 
         function bindSiwesLogbookTabs() {
-            main.querySelectorAll('[data-lb-tab]').forEach(function(button) {
-                button.addEventListener('click', function() {
-                    const next = button.getAttribute('data-lb-tab');
+            main.querySelectorAll("[data-lb-tab]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const next = btn.getAttribute("data-lb-tab");
                     if (next === siwesLogbookTab) return;
                     siwesLogbookTab = next;
                     showLogbookForm = false;
                     editingLogbookId = null;
+                    showDailyForm = false;
                     editingDailyId = null;
-                    draftVoiceIds = [];
                     renderSiwesLogbook();
                 });
             });
+            const askBtn = document.getElementById("lb-ask-ai-btn");
+            if (askBtn) {
+                askBtn.addEventListener("click", function() {
+                    openAiDrawer({
+                        mode: siwesLogbookTab === "diagrams" ? "diagram" : "logbook",
+                        title: siwesLogbookTab === "diagrams" ? "Diagram Assistant" : "Logbook Assistant",
+                        contextLabel: "Your saved SIWES logbook and daily records are attached as context",
+                        prefill: siwesLogbookTab === "diagrams" ?
+                            "Suggest an ITF black-and-white technical schematic based on my recent recorded activities." : "Help improve the clarity and technical tone of my latest entry without inventing any facts.",
+                    });
+                });
+            }
         }
 
         function injectLogbookTabsIntoMain() {
@@ -6530,15 +7238,27 @@
         }
 
         function renderSiwesVoiceTab() {
-            setCrumb('Workspace', 'Weekly Summary');
+            setCrumb("SIWES", "Logbook · Voice Notes");
             setQuickAction(null, null);
             const notes = state.data.siwes.voiceNotes || [];
-            main.innerHTML = '<div class="view-stage lb-page">' + buildSiwesLogbookTabsHtml() + '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Weekly Summary</h1><p class="cmd-meta">Record and manage voice summaries of your SIWES weeks.</p></div></div><section class="lb-quick-card"><div id="lb-voice-recorder-slot"></div></section><div class="lb-saved-head"><div><h2>Saved voice summaries</h2><p>' + notes.length + ' recording(s)</p></div></div><div class="audio-list" id="lb-voice-list-slot">' + (notes.length ? notes.map(function(note) { return renderAudioCardMarkup(note, {}); }).join('') : '<p class="field-hint">No voice summaries recorded yet.</p>') + '</div></div>';
+            main.innerHTML =
+                '<div class="view-stage">' +
+                buildSiwesLogbookTabsHtml() +
+                '<div class="cmd-header" style="padding-bottom: 1rem; margin-bottom: 1rem;">' +
+                '<div><span class="cmd-eyebrow">Logbook</span><h1 class="cmd-title">Voice Notes</h1>' +
+                '<p class="cmd-meta">Record quick audio observations right from the field. Audio stays stored locally in this browser via IndexedDB.</p></div></div>' +
+                '<div id="lb-voice-recorder-slot"></div>' +
+                '<div class="panel"><div class="panel-head"><h2 class="panel-title">Saved recordings (' + notes.length + ')</h2></div>' +
+                '<div class="panel-body" id="lb-voice-list-slot">' +
+                (notes.length ?
+                    notes.map(function(v) { return renderAudioCardMarkup(v, {}); }).join("") :
+                    '<p class="field-hint">No voice notes recorded yet. Click Record above to save your first audio note.</p>') +
+                '</div></div></div>';
             bindSiwesLogbookTabs();
-            const recorder = document.getElementById('lb-voice-recorder-slot');
-            if (recorder) mountVoiceRecorder(recorder, 'siwes', { title: 'Weekly summary voice note', defaultPrefix: 'Weekly summary', onSaved: renderSiwesVoiceTab });
-            const list = document.getElementById('lb-voice-list-slot');
-            if (list && notes.length) bindAudioCards(list, 'siwes', { onChanged: renderSiwesVoiceTab });
+            const recSlot = document.getElementById("lb-voice-recorder-slot");
+            if (recSlot) mountVoiceRecorder(recSlot, "siwes", { onSaved: renderSiwesVoiceTab });
+            const listSlot = document.getElementById("lb-voice-list-slot");
+            if (listSlot && notes.length) bindAudioCards(listSlot, "siwes", { onChanged: renderSiwesVoiceTab });
         }
 
         function formatEmailNotifyHint(syncMeta) {
@@ -7059,199 +7779,4068 @@
         }
 
         function renderSiwesLogbook() {
-            if (siwesLogbookTab === "daily") {
-                renderSiwesDaily();
-                injectLogbookTabsIntoMain();
-                return;
-            }
-            if (siwesLogbookTab === "voice") {
-                renderSiwesVoiceTab();
-                return;
-            }
-            renderSiwesLogbookWeekly();
-            injectLogbookTabsIntoMain();
-        }
-
-        function renderSiwesLogbookWeekly() {
             setCrumb("Workspace", "Logbook");
-            const setup = state.serviceSetup.siwes || {};
-            const configuredDays = normalizeDays(setup.workingDays);
-            const workingDays = configuredDays.length ? configuredDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-            const records = (state.data.siwes.logbook || []).slice().sort(function(a, b) { return Number(a.week || 0) - Number(b.week || 0); });
-            const maxWeek = records.reduce(function(max, item) { return Math.max(max, Number(item.week) || 0); }, 0);
-
-            function weekStartFor(weekNo) {
-                const base = setup.startDate || todayIso();
-                return getMondayIso(addDaysIso(base, (Math.max(1, Number(weekNo) || 1) - 1) * 7));
-            }
-            function slotsFor(weekNo, start) {
-                return computeWeekWorkingSlots(start || weekStartFor(weekNo), workingDays);
-            }
-            function entryText(entry) {
-                if (typeof entry === "string") return entry;
-                return entry && typeof entry === "object" ? String(entry.text || "") : "";
-            }
-            function weekStatus(dayEntries, slots) {
-                return slots.length && slots.every(function(slot) { return String(dayEntries[slot.day] || "").trim(); }) ? "Completed" : "In progress";
-            }
-            function cleanRefinedStatement(value) {
-                return String(value || "").replace(/^```(?:text|markdown)?\s*/i, "").replace(/\s*```$/, "").replace(/^(?:refined statement|refined entry|here(?:'s| is) the refined statement)\s*:\s*/i, "").trim().split(/\n\s*\n/)[0].trim();
-            }
-
-            setQuickAction(showLogbookForm ? "Back to Logbook" : "New weekly entry", function() {
-                if (showLogbookForm) {
-                    showLogbookForm = false;
-                    editingLogbookId = null;
-                    draftVoiceIds = [];
-                } else {
-                    editingLogbookId = null;
-                    draftVoiceIds = [];
-                    showLogbookForm = true;
-                }
-                renderSiwesLogbook();
+            setQuickAction("Download PDF", function() {
+                exportServicePdf("siwes", topbarAction);
             });
 
-            if (showLogbookForm) {
-                const existing = editingLogbookId ? records.find(function(item) { return item.id === editingLogbookId; }) : null;
-                const weekNo = existing ? Number(existing.week) : maxWeek + 1;
-                const weekStart = existing && existing.weekStart ? existing.weekStart : weekStartFor(weekNo);
-                const slots = slotsFor(weekNo, weekStart);
-                const savedEntries = existing && existing.dayEntries ? existing.dayEntries : {};
-                const dayDraft = {};
-                slots.forEach(function(slot) { dayDraft[slot.day] = entryText(savedEntries[slot.day]); });
-                let toolsDraft = existing ? String(existing.tools || "") : "";
-                let challengesDraft = existing ? String(existing.challenges || "") : "";
-                draftVoiceIds = existing && Array.isArray(existing.voiceNoteIds) ? existing.voiceNoteIds.slice() : [];
-                const rangeLabel = existing && existing.dateRange ? existing.dateRange : formatWeekRangeLabel(slots);
-                const currentStatus = weekStatus(dayDraft, slots);
+            const setup = state.serviceSetup.siwes || {};
+            const siwes = ensureSiwesMeta();
+            siwes.logbook = Array.isArray(siwes.logbook) ? siwes.logbook : [];
+            siwes.dailyRecords = Array.isArray(siwes.dailyRecords) ? siwes.dailyRecords : [];
+            siwes.voiceNotes = Array.isArray(siwes.voiceNotes) ? siwes.voiceNotes : [];
 
-                main.innerHTML =
-                    '<div class="view-stage lb-page">' +
-                    '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">' + (existing ? 'Edit Week ' + esc(weekNo) : 'New weekly entry') + '</h1><p class="cmd-meta">Document your actual activities for each working day. Your dates are calculated from your placement setup.</p></div><div class="lb-head-actions"><span class="lb-status-pill" id="lb-status-pill">' + esc(currentStatus) + '</span></div></div>' +
-                    '<div class="lb-week-meta-grid"><div class="lb-meta-tile"><span>Week</span><strong>' + esc(weekNo) + '</strong></div><div class="lb-meta-tile"><span>Status</span><strong id="lb-status-value">' + esc(currentStatus) + '</strong></div><div class="lb-meta-tile lb-meta-tile--range"><span>Calculated date range</span><strong>' + esc(rangeLabel || 'Set placement dates to calculate') + '</strong></div></div>' +
-                    '<form id="lb-simple-form" class="lb-editor">' +
-                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Daily activities</h2><p>Write what you actually worked on each day.</p></div><span class="lb-count">' + slots.length + ' working days</span></div>' +
-                    '<div class="lb-day-list" id="lb-simple-days">' + slots.map(function(slot) {
-                        const value = dayDraft[slot.day] || "";
-                        const filled = Boolean(value.trim());
-                        return '<article class="lb-day-entry" data-lb-day="' + esc(slot.day) + '"><div class="lb-day-entry-head"><div><strong>' + esc(slot.day) + '</strong><span>' + esc(formatDate(slot.date)) + '</span></div><span class="lb-day-state' + (filled ? ' is-filled' : '') + '" data-lb-day-state="' + esc(slot.day) + '">' + (filled ? 'Recorded' : 'Not recorded') + '</span></div><textarea class="textarea lb-day-text" data-lb-day-text="' + esc(slot.day) + '" rows="3" placeholder="Describe the work you completed or observed on ' + esc(slot.day) + '...">' + esc(value) + '</textarea><div class="lb-day-tools"><button class="btn btn-ai-subtle btn-sm" type="button" data-lb-refine="' + esc(slot.day) + '">Refine with KOLEVO AI</button></div></article>';
-                    }).join('') + '</div>' +
-                    (slots.length ? '' : '<p class="field-hint">No working days are configured. Monday to Friday are being used for this draft. You can update your placement working days in your account.</p>') +
-                    '</section>' +
-                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Tools and equipment used</h2><p>Optional details about equipment or systems used during the week.</p></div></div><textarea class="textarea" id="lb-simple-tools" rows="3" placeholder="List tools, equipment or systems used...">' + esc(toolsDraft) + '</textarea></section>' +
-                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Challenges encountered</h2><p>Optional notes about difficulties or blockers.</p></div></div><textarea class="textarea" id="lb-simple-challenges" rows="3" placeholder="Describe any challenges encountered...">' + esc(challengesDraft) + '</textarea></section>' +
-                    '<section class="lb-section"><div class="lb-section-head"><div><h2>Weekly voice summary</h2><p>Record or upload a voice note summarising your week.</p></div></div><div id="lb-simple-recorder"></div><div class="audio-list" id="lb-simple-voice-list">' + draftVoiceIds.map(function(id) { const note = (state.data.siwes.voiceNotes || []).find(function(v) { return v.id === id; }); return note ? renderAudioCardMarkup(note, {}) : ''; }).join('') + '</div></section>' +
-                    '<div class="lb-form-actions"><button class="btn btn-secondary" type="button" id="lb-simple-cancel">Cancel</button><button class="btn btn-primary" type="submit" id="lb-simple-save">Save weekly entry</button></div>' +
-                    '</form></div>';
+            const configuredDays = normalizeDays(setup.workingDays);
+            const effectiveDays = configuredDays.length ? configuredDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-                function refreshStatus() {
-                    const status = weekStatus(dayDraft, slots);
-                    const value = document.getElementById('lb-status-value');
-                    const pill = document.getElementById('lb-status-pill');
-                    if (value) value.textContent = status;
-                    if (pill) { pill.textContent = status; pill.classList.toggle('is-complete', status === 'Completed'); }
+            // Compute expected total placement weeks strictly from real configured dates
+            let totalWeeks = 24;
+            if (setup.startDate && setup.endDate) {
+                const ms = Date.parse(setup.endDate) - Date.parse(setup.startDate);
+                if (ms > 0) totalWeeks = Math.max(1, Math.min(52, Math.round(ms / (7 * 86400000))));
+            } else {
+                totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup)) || 24);
+            }
+
+            // Include any higher saved week number so no record is ever hidden
+            siwes.logbook.forEach(function(w) {
+                if (Number(w.week) > totalWeeks) totalWeeks = Math.min(52, Number(w.week));
+            });
+
+            const anchorMonday = setup.startDate ? getMondayIso(setup.startDate) : getMondayIso(todayIso());
+
+            function getWeekStart(wn) {
+                return addDaysIso(anchorMonday, (Math.max(1, Number(wn) || 1) - 1) * 7);
+            }
+
+            function computeCalendarWeekNow() {
+                if (!setup.startDate) return 1;
+                const diff = Math.floor((Date.parse(todayIso()) - Date.parse(anchorMonday)) / 86400000);
+                return Math.max(1, Math.min(totalWeeks, Math.floor(diff / 7) + 1));
+            }
+
+            if (!selectedLogbookWeek || selectedLogbookWeek < 1) {
+                selectedLogbookWeek = computeCalendarWeekNow();
+            }
+            if (selectedLogbookWeek > totalWeeks) {
+                selectedLogbookWeek = totalWeeks;
+            }
+
+            const activeWeekNum = Number(selectedLogbookWeek);
+            const activeWeekStart = getWeekStart(activeWeekNum);
+            const activeSlots = computeWeekWorkingSlots(activeWeekStart, effectiveDays);
+            const weekEndIso = addDaysIso(activeWeekStart, 6);
+            const dateRangeLabel = activeSlots.length ?
+                formatWeekRangeLabel(activeSlots) :
+                (formatDate(activeWeekStart) + " – " + formatDate(weekEndIso));
+
+            // Resolve active day inside the selected week
+            const today = todayIso();
+            let activeSlot = null;
+            if (selectedLogbookDate) {
+                activeSlot = activeSlots.find(function(sl) { return sl.date === selectedLogbookDate; }) || null;
+            }
+            if (!activeSlot) {
+                activeSlot = activeSlots.find(function(sl) { return sl.date === today; }) || activeSlots[0] || { day: getWeekdayName(activeWeekStart) || "Monday", date: activeWeekStart };
+            }
+            selectedLogbookDate = activeSlot.date;
+
+            // Helper to read saved record for a given slot
+            let weekRecord = siwes.logbook.find(function(w) { return Number(w.week) === activeWeekNum; }) || null;
+
+            function getSlotRecord(slot) {
+                const dr = siwes.dailyRecords.find(function(d) { return d.date === slot.date; }) || null;
+                const de = weekRecord && weekRecord.dayEntries && weekRecord.dayEntries[slot.day];
+                const text = dr ?
+                    String(dr.description || dr.title || "").trim() :
+                    (de && de.text ? String(de.text).trim() : "");
+                const voiceIds = Array.from(new Set(
+                    []
+                    .concat(dr && Array.isArray(dr.voiceNoteIds) ? dr.voiceNoteIds : [])
+                    .concat(de && Array.isArray(de.voiceNoteIds) ? de.voiceNoteIds : [])
+                ));
+                return { dailyRecord: dr, dayEntry: de || null, text: text, voiceIds: voiceIds, hasContent: text.length > 0 || voiceIds.length > 0 };
+            }
+
+            const slotSnapshots = activeSlots.map(function(sl) {
+                return { slot: sl, info: getSlotRecord(sl) };
+            });
+            const savedDaysCount = slotSnapshots.filter(function(s) { return s.info.hasContent; }).length;
+
+            // Compute week status automatically (no manual status input!)
+            let weekStatus = "Not started";
+            let weekStatusCls = "lb-status--empty";
+            if (weekRecord && weekRecord.status === "Completed" && savedDaysCount > 0) {
+                weekStatus = "Completed";
+                weekStatusCls = "lb-status--done";
+            } else if (activeSlots.length && savedDaysCount >= activeSlots.length) {
+                weekStatus = "Completed";
+                weekStatusCls = "lb-status--done";
+            } else if (savedDaysCount > 0 || (weekRecord && String(weekRecord.summary || "").trim())) {
+                weekStatus = "In progress";
+                weekStatusCls = "lb-status--progress";
+            }
+
+            // Active day's record & voice notes
+            const activeSnap = getSlotRecord(activeSlot);
+            const dayVoiceIds = Array.from(new Set(activeSnap.voiceIds.concat(draftVoiceIds || [])));
+            const dayVoices = siwes.voiceNotes.filter(function(v) { return dayVoiceIds.indexOf(v.id) !== -1; });
+            const weekVoices = siwes.voiceNotes.filter(function(v) {
+                const linkedInWeek = weekRecord && Array.isArray(weekRecord.voiceNoteIds) && weekRecord.voiceNoteIds.indexOf(v.id) !== -1;
+                return linkedInWeek || Number(v.weekNumber) === activeWeekNum;
+            });
+            const savedWeekEntries = slotSnapshots.filter(function(s) { return s.info.hasContent; });
+
+            // Precompute status per week for the week navigator
+            const weekSelectOpts = [];
+            for (let wn = 1; wn <= totalWeeks; wn++) {
+                const wRec = siwes.logbook.find(function(w) { return Number(w.week) === wn; });
+                const ws = getWeekStart(wn);
+                const we = addDaysIso(ws, 6);
+                const hasDaily = siwes.dailyRecords.some(function(d) { return d.date && d.date >= ws && d.date <= we; });
+                const tag = (wRec && wRec.status === "Completed") ? " · Completed" : ((hasDaily || (wRec && wRec.summary)) ? " · In progress" : "");
+                weekSelectOpts.push('<option value="' + wn + '"' + (wn === activeWeekNum ? " selected" : "") + '>Week ' + wn + tag + "</option>");
+            }
+
+            // Render streamlined week window strip (shows up to 8 neighboring weeks around active week)
+            const pillStart = Math.max(1, Math.min(activeWeekNum - 3, Math.max(1, totalWeeks - 7)));
+            const pillEnd = Math.min(totalWeeks, pillStart + 7);
+            const weekPillsHtml = [];
+            for (let pw = pillStart; pw <= pillEnd; pw++) {
+                const pwRec = siwes.logbook.find(function(w) { return Number(w.week) === pw; });
+                const pws = getWeekStart(pw);
+                const pwe = addDaysIso(pws, 6);
+                const pwHas = siwes.dailyRecords.some(function(d) { return d.date && d.date >= pws && d.date <= pwe; }) || Boolean(pwRec && pwRec.summary);
+                const pwDone = pwRec && pwRec.status === "Completed";
+                const stateCls = pwDone ? " is-done" : (pwHas ? " is-progress" : "");
+                weekPillsHtml.push(
+                    '<button type="button" class="lb-week-pill' + (pw === activeWeekNum ? " is-active" : "") + stateCls + '" data-lb-jump-week="' + pw + '">W' + pw + "</button>"
+                );
+            }
+
+            const saveBarHtml = logbookSaveFeedback.text ?
+                '<div class="lb-save-feedback lb-save-feedback--' + esc(logbookSaveFeedback.mode || "saved") + '" id="lb-save-feedback" role="status" aria-live="polite">' + esc(logbookSaveFeedback.text) + "</div>" :
+                '<div class="lb-save-feedback" id="lb-save-feedback" role="status" aria-live="polite" hidden></div>';
+
+            main.innerHTML =
+                '<div class="view-stage lb-stage">' +
+                // 1. Clean Weekly Navigation Bar
+                '<nav class="lb-nav-bar" aria-label="Logbook week navigation">' +
+                '<div class="lb-nav-controls">' +
+                '<button type="button" class="btn btn-secondary btn-sm lb-nav-arrow" id="lb-prev-week"' + (activeWeekNum <= 1 ? " disabled" : "") + ' aria-label="Previous week">' + ICONS.chevronLeft + "</button>" +
+                '<select class="select lb-week-select" id="lb-week-select" aria-label="Select training week">' + weekSelectOpts.join("") + "</select>" +
+                '<button type="button" class="btn btn-secondary btn-sm lb-nav-arrow" id="lb-next-week"' + (activeWeekNum >= totalWeeks ? " disabled" : "") + ' aria-label="Next week">' + ICONS.chevronRight + "</button>" +
+                "</div>" +
+                '<div class="lb-week-pills" role="group" aria-label="Quick week jump">' + weekPillsHtml.join("") + "</div>" +
+                "</nav>" +
+                // 2. Week Number + Status + Calculated Date Range SIDE BY SIDE
+                '<header class="lb-week-meta-bar">' +
+                '<div class="lb-meta-item"><span class="lb-meta-label">Week</span><h1 class="lb-meta-value lb-meta-week">Week ' + activeWeekNum + "</h1></div>" +
+                '<div class="lb-meta-sep" aria-hidden="true"></div>' +
+                '<div class="lb-meta-item"><span class="lb-meta-label">Status</span><span class="lb-meta-value lb-status ' + weekStatusCls + '"><i class="lb-status-dot" aria-hidden="true"></i>' + esc(weekStatus) + "</span></div>" +
+                '<div class="lb-meta-sep" aria-hidden="true"></div>' +
+                '<div class="lb-meta-item lb-meta-item--range"><span class="lb-meta-label">Date range</span><span class="lb-meta-value lb-meta-range">' + esc(dateRangeLabel) + "</span></div>" +
+                '<div class="lb-meta-count">' + savedDaysCount + " / " + activeSlots.length + " days logged</div>" +
+                "</header>" +
+                // 3. Quick Daily Record (ONE main activity textarea + voice-note recording + save feedback)
+                '<section class="kv-card lb-editor-card" aria-labelledby="lb-quick-title">' +
+                '<div class="kv-card-head">' +
+                '<h2 class="kv-card-title" id="lb-quick-title">Quick Daily Record</h2>' +
+                '<span class="lb-active-day-label">' + esc(activeSlot.day) + ", " + esc(formatDate(activeSlot.date)) + "</span>" +
+                "</div>" +
+                '<div class="kv-card-body lb-editor-body">' +
+                '<div class="lb-day-tabs" role="tablist" aria-label="Working days for Week ' + activeWeekNum + '">' +
+                slotSnapshots.map(function(s) {
+                    const isSel = s.slot.date === activeSlot.date;
+                    const shortDate = formatDate(s.slot.date).replace(/,?\s*\d{4}$/, "");
+                    return '<button type="button" role="tab" aria-selected="' + String(isSel) + '" class="lb-day-tab' + (isSel ? " is-active" : "") + (s.info.hasContent ? " is-saved" : "") + '" data-lb-day="' + esc(s.slot.date) + '">' +
+                        '<span class="lb-day-name">' + esc(DAY_SHORT_MAP[s.slot.day] || s.slot.day.slice(0, 3)) + "</span>" +
+                        '<span class="lb-day-date">' + esc(shortDate) + "</span>" +
+                        (s.info.hasContent ? '<i class="lb-day-dot" aria-label="Saved"></i>' : "") +
+                        "</button>";
+                }).join("") +
+                "</div>" +
+                '<form class="lb-quick-form" id="lb-quick-form">' +
+                '<div class="field">' +
+                '<label class="field-label" for="lb-main-note">Activity for ' + esc(activeSlot.day) + " (" + esc(formatDate(activeSlot.date)) + ")</label>" +
+                '<textarea class="textarea lb-main-textarea" id="lb-main-note" rows="5" placeholder="Write what you worked on or observed on ' + esc(activeSlot.day) + '...">' + esc(activeSnap.text) + "</textarea>" +
+                "</div>" +
+                '<div class="lb-voice-block">' +
+                '<div id="lb-day-voice-recorder"></div>' +
+                (dayVoices.length ? '<div class="audio-list" id="lb-day-voice-list">' + dayVoices.map(function(v) { return renderAudioCardMarkup(v, { onDetach: true }); }).join("") + "</div>" : "") +
+                "</div>" +
+                '<div class="lb-form-footer">' +
+                saveBarHtml +
+                '<div class="lb-form-actions">' +
+                (activeSnap.hasContent ? '<button type="button" class="btn btn-secondary btn-sm" id="lb-clear-day">Delete day</button>' : "") +
+                '<button type="submit" class="btn btn-primary" id="lb-save-day-btn">Save record</button>' +
+                "</div></div>" +
+                "</form>" +
+                "</div></section>" +
+                // 4. Saved Records for Selected Week
+                '<section class="lb-saved-section" aria-labelledby="lb-saved-heading">' +
+                '<div class="lb-saved-head">' +
+                '<h2 class="lb-saved-title" id="lb-saved-heading">Saved records · Week ' + activeWeekNum + "</h2>" +
+                '<span class="lb-saved-sub">' + savedWeekEntries.length + (savedWeekEntries.length === 1 ? " entry" : " entries") + (weekVoices.length ? " · " + weekVoices.length + " voice note(s)" : "") + "</span>" +
+                "</div>" +
+                (savedWeekEntries.length ?
+                    '<div class="lb-saved-list">' + savedWeekEntries.map(function(s) {
+                        const entryVoices = siwes.voiceNotes.filter(function(v) { return s.info.voiceIds.indexOf(v.id) !== -1; });
+                        const isEditingThis = s.slot.date === activeSlot.date;
+                        return '<article class="lb-saved-card' + (isEditingThis ? " is-selected" : "") + '">' +
+                            '<div class="lb-saved-card-head">' +
+                            '<div class="lb-saved-card-title">' +
+                            '<strong>' + esc(s.slot.day) + "</strong>" +
+                            '<span class="lb-saved-date">' + esc(formatDate(s.slot.date)) + "</span>" +
+                            "</div>" +
+                            '<div class="lb-saved-card-actions">' +
+                            '<button type="button" class="inline-action" data-lb-edit-date="' + esc(s.slot.date) + '">' + (isEditingThis ? "Editing" : "Edit") + "</button>" +
+                            '<button type="button" class="inline-action inline-action--danger" data-lb-del-date="' + esc(s.slot.date) + '">Delete</button>' +
+                            "</div></div>" +
+                            (s.info.text ? '<p class="lb-saved-text">' + esc(s.info.text) + "</p>" : '<p class="kv-muted-line">Voice note saved for this day.</p>') +
+                            (entryVoices.length ?
+                                '<div class="audio-list lb-saved-audio" data-lb-card-audio="' + esc(s.slot.date) + '">' +
+                                entryVoices.map(function(v) { return renderAudioCardMarkup(v, { allowReplace: false }); }).join("") +
+                                "</div>" :
+                                "") +
+                            "</article>";
+                    }).join("") + "</div>" :
+                    '<div class="empty-state lb-empty">' +
+                    '<p class="empty-state__title">No records saved for Week ' + activeWeekNum + " yet</p>" +
+                    '<p class="empty-state__desc">Use Quick Daily Record above to save your activity or voice note for ' + esc(activeSlot.day) + ".</p>" +
+                    "</div>") +
+                "</section>" +
+                "</div>";
+
+            // Clear transient banner timer reference for next interaction
+            function showSaveBanner(mode, text) {
+                logbookSaveFeedback = { mode: mode, text: text };
+                const el = document.getElementById("lb-save-feedback");
+                if (!el) return;
+                el.hidden = !text;
+                el.textContent = text || "";
+                el.className = "lb-save-feedback" + (mode ? " lb-save-feedback--" + mode : "");
+            }
+
+            // Persist active day entry + keep weekly logbook record synchronized
+            function upsertDayEntry(noteText, voiceIdsToKeep) {
+                const cleanText = String(noteText || "").trim();
+                const combinedVoices = Array.from(new Set(voiceIdsToKeep || []));
+                const headline = cleanText ?
+                    cleanText.split(/[\n.!?]/)[0].trim().slice(0, 72) || (activeSlot.day + " logbook entry") :
+                    (combinedVoices.length ? (activeSlot.day + " voice note") : "");
+
+                // 1. Update dailyRecords
+                let dr = siwes.dailyRecords.find(function(d) { return d.date === activeSlot.date; });
+                if (dr) {
+                    dr.entryType = dr.entryType || "quick";
+                    dr.dayOfWeek = activeSlot.day;
+                    dr.title = headline || dr.title;
+                    dr.description = cleanText;
+                    dr.voiceNoteIds = combinedVoices.slice();
+                    dr.status = "Completed";
+                    dr.updatedAt = new Date().toISOString();
+                } else {
+                    dr = {
+                        id: uid("dr"),
+                        entryType: "quick",
+                        date: activeSlot.date,
+                        dayOfWeek: activeSlot.day,
+                        resumptionTime: "",
+                        closingTime: "",
+                        title: headline || (activeSlot.day + " record"),
+                        description: cleanText,
+                        tools: "",
+                        technologies: "",
+                        skills: "",
+                        challenges: "",
+                        lessons: "",
+                        notes: "",
+                        status: "Completed",
+                        attachments: [],
+                        voiceNoteIds: combinedVoices.slice(),
+                        updatedAt: new Date().toISOString(),
+                    };
+                    siwes.dailyRecords.unshift(dr);
                 }
-                const dayContainer = document.getElementById('lb-simple-days');
-                dayContainer.querySelectorAll('[data-lb-day-text]').forEach(function(field) {
-                    field.addEventListener('input', function() {
-                        const day = field.getAttribute('data-lb-day-text');
-                        dayDraft[day] = field.value;
-                        const badge = dayContainer.querySelector('[data-lb-day-state="' + day + '"]');
-                        const filled = Boolean(field.value.trim());
-                        if (badge) { badge.textContent = filled ? 'Recorded' : 'Not recorded'; badge.classList.toggle('is-filled', filled); }
-                        refreshStatus();
-                    });
-                });
-                dayContainer.querySelectorAll('[data-lb-refine]').forEach(function(button) {
-                    button.addEventListener('click', function() {
-                        const day = button.getAttribute('data-lb-refine');
-                        const field = dayContainer.querySelector('[data-lb-day-text="' + day + '"]');
-                        if (!field) return;
-                        const original = field.value.trim();
-                        if (!original) { toast('Enter your actual activity before asking AI to refine it.', 'error'); field.focus(); return; }
-                        openAiDrawer({
-                            mode: 'logbook',
-                            title: day + ' entry refinement',
-                            contextLabel: 'Your saved SIWES records are available as context',
-                            prefill: 'Refine only the statement below. Preserve every fact. Do not add activities, tools, outcomes, headings, labels, greetings or commentary. Return only one polished statement in plain text.\n\n' + original,
-                            onApply: function(result) { const refined = cleanRefinedStatement(result); if (!refined) return; field.value = refined; dayDraft[day] = refined; field.dispatchEvent(new Event('input', { bubbles: true })); },
-                        });
-                    });
-                });
 
-                mountVoiceRecorder(document.getElementById('lb-simple-recorder'), 'siwes', {
-                    title: 'Weekly summary voice note',
-                    weekNumber: weekNo,
-                    defaultPrefix: 'Week ' + weekNo + ' summary',
-                    onSaved: function(note) {
-                        if (note && note.id && draftVoiceIds.indexOf(note.id) === -1) draftVoiceIds.push(note.id);
-                        const list = document.getElementById('lb-simple-voice-list');
-                        if (list && note) { list.insertAdjacentHTML('beforeend', renderAudioCardMarkup(note, {})); bindAudioCards(list, 'siwes', {}); }
+                // 2. Ensure weekly logbook record stays synchronized for Dashboard progress, PDF export & AI context
+                if (!weekRecord) {
+                    weekRecord = {
+                        id: uid("lb"),
+                        week: activeWeekNum,
+                        weekStart: activeWeekStart,
+                        dateRange: dateRangeLabel,
+                        status: "Draft",
+                        summary: "",
+                        tools: "",
+                        skills: "",
+                        dailyRecordIds: [],
+                        challenges: "",
+                        dayEntries: {},
+                        voiceNoteIds: [],
+                        attachments: [],
+                    };
+                    siwes.logbook.push(weekRecord);
+                }
+                weekRecord.weekStart = activeWeekStart;
+                weekRecord.dateRange = dateRangeLabel;
+                weekRecord.dayEntries = weekRecord.dayEntries && typeof weekRecord.dayEntries === "object" ? weekRecord.dayEntries : {};
+                weekRecord.dayEntries[activeSlot.day] = {
+                    date: activeSlot.date,
+                    text: cleanText,
+                    voiceNoteIds: combinedVoices.slice(),
+                };
+                weekRecord.voiceNoteIds = Array.from(new Set((weekRecord.voiceNoteIds || []).concat(combinedVoices)));
+                weekRecord.dailyRecordIds = Array.from(new Set((weekRecord.dailyRecordIds || []).concat([dr.id])));
+                const rebuiltSummary = buildSummaryFromDayEntries(weekRecord.dayEntries, activeSlots);
+                weekRecord.summary = rebuiltSummary || cleanText;
+                const filledCount = activeSlots.filter(function(sl) {
+                    const entry = weekRecord.dayEntries[sl.day];
+                    return Boolean(entry && ((entry.text && entry.text.trim()) || (Array.isArray(entry.voiceNoteIds) && entry.voiceNoteIds.length)));
+                }).length;
+                weekRecord.status = (activeSlots.length && filledCount >= activeSlots.length) ? "Completed" : "Draft";
+                weekRecord.updatedAt = new Date().toISOString();
+            }
+
+            function removeDayEntryByDate(isoDate) {
+                const slot = activeSlots.find(function(sl) { return sl.date === isoDate; });
+                siwes.dailyRecords = siwes.dailyRecords.filter(function(d) { return d.date !== isoDate; });
+                if (weekRecord && weekRecord.dayEntries && slot) {
+                    delete weekRecord.dayEntries[slot.day];
+                    weekRecord.summary = buildSummaryFromDayEntries(weekRecord.dayEntries, activeSlots) || "";
+                    const filledCount = activeSlots.filter(function(sl) {
+                        const entry = weekRecord.dayEntries[sl.day];
+                        return Boolean(entry && ((entry.text && entry.text.trim()) || (Array.isArray(entry.voiceNoteIds) && entry.voiceNoteIds.length)));
+                    }).length;
+                    weekRecord.status = (activeSlots.length && filledCount >= activeSlots.length) ? "Completed" : "Draft";
+                    weekRecord.updatedAt = new Date().toISOString();
+                }
+                if (isoDate === activeSlot.date) draftVoiceIds = [];
+            }
+
+            // Navigation handlers
+            function jumpToWeek(nextWeek) {
+                const clamped = Math.max(1, Math.min(totalWeeks, Number(nextWeek) || 1));
+                if (clamped === activeWeekNum) return;
+                selectedLogbookWeek = clamped;
+                selectedLogbookDate = "";
+                draftVoiceIds = [];
+                logbookSaveFeedback = { mode: "", text: "" };
+                renderSiwesLogbook();
+            }
+
+            const prevBtn = document.getElementById("lb-prev-week");
+            if (prevBtn) prevBtn.addEventListener("click", function() { jumpToWeek(activeWeekNum - 1); });
+            const nextBtn = document.getElementById("lb-next-week");
+            if (nextBtn) nextBtn.addEventListener("click", function() { jumpToWeek(activeWeekNum + 1); });
+            const weekSel = document.getElementById("lb-week-select");
+            if (weekSel) weekSel.addEventListener("change", function() { jumpToWeek(weekSel.value); });
+            main.querySelectorAll("[data-lb-jump-week]").forEach(function(btn) {
+                btn.addEventListener("click", function() { jumpToWeek(btn.getAttribute("data-lb-jump-week")); });
+            });
+
+            // Day switch handlers
+            main.querySelectorAll("[data-lb-day]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const d = btn.getAttribute("data-lb-day");
+                    if (!d || d === activeSlot.date) return;
+                    selectedLogbookDate = d;
+                    draftVoiceIds = [];
+                    logbookSaveFeedback = { mode: "", text: "" };
+                    renderSiwesLogbook();
+                });
+            });
+
+            // Integrated voice recorder for active day (uses real Supabase Storage + IndexedDB)
+            const recSlot = document.getElementById("lb-day-voice-recorder");
+            if (recSlot) {
+                mountVoiceRecorder(recSlot, "siwes", {
+                    title: "Voice note · " + activeSlot.day,
+                    weekNumber: activeWeekNum,
+                    defaultPrefix: "Week " + activeWeekNum + " · " + activeSlot.day,
+                    allowUpload: true,
+                    onSaved: function(vn) {
+                        if (vn && vn.id) {
+                            const currentText = (document.getElementById("lb-main-note") || {}).value || activeSnap.text || "";
+                            const updatedVoices = Array.from(new Set(dayVoiceIds.concat([vn.id])));
+                            draftVoiceIds = updatedVoices.slice();
+                            upsertDayEntry(currentText, updatedVoices);
+                            writeState(state);
+                            scheduleCloudWorkspaceSync();
+                            logbookSaveFeedback = { mode: "saved", text: "Voice note saved to " + activeSlot.day + "." };
+                        }
+                        renderSiwesLogbook();
                     },
                 });
-                const cancel = document.getElementById('lb-simple-cancel');
-                cancel.addEventListener('click', function() { showLogbookForm = false; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
-                document.getElementById('lb-simple-form').addEventListener('submit', function(event) {
-                    event.preventDefault();
-                    const hasActivity = slots.some(function(slot) { return String(dayDraft[slot.day] || '').trim(); });
-                    if (!hasActivity) { toast('Add at least one daily activity before saving this week.', 'error'); return; }
-                    const dayEntries = {};
-                    slots.forEach(function(slot) { dayEntries[slot.day] = { date: slot.date, text: String(dayDraft[slot.day] || '').trim(), voiceNoteIds: [] }; });
-                    const summary = buildSummaryFromDayEntries(dayEntries, slots);
-                    const payload = {
-                        id: existing ? existing.id : uid('lb'),
-                        week: weekNo,
-                        weekStart: weekStart,
-                        dateRange: rangeLabel,
-                        status: weekStatus(dayDraft, slots),
-                        summary: summary,
-                        tools: document.getElementById('lb-simple-tools').value.trim(),
-                        skills: existing ? (existing.skills || '') : '',
-                        challenges: document.getElementById('lb-simple-challenges').value.trim(),
-                        dayEntries: dayEntries,
-                        voiceNoteIds: draftVoiceIds.slice(),
-                        dailyRecordIds: existing && Array.isArray(existing.dailyRecordIds) ? existing.dailyRecordIds.slice() : [],
-                        attachments: existing && Array.isArray(existing.attachments) ? existing.attachments.slice() : [],
-                        diagram: existing ? (existing.diagram || null) : null,
-                    };
-                    if (existing) Object.assign(existing, payload); else state.data.siwes.logbook.push(payload);
-                    showLogbookForm = false;
-                    editingLogbookId = null;
+            }
+
+            const dayVoiceListEl = document.getElementById("lb-day-voice-list");
+            if (dayVoiceListEl) {
+                bindAudioCards(dayVoiceListEl, "siwes", {
+                    weekNumber: activeWeekNum,
+                    onDetach: function(vnId) {
+                        const nextIds = dayVoiceIds.filter(function(id) { return id !== vnId; });
+                        draftVoiceIds = nextIds.slice();
+                        const currentText = (document.getElementById("lb-main-note") || {}).value || "";
+                        if (currentText.trim() || nextIds.length) {
+                            upsertDayEntry(currentText, nextIds);
+                        } else {
+                            removeDayEntryByDate(activeSlot.date);
+                        }
+                        writeState(state);
+                        scheduleCloudWorkspaceSync();
+                        logbookSaveFeedback = { mode: "saved", text: "Voice note detached from " + activeSlot.day + "." };
+                        renderSiwesLogbook();
+                    },
+                    onChanged: function() { renderSiwesLogbook(); },
+                });
+            }
+
+            // Audio cards in saved entries
+            main.querySelectorAll("[data-lb-card-audio]").forEach(function(wrap) {
+                bindAudioCards(wrap, "siwes", {
+                    weekNumber: activeWeekNum,
+                    onChanged: function() { renderSiwesLogbook(); },
+                });
+            });
+
+            // Save Quick Daily Record form
+            const formEl = document.getElementById("lb-quick-form");
+            if (formEl) {
+                formEl.addEventListener("submit", function(e) {
+                    e.preventDefault();
+                    const noteEl = document.getElementById("lb-main-note");
+                    const saveBtn = document.getElementById("lb-save-day-btn");
+                    const text = noteEl ? noteEl.value.trim() : "";
+                    if (!text && !dayVoiceIds.length) {
+                        showSaveBanner("error", "Write an activity note or record a voice note before saving.");
+                        if (noteEl) noteEl.focus();
+                        return;
+                    }
+                    showSaveBanner("saving", "Saving entry...");
+                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                    try {
+                        upsertDayEntry(text, dayVoiceIds);
+                        const savedOk = writeState(state);
+                        scheduleCloudWorkspaceSync();
+                        draftVoiceIds = [];
+                        if (!savedOk) {
+                            showSaveBanner("error", "Browser storage limit reached. Try removing unused local files.");
+                            toast("Could not save locally — storage limit reached.", "error");
+                            if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                            return;
+                        }
+                        logbookSaveFeedback = { mode: "saved", text: "Saved for " + activeSlot.day + ", " + formatDate(activeSlot.date) + "." };
+                        toast("Saved " + activeSlot.day + " logbook entry.", "success");
+                        renderSiwesLogbook();
+                    } catch (err) {
+                        showSaveBanner("error", (err && err.message) || "Could not save record. Try again.");
+                        if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                    }
+                });
+            }
+
+            // Delete active day entry
+            const clearBtn = document.getElementById("lb-clear-day");
+            if (clearBtn) {
+                clearBtn.addEventListener("click", function() {
+                    confirmAction(
+                        "Delete " + activeSlot.day + " record?",
+                        "Remove the saved activity text for " + formatDate(activeSlot.date) + " from your logbook?",
+                        "Delete",
+                        function() {
+                            removeDayEntryByDate(activeSlot.date);
+                            writeState(state);
+                            scheduleCloudWorkspaceSync();
+                            logbookSaveFeedback = { mode: "saved", text: "Entry deleted." };
+                            toast("Daily record deleted.");
+                            renderSiwesLogbook();
+                        }
+                    );
+                });
+            }
+
+            // Saved cards Edit / Delete actions
+            main.querySelectorAll("[data-lb-edit-date]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const targetDate = btn.getAttribute("data-lb-edit-date");
+                    selectedLogbookDate = targetDate;
                     draftVoiceIds = [];
+                    logbookSaveFeedback = { mode: "", text: "" };
+                    renderSiwesLogbook();
+                    window.setTimeout(function() {
+                        const ta = document.getElementById("lb-main-note");
+                        if (ta) {
+                            ta.focus();
+                            ta.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }
+                    }, 40);
+                });
+            });
+
+            main.querySelectorAll("[data-lb-del-date]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const targetDate = btn.getAttribute("data-lb-del-date");
+                    confirmAction(
+                        "Delete daily record?",
+                        "Remove the saved entry for " + formatDate(targetDate) + " from your logbook?",
+                        "Delete",
+                        function() {
+                            removeDayEntryByDate(targetDate);
+                            writeState(state);
+                            scheduleCloudWorkspaceSync();
+                            logbookSaveFeedback = { mode: "saved", text: "Entry deleted." };
+                            toast("Daily record deleted.");
+                            renderSiwesLogbook();
+                        }
+                    );
+                });
+            });
+        }
+
+        /* ----------------------------------------------------------------------
+           5. Voice Notes Hub (Uses Real MediaRecorder + IndexedDB Player)
+           ---------------------------------------------------------------------- */
+        function renderVoiceNotes(key) {
+            setCrumb(SERVICE_META[key].short, "Voice Notes");
+            setQuickAction(null, null);
+            const list = state.data[key].voiceNotes;
+
+            main.innerHTML =
+                '<div class="view-stage">' +
+                '<div class="view-header"><div><h1 class="view-title">' + esc(SERVICE_META[key].short) + ' Voice Notes</h1><p class="view-subtitle">Record, play, seek, rename, or delete memos. You can also record directly inside Daily Records and Logbook entries.</p></div></div>' +
+                '<div id="hub-recorder" style="margin-bottom: 1.25rem;"></div>' +
+                (list.length ?
+                    '<div class="audio-list" id="hub-audio-list">' + list.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div>" :
+                    renderEmpty("No voice notes recorded yet", "Use the recorder above to capture your first audio memo locally.", null, null)) +
+                "</div>";
+
+            mountVoiceRecorder(document.getElementById("hub-recorder"), key, {
+                defaultPrefix: SERVICE_META[key].short + " note",
+                onSaved: function() { renderVoiceNotes(key); },
+            });
+            const listEl = document.getElementById("hub-audio-list");
+            if (listEl) bindAudioCards(listEl, key, { onChanged: function() { renderVoiceNotes(key); } });
+        }
+
+        /* ----------------------------------------------------------------------
+           6. Remaining Modules (SWEP, Evidence, Reports, Reminders, Projects, Account)
+           ---------------------------------------------------------------------- */
+        function openSwepRecordModal(existing) {
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="sp-form">' +
+                '<div class="form-grid-2"><div class="field"><label class="field-label" for="sp-station">Workshop station</label><input class="input" id="sp-station" type="text" value="' + esc(existing ? existing.station : "") + '" required /></div><div class="field"><label class="field-label" for="sp-week">Week</label><input class="input" id="sp-week" type="text" value="' + esc(existing ? existing.week : "Week 1") + '" required /></div></div>' +
+                '<div class="form-grid-2"><div class="field"><label class="field-label" for="sp-sup">Instructor</label><input class="input" id="sp-sup" type="text" value="' + esc(existing ? existing.supervisor : "") + '" /></div><div class="field"><label class="field-label" for="sp-status">Status</label><select class="select" id="sp-status"><option value="In progress"' + (existing && existing.status === "In progress" ? " selected" : "") + '>In progress</option><option value="Completed"' + (existing && existing.status === "Completed" ? " selected" : "") + ">Completed</option></select></div></div>" +
+                '<div class="field"><label class="field-label" for="sp-sum">Practical summary</label><textarea class="textarea" id="sp-sum" required>' + esc(existing ? existing.summary : "") + "</textarea></div>" +
+                '<div class="modal-footer"><button class="btn btn-primary" type="submit">Save record</button></div></form>';
+            const modal = openModal({ title: existing ? "Edit programme record" : "Add programme record", content: wrap });
+            wrap.querySelector("#sp-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                const payload = { id: existing ? existing.id : uid("sp"), station: wrap.querySelector("#sp-station").value.trim(), week: wrap.querySelector("#sp-week").value.trim(), supervisor: wrap.querySelector("#sp-sup").value.trim(), status: wrap.querySelector("#sp-status").value, summary: wrap.querySelector("#sp-sum").value.trim() };
+                if (existing) Object.assign(existing, payload);
+                else state.data.swep.programmeRecords.push(payload);
+                modal.close();
+                saveAndRefresh();
+            });
+        }
+
+        function renderSwepRecords() {
+            setCrumb("SWEP", "Programme Records");
+            setQuickAction("Add record", function() { openSwepRecordModal(); });
+            const rows = state.data.swep.programmeRecords;
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Programme Records</h1><p class="view-subtitle">Workshop units and rotations recorded during SWEP.</p></div></div>' +
+                (rows.length ?
+                    '<div class="panel"><div class="entry-list">' + rows.map(function(r) {
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(r.station) + " · " + esc(r.week) + '</p><p class="entry-desc">' + esc(r.summary) + '</p><div class="meta-line"><span class="status-text ' + (r.status === "Completed" ? "status-text--done" : "status-text--active") + '">' + esc(r.status) + "</span>" + (r.supervisor ? '<span class="meta-sep">·</span><span>' + esc(r.supervisor) + "</span>" : "") + '</div></div><div class="entry-actions"><button class="inline-action" type="button" data-edit-sp="' + r.id + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-del-sp="' + r.id + '">Delete</button></div></div>';
+                    }).join("") + "</div></div>" :
+                    renderEmpty("No workshop rotations yet", "Add your first station to begin tracking SWEP.", "Add rotation", "empty-sp-btn")) +
+                "</div>";
+            const eb = document.getElementById("empty-sp-btn");
+            if (eb) eb.addEventListener("click", function() { openSwepRecordModal(); });
+            main.querySelectorAll("[data-edit-sp]").forEach(function(b) { b.addEventListener("click", function() { const item = rows.find(function(x) { return x.id === b.getAttribute("data-edit-sp"); }); if (item) openSwepRecordModal(item); }); });
+            main.querySelectorAll("[data-del-sp]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-sp");
+                    confirmAction("Delete programme record?", "Remove this workshop rotation permanently from local storage?", "Delete", function() {
+                        state.data.swep.programmeRecords = state.data.swep.programmeRecords.filter(function(x) { return x.id !== id; });
+                        saveAndRefresh();
+                        toast("Programme record deleted.");
+                    });
+                });
+            });
+        }
+
+        function openSwepActivityModal() {
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="sa-form">' +
+                '<div class="form-grid-2"><div class="field"><label class="field-label" for="sa-date">Date</label><input class="input" id="sa-date" type="date" value="' + todayIso() + '" required /></div><div class="field"><label class="field-label" for="sa-type">Frequency</label><select class="select" id="sa-type"><option value="Daily">Daily</option><option value="Weekly">Weekly</option></select></div></div>' +
+                '<div class="field"><label class="field-label" for="sa-title">Activity</label><input class="input" id="sa-title" type="text" required /></div>' +
+                '<div class="field"><label class="field-label" for="sa-notes">Notes</label><textarea class="textarea" id="sa-notes" required></textarea></div>' +
+                '<div class="modal-footer"><button class="btn btn-primary" type="submit">Save</button></div></form>';
+            const modal = openModal({ title: "Log SWEP activity", content: wrap });
+            wrap.querySelector("#sa-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                state.data.swep.activities.unshift({ id: uid("sa"), date: wrap.querySelector("#sa-date").value, type: wrap.querySelector("#sa-type").value, title: wrap.querySelector("#sa-title").value.trim(), notes: wrap.querySelector("#sa-notes").value.trim(), status: "Completed" });
+                modal.close();
+                saveAndRefresh();
+                toast("Activity logged.", "success");
+            });
+        }
+
+        function renderSwepActivities() {
+            setCrumb("SWEP", "Activities");
+            setQuickAction("Add activity", openSwepActivityModal);
+            const rows = state.data.swep.activities;
+            const voices = state.data.swep.voiceNotes;
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Activities</h1><p class="view-subtitle">Daily and weekly practical workshop entries with integrated voice reflections.</p></div></div>' +
+                (rows.length ?
+                    '<div class="panel"><div class="entry-list">' + rows.map(function(r) {
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(r.title) + '</p><p class="entry-desc">' + esc(r.notes) + '</p><div class="meta-line"><span>' + esc(r.type) + '</span><span class="meta-sep">·</span><span>' + esc(formatDate(r.date)) + '</span></div></div><button class="inline-action inline-action--danger" type="button" data-del-sa="' + r.id + '">Delete</button></div>';
+                    }).join("") + "</div></div>" :
+                    renderEmpty("No activities logged", "Record bench work and lab observations here.", "Add activity", "empty-sa-btn")) +
+                '<div class="panel" style="margin-top: 1.5rem;"><div class="panel-head"><h2 class="panel-title">Workshop voice notes</h2><span class="field-hint">' + voices.length + ' saved locally</span></div><div class="panel-body" style="display: grid; gap: 1rem;">' +
+                '<div id="swep-act-recorder"></div>' +
+                (voices.length ?
+                    '<div class="audio-list" id="swep-act-audio-list">' + voices.map(function(v) { return renderAudioCardMarkup(v); }).join("") + "</div>" :
+                    '<p class="field-hint">No SWEP voice notes recorded yet.</p>') +
+                "</div></div></div>";
+            const eb = document.getElementById("empty-sa-btn");
+            if (eb) eb.addEventListener("click", openSwepActivityModal);
+            mountVoiceRecorder(document.getElementById("swep-act-recorder"), "swep", {
+                defaultPrefix: "SWEP workshop note",
+                onSaved: function() { renderSwepActivities(); },
+            });
+            const vList = document.getElementById("swep-act-audio-list");
+            if (vList) bindAudioCards(vList, "swep", { onChanged: renderSwepActivities });
+            main.querySelectorAll("[data-del-sa]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-sa");
+                    confirmAction("Delete activity?", "Remove this SWEP activity permanently from local storage?", "Delete", function() {
+                        state.data.swep.activities = state.data.swep.activities.filter(function(x) { return x.id !== id; });
+                        saveAndRefresh();
+                        toast("Activity deleted.");
+                    });
+                });
+            });
+        }
+
+        function getEvidenceWeeksSorted() {
+            return ((state.data && state.data.siwes && state.data.siwes.logbook) || [])
+                .slice()
+                .sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); });
+        }
+
+        function openEvidencePreviewModal(item) {
+            if (!item) return;
+            const src = item.signedUrl || item.previewUrl || "";
+            const wrap = document.createElement("div");
+            wrap.className = "ev-preview-modal";
+            const isImg = Boolean(src && (item.fileType === "image" || String(item.mimeType || "").indexOf("image/") === 0 || /^data:image\//i.test(src)));
+            wrap.innerHTML =
+                (isImg ?
+                    '<div class="ev-preview-modal-media"><img src="' + esc(src) + '" alt="' + esc(item.title || item.fileName || "Evidence preview") + '" referrerpolicy="no-referrer" /></div>' :
+                    '<div class="ev-preview-modal-doc">' + ICONS.file + '<p>' + esc(item.fileName || "Document") + '</p></div>') +
+                '<div class="ev-preview-modal-info">' +
+                (item.note ? '<p class="ev-preview-modal-note">' + esc(item.note) + "</p>" : "") +
+                '<p class="ev-meta">' +
+                esc(item.fileName || "file") +
+                (item.fileSize ? " · " + esc(item.fileSize) : "") +
+                (item.date ? " · " + esc(formatDate(item.date)) : "") +
+                (item.linkedWeek ? " · Week " + esc(item.linkedWeek) : "") +
+                "</p></div>" +
+                '<div class="modal-footer">' +
+                (item.fileId && authUser ? '<button class="btn btn-primary btn-sm" type="button" id="ev-modal-dl">' + ICONS.download + " Download</button>" : "") +
+                "</div>";
+            openModal({ title: item.title || item.fileName || "Evidence preview", content: wrap });
+            const dl = wrap.querySelector("#ev-modal-dl");
+            if (dl) {
+                dl.addEventListener("click", async function() {
+                    const url = await fetchFreshSignedUrl(item.fileId);
+                    if (!url) { toast("Could not retrieve download link.", "error"); return; }
+                    item.signedUrl = url;
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = item.fileName || "evidence";
+                    a.target = "_blank";
+                    a.rel = "noopener noreferrer";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                });
+            }
+        }
+
+        async function saveEvidenceFileItem(key, fileOrBlob, meta, onProgress) {
+            const evTitle = String((meta && meta.title) || "").trim();
+            const evNote = String((meta && meta.note) || "").trim();
+            const linkedWeek = meta && meta.weekNumber ? Number(meta.weekNumber) : null;
+            const origName = (meta && meta.fileName) || (fileOrBlob && fileOrBlob.name) || ("evidence-" + Date.now() + ".jpg");
+            const mime = (fileOrBlob && fileOrBlob.type) || (meta && meta.mimeType) || "";
+            const isImg = Boolean(
+                mime.indexOf("image/") === 0 ||
+                /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(origName)
+            );
+
+            const commitEntry = function(previewUrl, cloudFile, fallbackNote) {
+                const entry = {
+                    id: uid("ev"),
+                    fileId: cloudFile ? cloudFile.id : undefined,
+                    bucketName: cloudFile ? cloudFile.bucket_name : undefined,
+                    storagePath: cloudFile ? cloudFile.storage_path : undefined,
+                    mimeType: cloudFile ? cloudFile.mime_type : mime,
+                    cloudBacked: Boolean(cloudFile),
+                    signedUrl: cloudFile ? (cloudFile.signedUrl || "") : "",
+                    title: evTitle || origName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Evidence item",
+                    fileName: origName,
+                    fileSize: fileOrBlob ? formatFileSize(fileOrBlob.size) : "",
+                    fileType: isImg ? "image" : "document",
+                    linkedWeek: linkedWeek,
+                    note: evNote || fallbackNote || "",
+                    date: todayIso(),
+                    previewUrl: cloudFile ? "" : (previewUrl || ""),
+                };
+                state.data[key].evidence.unshift(entry);
+                const savedOk = writeState(state);
+                if (!savedOk && entry.previewUrl) {
+                    entry.previewUrl = "";
+                    entry.note = (entry.note ? entry.note + " " : "") + "(Preview omitted due to browser storage limit.)";
+                    writeState(state);
+                }
+                scheduleCloudWorkspaceSync();
+                return { ok: true, entry: entry, cloudBacked: Boolean(cloudFile), omittedPreview: !savedOk };
+            };
+
+            if (fileOrBlob && authUser && !state.isSample) {
+                if (typeof onProgress === "function") onProgress(8, "Preparing secure upload for " + origName + "...");
+                const upRes = await uploadFileToCloudStorage(fileOrBlob, {
+                    category: "evidence",
+                    service: key,
+                    originalFilename: origName,
+                    mimeType: mime || undefined,
+                    weekNumber: linkedWeek,
+                    caption: evTitle || evNote || origName,
+                }, function(p) {
+                    if (typeof onProgress === "function") {
+                        onProgress(p, p < 100 ? "Uploading " + origName + " (" + p + "%)..." : "Saving evidence metadata...");
+                    }
+                });
+                if (!upRes.ok || !upRes.file) {
+                    return { ok: false, error: upRes.error || "Could not upload evidence file." };
+                }
+                return commitEntry("", upRes.file, "");
+            }
+
+            if (fileOrBlob && isImg) {
+                const dataUrl = await new Promise(function(resolve) {
+                    if (typeof onProgress === "function") onProgress(25, "Reading image locally...");
+                    readFileWithProgress(fileOrBlob, {
+                        onProgress: function(p) { if (typeof onProgress === "function") onProgress(p, p < 100 ? "Reading image (" + p + "%)..." : "Saving evidence..."); },
+                        onDone: function(url) { resolve(url || ""); },
+                        onError: function() { resolve(""); },
+                    });
+                });
+                return commitEntry(dataUrl, null, dataUrl ? "" : "File reference saved (preview unavailable in browser).");
+            }
+
+            if (typeof onProgress === "function") onProgress(100, "Saved locally.");
+            return commitEntry("", null, "");
+        }
+
+        function openCameraCaptureModal(key) {
+            const isSiwesEv = key === "siwes";
+            const weeks = isSiwesEv ? getEvidenceWeeksSorted() : [];
+            const wrap = document.createElement("div");
+            wrap.className = "ev-cam-modal";
+            wrap.innerHTML =
+                '<div class="ev-cam-viewport" id="ev-cam-viewport">' +
+                '<video id="ev-cam-video" class="ev-cam-video" autoplay playsinline muted></video>' +
+                '<img id="ev-cam-preview" class="ev-cam-preview" alt="Captured evidence photo" hidden />' +
+                '<canvas id="ev-cam-canvas" hidden></canvas>' +
+                '<div class="ev-cam-state" id="ev-cam-state" role="status">Starting camera…</div>' +
+                "</div>" +
+                '<div class="ev-cam-error" id="ev-cam-error" role="alert" hidden></div>' +
+                '<div class="ev-cam-controls" id="ev-cam-live-controls">' +
+                '<button class="btn btn-primary" type="button" id="ev-cam-shutter" disabled>' + ICONS.camera + " Capture photo</button>" +
+                '<button class="btn btn-secondary" type="button" id="ev-cam-cancel">Cancel</button>' +
+                "</div>" +
+                '<form class="modal-form ev-cam-meta" id="ev-cam-form" hidden>' +
+                '<div class="field"><label class="field-label" for="ev-cam-title">Photo title</label><input class="input" id="ev-cam-title" type="text" placeholder="e.g., Control panel wiring inspection" required /></div>' +
+                (isSiwesEv && weeks.length ?
+                    '<div class="field"><label class="field-label" for="ev-cam-week">Assign to logbook week (optional)</label><select class="select" id="ev-cam-week"><option value="">Assign week later…</option>' +
+                    weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
+                    "</select></div>" :
+                    "") +
+                '<div class="field"><label class="field-label" for="ev-cam-note">Note (optional)</label><input class="input" id="ev-cam-note" type="text" placeholder="Short description of what this photo shows" /></div>' +
+                '<div class="upload-feedback" id="ev-cam-progress" hidden></div>' +
+                '<div class="modal-footer ev-cam-review-actions">' +
+                '<button class="btn btn-secondary" type="button" id="ev-cam-retake">' + ICONS.refresh + " Retake</button>" +
+                '<button class="btn btn-primary" type="submit" id="ev-cam-save">Use photo</button>' +
+                "</div></form>";
+
+            const modal = openModal({ title: "Capture evidence photo", content: wrap });
+            const videoEl = wrap.querySelector("#ev-cam-video");
+            const previewEl = wrap.querySelector("#ev-cam-preview");
+            const canvasEl = wrap.querySelector("#ev-cam-canvas");
+            const stateEl = wrap.querySelector("#ev-cam-state");
+            const errEl = wrap.querySelector("#ev-cam-error");
+            const liveControls = wrap.querySelector("#ev-cam-live-controls");
+            const shutterBtn = wrap.querySelector("#ev-cam-shutter");
+            const cancelBtn = wrap.querySelector("#ev-cam-cancel");
+            const formEl = wrap.querySelector("#ev-cam-form");
+            const retakeBtn = wrap.querySelector("#ev-cam-retake");
+            const saveBtn = wrap.querySelector("#ev-cam-save");
+            const progressEl = wrap.querySelector("#ev-cam-progress");
+
+            let capturedBlob = null;
+            let capturedObjectUrl = "";
+            let closed = false;
+
+            function releaseObjectUrl() {
+                if (capturedObjectUrl) {
+                    try { URL.revokeObjectURL(capturedObjectUrl); } catch (_e) { /* ignore */ }
+                    capturedObjectUrl = "";
+                }
+            }
+
+            function cleanupCameraModal() {
+                if (closed) return;
+                closed = true;
+                stopActiveCamera();
+                releaseObjectUrl();
+            }
+
+            // Ensure closing via modal X / backdrop / Escape always stops the webcam stream
+            const origClose = modal.close;
+            modal.close = function() {
+                cleanupCameraModal();
+                origClose();
+            };
+            const modalRoot = wrap.closest(".modal-backdrop, .modal-overlay, [role='dialog']");
+            if (modalRoot && typeof MutationObserver === "function") {
+                const observer = new MutationObserver(function() {
+                    if (!document.body.contains(wrap)) {
+                        cleanupCameraModal();
+                        observer.disconnect();
+                    }
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+
+            async function startCamera() {
+                errEl.hidden = true;
+                stateEl.hidden = false;
+                stateEl.textContent = "Starting camera…";
+                shutterBtn.disabled = true;
+                videoEl.hidden = false;
+                previewEl.hidden = true;
+                liveControls.hidden = false;
+                formEl.hidden = true;
+
+                if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+                    stateEl.hidden = true;
+                    errEl.hidden = false;
+                    errEl.textContent = "Live camera capture is not supported in this browser. Use Upload from device instead.";
+                    return;
+                }
+                try {
+                    stopActiveCamera();
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+                        audio: false,
+                    });
+                    if (closed || !document.body.contains(wrap)) {
+                        stream.getTracks().forEach(function(t) { try { t.stop(); } catch (_e) { /* ignore */ } });
+                        return;
+                    }
+                    activeCameraStream = stream;
+                    videoEl.srcObject = stream;
+                    await videoEl.play().catch(function() { /* autoplay handled by playsinline */ });
+                    stateEl.hidden = true;
+                    shutterBtn.disabled = false;
+                } catch (err) {
+                    stateEl.hidden = true;
+                    errEl.hidden = false;
+                    const name = (err && err.name) || "";
+                    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+                        errEl.textContent = "Camera access was denied. Allow camera permission in your browser settings, or upload a photo from your device.";
+                    } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+                        errEl.textContent = "No camera device was detected on this device. You can upload an image from your files instead.";
+                    } else {
+                        errEl.textContent = "Could not start the camera right now. Try refreshing or uploading a photo from your device.";
+                    }
+                }
+            }
+
+            shutterBtn.addEventListener("click", function() {
+                const vw = videoEl.videoWidth || 1280;
+                const vh = videoEl.videoHeight || 720;
+                canvasEl.width = vw;
+                canvasEl.height = vh;
+                const ctx = canvasEl.getContext("2d");
+                if (!ctx) {
+                    errEl.hidden = false;
+                    errEl.textContent = "Could not capture a frame from the camera.";
+                    return;
+                }
+                ctx.drawImage(videoEl, 0, 0, vw, vh);
+                canvasEl.toBlob(function(blob) {
+                    if (!blob) {
+                        errEl.hidden = false;
+                        errEl.textContent = "Failed to process captured image. Please try again.";
+                        return;
+                    }
+                    capturedBlob = blob;
+                    releaseObjectUrl();
+                    capturedObjectUrl = URL.createObjectURL(blob);
+                    previewEl.src = capturedObjectUrl;
+                    previewEl.hidden = false;
+                    videoEl.hidden = true;
+                    liveControls.hidden = true;
+                    formEl.hidden = false;
+                    stopActiveCamera();
+                    const titleInp = wrap.querySelector("#ev-cam-title");
+                    if (titleInp && !titleInp.value) {
+                        titleInp.value = "Photo evidence " + formatDate(todayIso());
+                        titleInp.focus();
+                        try { titleInp.select(); } catch (_e) { /* ignore */ }
+                    }
+                }, "image/jpeg", 0.88);
+            });
+
+            retakeBtn.addEventListener("click", function() {
+                capturedBlob = null;
+                releaseObjectUrl();
+                startCamera();
+            });
+
+            cancelBtn.addEventListener("click", function() {
+                modal.close();
+            });
+
+            formEl.addEventListener("submit", async function(e) {
+                e.preventDefault();
+                if (!capturedBlob) return;
+                const titleVal = wrap.querySelector("#ev-cam-title").value.trim();
+                const noteVal = wrap.querySelector("#ev-cam-note").value.trim();
+                const weekSel = wrap.querySelector("#ev-cam-week");
+                const weekNum = weekSel && weekSel.value ? Number(weekSel.value) : null;
+                const fileName = "kolevo-photo-" + todayIso() + "-" + Date.now() + ".jpg";
+
+                window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                retakeBtn.disabled = true;
+                showInlineUploadProgress(progressEl, 10, "Preparing captured photo…");
+                try {
+                    const res = await saveEvidenceFileItem(key, capturedBlob, {
+                        title: titleVal || "Captured photo",
+                        note: noteVal,
+                        weekNumber: weekNum,
+                        fileName: fileName,
+                        mimeType: "image/jpeg",
+                    }, function(p, msg) {
+                        showInlineUploadProgress(progressEl, p, msg, p === 100 ? "is-success" : "");
+                    });
+                    if (!res.ok) {
+                        showInlineUploadProgress(progressEl, 100, res.error || "Upload failed.", "is-error");
+                        toast(res.error || "Could not save captured photo.", "error");
+                        return;
+                    }
+                    toast(res.cloudBacked ? "Photo captured and saved to cloud storage." : "Photo saved to your browser.", "success");
+                    modal.close();
+                    renderView();
+                } catch (err) {
+                    showInlineUploadProgress(progressEl, 100, (err && err.message) || "Upload failed.", "is-error");
+                    toast((err && err.message) || "Could not save captured photo.", "error");
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                    retakeBtn.disabled = false;
+                }
+            });
+
+            startCamera();
+        }
+
+        function openEvidenceModal(key) {
+            const isSiwesEv = key === "siwes";
+            const weeks = isSiwesEv ? getEvidenceWeeksSorted() : [];
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="ev-form">' +
+                '<div class="field"><label class="field-label" for="ev-title">Evidence title</label><input class="input" id="ev-title" type="text" placeholder="e.g., Signed attendance sheet or lab setup" required /></div>' +
+                '<div class="field"><label class="field-label" for="ev-file">Choose file' + (authUser && !state.isSample ? " (private KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
+                (isSiwesEv && weeks.length ?
+                    '<div class="field"><label class="field-label" for="ev-week">Assign to logbook week (optional)</label><select class="select" id="ev-week"><option value="">Assign week later…</option>' +
+                    weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
+                    "</select></div>" :
+                    "") +
+                '<div class="field"><label class="field-label" for="ev-note">Description (optional)</label><input class="input" id="ev-note" type="text" placeholder="Briefly describe what this file supports" /></div>' +
+                '<div class="modal-footer">' +
+                '<button class="btn btn-secondary" type="button" id="ev-modal-open-cam">' + ICONS.camera + " Use camera</button>" +
+                '<button class="btn btn-primary" type="submit" id="ev-save-btn">Save evidence</button>' +
+                "</div></form>";
+
+            const modal = openModal({ title: "Upload evidence", content: wrap });
+            const fb = wrap.querySelector("#ev-upload-feedback");
+            const fileInp = wrap.querySelector("#ev-file");
+            const titleInp = wrap.querySelector("#ev-title");
+
+            if (fileInp && titleInp) {
+                fileInp.addEventListener("change", function() {
+                    const picked = fileInp.files && fileInp.files[0];
+                    if (picked && !titleInp.value.trim()) {
+                        titleInp.value = picked.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+                    }
+                });
+            }
+
+            const camSwitch = wrap.querySelector("#ev-modal-open-cam");
+            if (camSwitch) {
+                camSwitch.addEventListener("click", function() {
+                    modal.close();
+                    openCameraCaptureModal(key);
+                });
+            }
+
+            wrap.querySelector("#ev-form").addEventListener("submit", async function(e) {
+                e.preventDefault();
+                const file = fileInp && fileInp.files ? fileInp.files[0] : null;
+                const saveBtn = wrap.querySelector("#ev-save-btn");
+                const weekEl = wrap.querySelector("#ev-week");
+                const linkedWeek = weekEl && weekEl.value ? Number(weekEl.value) : null;
+                const evTitle = titleInp.value.trim();
+                const evNote = wrap.querySelector("#ev-note").value.trim();
+
+                window.KOLEVO_UI.setButtonLoading(saveBtn, true);
+                try {
+                    const res = await saveEvidenceFileItem(key, file, {
+                        title: evTitle,
+                        note: evNote,
+                        weekNumber: linkedWeek,
+                        fileName: file ? file.name : "note-record.txt",
+                        mimeType: file ? file.type : "",
+                    }, function(p, msg) {
+                        showInlineUploadProgress(fb, p, msg, p === 100 ? "is-success" : "");
+                    });
+                    if (!res.ok) {
+                        showInlineUploadProgress(fb, 100, res.error || "Upload failed. Try again.", "is-error");
+                        toast(res.error || "Could not upload evidence.", "error");
+                        return;
+                    }
+                    if (res.omittedPreview) {
+                        toast("Saved without inline preview due to browser storage limit.", "info");
+                    } else {
+                        toast(res.cloudBacked ? "Evidence uploaded to private storage." : "Evidence saved.", "success");
+                    }
+                    modal.close();
+                    renderView();
+                } catch (err) {
+                    showInlineUploadProgress(fb, 100, (err && err.message) || "Upload failed.", "is-error");
+                    toast((err && err.message) || "Could not upload evidence.", "error");
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(saveBtn, false);
+                }
+            });
+        }
+
+        function renderEvidence(key) {
+            const isSiwesEv = key === "siwes";
+            setCrumb(isSiwesEv ? "Workspace" : SERVICE_META[key].short, isSiwesEv ? "Evidence Library" : "Evidence");
+            setQuickAction("Upload evidence", function() { openEvidenceModal(key); });
+
+            if (!state.data[key]) state.data[key] = {};
+            const allItems = Array.isArray(state.data[key].evidence) ? state.data[key].evidence : [];
+            const weeks = isSiwesEv ? getEvidenceWeeksSorted() : [];
+
+            if (evidenceFilter === "unlinked") evidenceFilter = "all";
+            const q = (searchFilter || "").trim().toLowerCase();
+            const filtered = allItems.filter(function(it) {
+                const isImg = it.fileType === "image" || String(it.mimeType || "").indexOf("image/") === 0 || /^data:image\//i.test(it.previewUrl || "");
+                if (evidenceFilter === "image" && !isImg) return false;
+                if (evidenceFilter === "document" && isImg) return false;
+                if (!q) return true;
+                return ((it.title || "") + " " + (it.fileName || "") + " " + (it.note || "") + (it.linkedWeek ? " week " + it.linkedWeek : "")).toLowerCase().indexOf(q) !== -1;
+            });
+
+            const viewMode = evidenceViewMode === "list" ? "list" : "grid";
+            const imgCount = allItems.filter(function(it) {
+                return it.fileType === "image" || String(it.mimeType || "").indexOf("image/") === 0 || /^data:image\//i.test(it.previewUrl || "");
+            }).length;
+            const docCount = allItems.length - imgCount;
+
+            function renderItemMarkup(it) {
+                const imgSrc = it.signedUrl || it.previewUrl || "";
+                const isImg = it.fileType === "image" || String(it.mimeType || "").indexOf("image/") === 0 || /^data:image\//i.test(imgSrc);
+                const showImg = Boolean(imgSrc && isImg);
+                const weekSelect = isSiwesEv && weeks.length ?
+                    '<select class="select ev-week-select" data-ev-link="' + esc(it.id) + '" aria-label="Assign week for ' + esc(it.title || it.fileName || "evidence") + '">' +
+                    '<option value="">Assign week…</option>' +
+                    weeks.map(function(w) {
+                        return '<option value="' + esc(w.week) + '"' + (Number(it.linkedWeek) === Number(w.week) ? " selected" : "") + ">Week " + esc(w.week) + "</option>";
+                    }).join("") +
+                    "</select>" :
+                    "";
+
+                return '<article class="ev-card' + (viewMode === "list" ? " ev-card--list" : "") + '">' +
+                    '<button type="button" class="ev-preview" data-ev-preview="' + esc(it.id) + '" aria-label="Preview ' + esc(it.title || it.fileName || "evidence") + '">' +
+                    (showImg ?
+                        '<img src="' + esc(imgSrc) + '" alt="' + esc(it.title || it.fileName || "Evidence image") + '" referrerpolicy="no-referrer" loading="lazy" />' :
+                        '<span class="ev-preview-fallback">' + (isImg ? ICONS.image : ICONS.file) + "</span>") +
+                    "</button>" +
+                    '<div class="ev-body">' +
+                    '<h3 class="ev-title">' + esc(it.title || it.fileName || "Evidence item") + "</h3>" +
+                    (it.note ? '<p class="ev-note">' + esc(it.note) + "</p>" : "") +
+                    '<p class="ev-meta">' +
+                    esc(it.fileName || "file") +
+                    (it.fileSize ? " · " + esc(it.fileSize) : "") +
+                    (it.date ? " · " + esc(formatDate(it.date)) : "") +
+                    (it.cloudBacked ? " · Private cloud" : " · Local browser") +
+                    "</p>" +
+                    (weekSelect ? '<div class="ev-link-row">' + weekSelect + "</div>" : (it.linkedWeek ? '<p class="ev-meta">Week ' + esc(it.linkedWeek) + "</p>" : "")) +
+                    "</div>" +
+                    '<div class="ev-card-actions">' +
+                    (it.fileId && authUser ? '<button class="inline-action" type="button" data-open-ev="' + esc(it.id) + '">' + ICONS.download + " Download</button>" : "") +
+                    '<button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(it.id) + '">Delete</button>' +
+                    "</div></article>";
+            }
+
+            const emptyMarkup = allItems.length ?
+                '<div class="empty-state ev-empty">' +
+                '<p class="empty-state__title">No matching evidence</p>' +
+                '<p class="empty-state__desc">Try clearing your search term or switching the filter back to All.</p>' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="ev-clear-filters">Clear filters</button>' +
+                "</div>" :
+                '<div class="empty-state ev-empty">' +
+                '<span class="ev-empty-icon" aria-hidden="true">' + ICONS.image + "</span>" +
+                '<p class="empty-state__title">Your Evidence Library is empty</p>' +
+                '<p class="empty-state__desc">Upload photographs, signed forms, or supporting documents from your device, or capture a photo with your camera.</p>' +
+                '<div class="ev-empty-actions">' +
+                '<button class="btn btn-primary btn-sm" type="button" id="empty-ev-upload">' + ICONS.upload + " Upload from device</button>" +
+                '<button class="btn btn-secondary btn-sm" type="button" id="empty-ev-cam">' + ICONS.camera + " Take photo</button>" +
+                "</div></div>";
+
+            main.innerHTML =
+                '<div class="view-stage ev-stage">' +
+                '<header class="ev-header">' +
+                '<div class="ev-header-copy">' +
+                '<span class="dash-eyebrow">' + esc(isSiwesEv ? "Workspace" : SERVICE_META[key].short) + "</span>" +
+                '<h1 class="ev-title-main">' + esc(isSiwesEv ? "Evidence Library" : "Evidence") + "</h1>" +
+                '<p class="ev-subtitle">' + (authUser && !state.isSample ?
+                    "Store photographs, signed forms, and supporting files securely in your private KOLEVO storage." :
+                    "Store photographs, signed forms, and supporting files locally in this browser.") + "</p>" +
+                "</div>" +
+                '<div class="ev-header-actions">' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="ev-cam-btn">' + ICONS.camera + " Capture photo</button>" +
+                '<button class="btn btn-primary btn-sm" type="button" id="ev-add-btn">' + ICONS.upload + " Upload file</button>" +
+                "</div></header>" +
+                '<div class="ev-dropzone" id="ev-dropzone" tabindex="0" role="button" aria-label="Drop files here or click to upload evidence">' +
+                '<input type="file" id="ev-quick-file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" hidden />' +
+                '<div class="ev-dropzone-content">' +
+                '<span class="ev-dropzone-icon" aria-hidden="true">' + ICONS.upload + "</span>" +
+                '<div class="ev-dropzone-copy">' +
+                '<strong>Drop files here to upload</strong>' +
+                '<span>Images, PDFs, or office documents (max 10 MB each)</span>' +
+                "</div>" +
+                '<span class="ev-dropzone-cta">Browse files</span>' +
+                "</div>" +
+                '<div class="upload-feedback ev-drop-progress" id="ev-batch-progress" hidden></div>' +
+                "</div>" +
+                '<div class="kv-inline-banner" id="ev-status-banner" role="status" aria-live="polite" hidden></div>' +
+                '<div class="ev-toolbar">' +
+                '<div class="ev-search-wrap">' +
+                '<span class="ev-search-icon" aria-hidden="true">' + ICONS.search + "</span>" +
+                '<input class="input ev-search-input" id="ev-search" type="search" placeholder="Search by title, filename, note, or week…" value="' + esc(searchFilter) + '" aria-label="Search evidence" />' +
+                "</div>" +
+                '<div class="ev-toolbar-right">' +
+                '<div class="ev-filters" role="group" aria-label="Filter evidence">' + [
+                    ["all", "All (" + allItems.length + ")"],
+                    ["image", "Images (" + imgCount + ")"],
+                    ["document", "Documents (" + docCount + ")"]
+                ].map(function(f) {
+                    return '<button type="button" class="ev-filter-btn' + (evidenceFilter === f[0] ? " is-active" : "") + '" data-ev-filter="' + f[0] + '">' + f[1] + "</button>";
+                }).join("") +
+                "</div>" +
+                '<div class="ev-view-toggle" role="group" aria-label="View mode">' +
+                '<button type="button" class="ev-toggle-btn' + (viewMode === "grid" ? " is-active" : "") + '" data-ev-view="grid" aria-label="Grid view" aria-pressed="' + String(viewMode === "grid") + '">' + ICONS.layoutGrid + "</button>" +
+                '<button type="button" class="ev-toggle-btn' + (viewMode === "list" ? " is-active" : "") + '" data-ev-view="list" aria-label="List view" aria-pressed="' + String(viewMode === "list") + '">' + ICONS.list + "</button>" +
+                "</div></div></div>" +
+                (filtered.length ?
+                    '<div class="' + (viewMode === "list" ? "ev-list" : "ev-grid") + '">' + filtered.map(renderItemMarkup).join("") + "</div>" :
+                    emptyMarkup) +
+                "</div>";
+
+            // Graceful fallback if a signed/local image fails to load
+            main.querySelectorAll(".ev-preview img").forEach(function(imgEl) {
+                imgEl.addEventListener("error", function() {
+                    const parent = imgEl.parentElement;
+                    if (!parent) return;
+                    parent.innerHTML = '<span class="ev-preview-fallback">' + ICONS.image + "</span>";
+                });
+            });
+
+            const statusBanner = document.getElementById("ev-status-banner");
+
+            function setEvBanner(msg, mode) {
+                if (!statusBanner) return;
+                if (!msg) { statusBanner.hidden = true; return; }
+                statusBanner.hidden = false;
+                statusBanner.textContent = msg;
+                statusBanner.className = "kv-inline-banner" + (mode ? " kv-inline-banner--" + mode : "");
+            }
+
+            const addBtn = document.getElementById("ev-add-btn");
+            if (addBtn) addBtn.addEventListener("click", function() { openEvidenceModal(key); });
+            const camBtn = document.getElementById("ev-cam-btn");
+            if (camBtn) camBtn.addEventListener("click", function() { openCameraCaptureModal(key); });
+            const ebUp = document.getElementById("empty-ev-upload");
+            if (ebUp) ebUp.addEventListener("click", function() { openEvidenceModal(key); });
+            const ebCam = document.getElementById("empty-ev-cam");
+            if (ebCam) ebCam.addEventListener("click", function() { openCameraCaptureModal(key); });
+            const clearFiltersBtn = document.getElementById("ev-clear-filters");
+            if (clearFiltersBtn) {
+                clearFiltersBtn.addEventListener("click", function() {
+                    searchFilter = "";
+                    evidenceFilter = "all";
+                    renderEvidence(key);
+                });
+            }
+
+            // Direct drag-and-drop & quick multi-file upload with real progress
+            const dropzone = document.getElementById("ev-dropzone");
+            const quickFile = document.getElementById("ev-quick-file");
+            const batchProgress = document.getElementById("ev-batch-progress");
+
+            async function handleBatchFiles(fileList) {
+                const files = Array.from(fileList || []);
+                if (!files.length) return;
+                let okCount = 0;
+                let failCount = 0;
+                for (let i = 0; i < files.length; i++) {
+                    const f = files[i];
+                    if (f.size > 10 * 1024 * 1024) {
+                        failCount++;
+                        setEvBanner(f.name + " exceeds the 10 MB limit and was skipped.", "error");
+                        continue;
+                    }
+                    try {
+                        const res = await saveEvidenceFileItem(key, f, { fileName: f.name, mimeType: f.type }, function(p, msg) {
+                            const label = files.length > 1 ? "(" + (i + 1) + "/" + files.length + ") " + msg : msg;
+                            showInlineUploadProgress(batchProgress, p, label, p === 100 ? "is-success" : "");
+                        });
+                        if (res.ok) okCount++;
+                        else failCount++;
+                    } catch (_e) {
+                        failCount++;
+                    }
+                }
+                if (okCount > 0) {
+                    toast("Uploaded " + okCount + " file" + (okCount === 1 ? "" : "s") + (failCount ? " (" + failCount + " failed)." : "."), failCount ? "info" : "success");
+                    renderEvidence(key);
+                } else if (failCount > 0) {
+                    showInlineUploadProgress(batchProgress, 100, "Could not upload selected file(s). Please try again.", "is-error");
+                    toast("Upload failed. Check your connection and file type.", "error");
+                }
+            }
+
+            if (dropzone && quickFile) {
+                dropzone.addEventListener("click", function() { quickFile.click(); });
+                dropzone.addEventListener("keydown", function(e) {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        quickFile.click();
+                    }
+                });
+                quickFile.addEventListener("change", function() {
+                    handleBatchFiles(quickFile.files);
+                    quickFile.value = "";
+                });
+                ["dragenter", "dragover"].forEach(function(evName) {
+                    dropzone.addEventListener(evName, function(e) {
+                        e.preventDefault();
+                        dropzone.classList.add("is-dragover");
+                    });
+                });
+                ["dragleave", "drop"].forEach(function(evName) {
+                    dropzone.addEventListener(evName, function(e) {
+                        e.preventDefault();
+                        dropzone.classList.remove("is-dragover");
+                    });
+                });
+                dropzone.addEventListener("drop", function(e) {
+                    if (e.dataTransfer && e.dataTransfer.files) {
+                        handleBatchFiles(e.dataTransfer.files);
+                    }
+                });
+            }
+
+            const sInp = document.getElementById("ev-search");
+            if (sInp) {
+                sInp.addEventListener("input", function() {
+                    const pos = sInp.selectionStart || 0;
+                    searchFilter = sInp.value;
+                    renderEvidence(key);
+                    const next = document.getElementById("ev-search");
+                    if (next) {
+                        next.focus();
+                        try { next.setSelectionRange(pos, pos); } catch (_e) { /* ignore */ }
+                    }
+                });
+            }
+
+            main.querySelectorAll("[data-ev-filter]").forEach(function(fb) {
+                fb.addEventListener("click", function() {
+                    evidenceFilter = fb.getAttribute("data-ev-filter") || "all";
+                    renderEvidence(key);
+                });
+            });
+
+            main.querySelectorAll("[data-ev-view]").forEach(function(vb) {
+                vb.addEventListener("click", function() {
+                    evidenceViewMode = vb.getAttribute("data-ev-view") === "list" ? "list" : "grid";
+                    renderEvidence(key);
+                });
+            });
+
+            main.querySelectorAll("[data-ev-preview]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const id = btn.getAttribute("data-ev-preview");
+                    const item = state.data[key].evidence.find(function(x) { return x.id === id; });
+                    if (item) openEvidencePreviewModal(item);
+                });
+            });
+
+            main.querySelectorAll("[data-open-ev]").forEach(function(b) {
+                b.addEventListener("click", async function() {
+                    const it = state.data[key].evidence.find(function(x) { return x.id === b.getAttribute("data-open-ev"); });
+                    if (!it || !it.fileId) return;
+                    setEvBanner("Preparing download link…", "");
+                    const url = await fetchFreshSignedUrl(it.fileId);
+                    if (!url) {
+                        setEvBanner("Could not retrieve download link. Please try again.", "error");
+                        toast("Could not retrieve download link.", "error");
+                        return;
+                    }
+                    setEvBanner("", "");
+                    it.signedUrl = url;
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = it.fileName || "evidence";
+                    a.target = "_blank";
+                    a.rel = "noopener noreferrer";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                });
+            });
+
+            main.querySelectorAll("[data-ev-link]").forEach(function(sel) {
+                sel.addEventListener("change", async function() {
+                    const id = sel.getAttribute("data-ev-link");
+                    const item = state.data[key].evidence.find(function(x) { return x.id === id; });
+                    if (!item) return;
+                    item.linkedWeek = sel.value ? Number(sel.value) : null;
+                    if (item.fileId && authUser) {
+                        const token = await getAuthBearerToken();
+                        if (token) {
+                            const patchRes = await fetch("./api/files/" + encodeURIComponent(item.fileId), {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                                body: JSON.stringify({ weekNumber: item.linkedWeek }),
+                            }).catch(function() { return null; });
+                            if (patchRes && !patchRes.ok) {
+                                toast("Updated locally, but could not sync week assignment.", "info");
+                            }
+                        }
+                    }
+                    writeState(state);
+                    scheduleCloudWorkspaceSync();
+                    toast(item.linkedWeek ? "Assigned to Week " + item.linkedWeek + "." : "Week assignment cleared.", "success");
+                    renderEvidence(key);
+                });
+            });
+
+            main.querySelectorAll("[data-del-ev]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-ev");
+                    const item = state.data[key].evidence.find(function(x) { return x.id === id; });
+                    confirmAction(
+                        "Delete evidence?",
+                        "Remove \"" + ((item && (item.title || item.fileName)) || "this file") + "\" permanently" + (item && item.fileId ? " from your private cloud storage" : " from browser storage") + "?",
+                        "Delete",
+                        async function() {
+                            if (item && item.fileId && authUser) {
+                                const delRes = await deleteCloudFile(item.fileId);
+                                if (!delRes.ok) {
+                                    toast(delRes.error || "Could not remove file from cloud storage.", "error");
+                                    return;
+                                }
+                            }
+                            state.data[key].evidence = state.data[key].evidence.filter(function(x) { return x.id !== id; });
+                            saveAndRefresh();
+                            toast("Evidence deleted.");
+                        }
+                    );
+                });
+            });
+        }
+
+        function buildSiwesChapterDraft(chapterId, selectedEvidenceIds) {
+            const acct = state.account || {};
+            const acad = state.academic || {};
+            const setup = state.serviceSetup.siwes || {};
+            const siwes = ensureSiwesMeta();
+            const weeks = (siwes.logbook || []).slice().sort(function(a, b) {
+                return (Number(a.week) || 0) - (Number(b.week) || 0);
+            });
+            const dailies = (siwes.dailyRecords || []).slice().sort(function(a, b) {
+                return String(a.date).localeCompare(String(b.date));
+            });
+            const allEvidence = siwes.evidence || [];
+            const selEv = allEvidence.filter(function(ev) {
+                return selectedEvidenceIds.indexOf(ev.id) !== -1;
+            });
+            const cfgDays = normalizeDays(setup.workingDays);
+            const durationWeeks = inferPlacementDurationWeeks(setup);
+            const periodText = (setup.startDate && setup.endDate) ?
+                (formatDate(setup.startDate) + " to " + formatDate(setup.endDate) + " (" + durationWeeks + "-week placement schedule)") :
+                "[Student to confirm placement start and end dates]";
+
+            const studentName = acct.fullName || "[Student Full Name]";
+            const matric = acad.matricId || "[Matriculation Number]";
+            const dept = acad.department || "[Department]";
+            const faculty = acad.faculty || "";
+            const inst = acad.institution || "[Institution Name]";
+            const level = acad.level || "[Academic Level]";
+            const org = setup.orgName || "[Host Organisation Name]";
+            const orgAddr = setup.orgAddress || "[Organisation Address]";
+            const unit = setup.unit || "[Assigned Unit / Department]";
+            const sup = setup.supervisor || "[Workplace Supervisor Name]";
+            const supContact = setup.supervisorContact || "";
+            const workDaysText = cfgDays.length ? cfgDays.join(", ") : "[Configured working days not yet set]";
+
+            const lines = [];
+
+            if (chapterId === "ch1") {
+                lines.push("1.1 Background of the SIWES Programme");
+                lines.push("This report documents the Student Industrial Work Experience Scheme (SIWES) undertaken by " + studentName + " (" + matric + "), a " + level + " student of the Department of " + dept + (faculty ? ", " + faculty : "") + ", " + inst + ".");
+                lines.push("");
+                lines.push("1.2 Placement Summary");
+                lines.push("The industrial training took place at " + org + ", located at " + orgAddr + ", within the " + unit + " unit. The configured placement period ran from " + periodText + ", following the student's scheduled working days (" + workDaysText + ").");
+                lines.push("");
+                lines.push("1.3 Training Scope Recorded");
+                lines.push("This draft is compiled strictly from " + weeks.length + " saved weekly logbook record(s) and " + dailies.length + " saved daily activity record(s) currently stored in KOLEVO.");
+                lines.push("");
+                lines.push("1.4 Specific Objectives");
+                lines.push("[Student to confirm and edit: list the specific learning objectives approved by your department or workplace supervisor for this attachment.]");
+            } else if (chapterId === "ch2") {
+                lines.push("2.1 Organisation Details");
+                lines.push("Host Organisation: " + org);
+                lines.push("Address: " + orgAddr);
+                lines.push("Assigned Department / Unit: " + unit);
+                lines.push("Workplace Supervisor: " + sup + (supContact ? " (" + supContact + ")" : ""));
+                lines.push("Placement Period: " + periodText);
+                lines.push("Scheduled Working Days: " + workDaysText + ((setup.startTime || setup.endTime) ? " · " + (setup.startTime || "--:--") + " to " + (setup.endTime || "--:--") : ""));
+                lines.push("");
+                lines.push("2.2 Brief Overview of Operations");
+                lines.push("[Student to add verified details: briefly describe the host organisation's mandate, core services or products, and how your assigned unit fits into its workflow.]");
+                lines.push("");
+                lines.push("2.3 Safety and Reporting Structure");
+                lines.push("[Student to confirm: describe the reporting line to your workplace supervisor and any relevant workplace safety or operational procedures observed.]");
+            } else if (chapterId === "ch3") {
+                lines.push("3.1 Summary of Recorded Activities");
+                if (weeks.length) {
+                    weeks.forEach(function(wk) {
+                        lines.push("Week " + wk.week + (wk.dateRange ? " (" + wk.dateRange + ")" : "") + ":");
+                        if (wk.summary && wk.summary.trim()) {
+                            lines.push("  " + wk.summary.trim());
+                        } else {
+                            lines.push("  [No weekly summary saved yet for this week.]");
+                        }
+                        if (wk.tools && wk.tools.trim()) {
+                            lines.push("  Tools / Equipment used: " + wk.tools.trim());
+                        }
+                        if (wk.diagram && wk.diagram.enabled) {
+                            lines.push("  Attached diagram: " + (wk.diagram.title || ("Week " + wk.week + " Technical Diagram")) + (wk.diagram.includeInPdf === false ? " (excluded from PDF)" : " (included in PDF)"));
+                        }
+                    });
+                } else if (dailies.length) {
+                    dailies.forEach(function(d) {
+                        const parts = [d.title, d.description].filter(Boolean).join(" — ");
+                        lines.push(formatDate(d.date) + ": " + (parts || "[Activity details pending]"));
+                        if (d.tools || d.technologies) {
+                            lines.push("  Tools / Technologies: " + [d.tools, d.technologies].filter(Boolean).join(", "));
+                        }
+                    });
+                } else {
+                    lines.push("[No weekly or daily logbook entries have been saved yet. Record your activities first so this chapter reflects verified work done.]");
+                }
+
+                const excKeys = Object.keys(siwes.dayExceptions || {}).sort();
+                if (excKeys.length) {
+                    lines.push("");
+                    lines.push("3.2 Public Holidays & Recorded Exceptions");
+                    excKeys.forEach(function(dt) {
+                        const ex = siwes.dayExceptions[dt];
+                        const hol = getNigerianHoliday(dt);
+                        lines.push("- " + formatDate(dt) + ": " + ex.type + (hol ? " (" + hol.name + ")" : "") + (ex.note ? " — " + ex.note : ""));
+                    });
+                }
+
+                const techSet = [];
+                dailies.forEach(function(d) {
+                    [d.tools, d.technologies].filter(Boolean).forEach(function(v) {
+                        const t = String(v).trim();
+                        if (t && techSet.indexOf(t) === -1) techSet.push(t);
+                    });
+                });
+                weeks.forEach(function(w) {
+                    if (w.tools && w.tools.trim() && techSet.indexOf(w.tools.trim()) === -1) {
+                        techSet.push(w.tools.trim());
+                    }
+                });
+                lines.push("");
+                lines.push("3.3 Tools, Equipment & Skills Logged");
+                if (techSet.length) {
+                    lines.push("Recorded tools and technologies across saved logs: " + techSet.join("; ") + ".");
+                } else {
+                    lines.push("[Student to confirm and list the specific tools, software, instruments, or skills you practiced.]");
+                }
+            } else {
+                const challs = [];
+                const lessons = [];
+                weeks.forEach(function(w) {
+                    if (w.challenges && w.challenges.trim()) {
+                        challs.push("Week " + w.week + ": " + w.challenges.trim());
+                    }
+                });
+                dailies.forEach(function(d) {
+                    if (d.challenges && d.challenges.trim()) {
+                        challs.push(formatDate(d.date) + ": " + d.challenges.trim());
+                    }
+                    if (d.lessons && d.lessons.trim()) {
+                        lessons.push(formatDate(d.date) + ": " + d.lessons.trim());
+                    }
+                });
+                const excList = Object.keys(siwes.dayExceptions || {}).sort().map(function(dt) {
+                    const ex = siwes.dayExceptions[dt];
+                    return formatDate(dt) + " (" + ex.type + (ex.note ? ": " + ex.note : "") + ")";
+                });
+
+                lines.push("4.1 Challenges Encountered");
+                if (challs.length) {
+                    challs.forEach(function(c) { lines.push("- " + c); });
+                } else {
+                    lines.push("[No challenges recorded in your weekly or daily logs yet. Add verified challenges here.]");
+                }
+                if (excList.length) {
+                    lines.push("");
+                    lines.push("Operational Interruptions / Exceptions Logged:");
+                    excList.forEach(function(ex) { lines.push("- " + ex); });
+                }
+
+                lines.push("");
+                lines.push("4.2 Lessons Learned");
+                if (lessons.length) {
+                    lessons.forEach(function(l) { lines.push("- " + l); });
+                } else {
+                    lines.push("[Student to add verified lessons learned during the attachment.]");
+                }
+
+                lines.push("");
+                lines.push("4.3 Recommendations");
+                lines.push("[Student to add practical, experience-based recommendations for future trainees, the host organisation, or the institution.]");
+            }
+
+            if (selEv.length) {
+                lines.push("");
+                lines.push("Referenced Supporting Evidence (Student-Selected):");
+                selEv.forEach(function(ev, idx) {
+                    lines.push("- Evidence Ref " + (idx + 1) + ": " + (ev.title || ev.fileName || "Attachment") + (ev.date ? " (" + formatDate(ev.date) + ")" : "") + (ev.note ? " — " + ev.note : ""));
+                });
+            }
+
+            lines.push("");
+            lines.push("[Draft note: Prepared strictly from saved KOLEVO records as an editable template. Verify all facts, grammar, and placeholders before saving or submitting.]");
+            return lines.join("\n");
+        }
+
+        function renderReports(key) {
+            setCrumb(SERVICE_META[key].short, "Reports");
+            setQuickAction(null, null);
+            const isSiwesReport = key === "siwes";
+            const chapters = state.data[key].reportChapters;
+            let sel = chapters.find(function(c) { return c.id === activeChapter[key]; }) || chapters[0];
+            activeChapter[key] = sel.id;
+            const words = sel.content.trim() ? sel.content.trim().split(/\s+/).length : 0;
+
+            let siwesBuilderHtml = "";
+            if (isSiwesReport) {
+                const aiStatus = getSiwesAiStatus();
+                const siwes = ensureSiwesMeta();
+                const evList = siwes.evidence || [];
+                const weekCount = (siwes.logbook || []).length;
+                const dailyCount = (siwes.dailyRecords || []).length;
+                const acad = state.academic || {};
+                const setup = state.serviceSetup.siwes || {};
+
+                let builderBody = "";
+                if (!aiStatus.active) {
+                    builderBody = renderSiwesPackageAccessCard("AI-Assisted SIWES Report Drafting");
+                } else {
+                    const evChecksHtml = evList.length ?
+                        '<div class="siwes-ev-picker" role="group" aria-label="Select supporting evidence to reference">' +
+                        evList.map(function(ev) {
+                            return (
+                                '<label class="siwes-ev-check">' +
+                                '<input type="checkbox" data-rep-ev-id="' + esc(ev.id) + '" />' +
+                                '<span><strong>' + esc(ev.title || ev.fileName || "Evidence item") + '</strong>' +
+                                (ev.date ? ' <span class="muted">(' + esc(formatDate(ev.date)) + ')</span>' : "") +
+                                '</span></label>'
+                            );
+                        }).join("") +
+                        '</div>' :
+                        '<p class="siwes-ai-note">No evidence files attached yet. You can still generate a chapter outline from your saved academic, placement, and logbook records.</p>';
+
+                    builderBody =
+                        '<p class="siwes-ai-note">Drafts this chapter live with KOLEVO AI using only your saved academic profile, placement details, logbook entries, and the evidence items ticked below. It never invents achievements, metrics, or unverified facts.</p>' +
+                        '<div style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; font-size: 0.8rem; color: var(--ink-700);">' +
+                        '<span class="badge">' + esc(acad.institution || "Institution not set") + '</span>' +
+                        '<span class="badge">' + esc(setup.orgName || "Host org not set") + '</span>' +
+                        '<span class="badge">' + weekCount + ' weekly log(s)</span>' +
+                        '<span class="badge">' + dailyCount + ' daily record(s)</span>' +
+                        '<span class="badge">' + evList.length + ' evidence item(s)</span>' +
+                        '</div>' +
+                        '<div style="margin-bottom: 0.75rem;">' +
+                        '<div class="field-label" style="margin-bottom: 0.35rem;">Supporting evidence to reference in ' + esc(sel.title) + '</div>' +
+                        evChecksHtml +
+                        '</div>' +
+                        '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;">' +
+                        '<button class="btn btn-ai btn-sm" type="button" id="rep-ai-draft-btn">' + ICONS.sparkles + ' Generate chapter draft</button>' +
+                        '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-stop-btn" hidden>Stop</button>' +
+                        '<span class="ai-stream-status" id="rep-ai-status" hidden><span class="save-status-dot" aria-hidden="true"></span><span>Generating draft with KOLEVO AI...</span></span>' +
+                        '</div>' +
+                        '<div id="rep-ai-error" class="ai-error-banner" style="margin-top: 0.65rem;" hidden></div>' +
+                        '<div id="rep-ai-output-wrap"></div>';
+                }
+
+                siwesBuilderHtml =
+                    '<details class="siwes-ai-details" id="rep-ai-details" style="margin-bottom: 1rem;">' +
+                    '<summary class="siwes-ai-summary">' +
+                    '<span>AI-Assisted Chapter Drafting</span>' +
+                    '<span class="siwes-ai-pill">KOLEVO AI</span>' +
+                    '</summary>' +
+                    '<div class="siwes-ai-panel-body">' + builderBody + '</div>' +
+                    '</details>';
+            }
+
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header ' + (isSiwesReport ? "module-header--blue" : "module-header--mint") + '"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">' + esc(SERVICE_META[key].short) + ' Report Builder</h1><p class="view-subtitle">Draft each chapter with KOLEVO AI or manually, then export a formatted academic PDF containing your saved records.</p></div><div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="report-download-pdf">Export PDF</button></div></div>' +
+                (isSiwesReport ? renderSiwesAiAccessBanner("rep-ai") : "") +
+                '<div class="report-layout"><div class="chapter-nav">' + chapters.map(function(c) {
+                    const wc = c.content.trim() ? c.content.trim().split(/\s+/).length : 0;
+                    return '<button class="chapter-btn' + (c.id === sel.id ? " is-active" : "") + '" type="button" data-ch="' + c.id + '"><span>' + esc(c.title) + '</span><span class="mono" style="font-size: 0.72rem;">' + wc + "w</span></button>";
+                }).join("") + '</div><div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(sel.title) + '</h2><span class="meta-line"><span id="report-wc">' + words + ' words</span>' + (sel.updatedAt ? '<span class="meta-sep">·</span><span>Saved ' + esc(formatDate(sel.updatedAt)) + "</span>" : "") + '</span></div><div class="panel-body">' + siwesBuilderHtml + '<textarea class="textarea" id="report-editor" style="min-height: 280px;" placeholder="Start writing...">' + esc(sel.content) + '</textarea><div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;"><button class="btn btn-secondary" type="button" id="report-save-btn">Save draft</button><button class="btn btn-pdf" type="button" id="report-export-footer">Export PDF</button></div></div></div></div></div>';
+
+            main.querySelectorAll("[data-ch]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    activeChapter[key] = b.getAttribute("data-ch");
+                    renderReports(key);
+                });
+            });
+            const ed = document.getElementById("report-editor");
+
+            function syncReportWc() {
+                document.getElementById("report-wc").textContent = (ed.value.trim() ? ed.value.trim().split(/\s+/).length : 0) + " words";
+            }
+            ed.addEventListener("input", syncReportWc);
+
+            if (isSiwesReport) {
+                bindSiwesAiAccessBanner("rep-ai", function() { renderReports(key); });
+                bindSiwesTrialRestoreButtons(main, function() { renderReports(key); });
+
+                const draftBtn = document.getElementById("rep-ai-draft-btn");
+                const stopBtn = document.getElementById("rep-ai-stop-btn");
+                const statusEl = document.getElementById("rep-ai-status");
+                const errEl = document.getElementById("rep-ai-error");
+                const outWrap = document.getElementById("rep-ai-output-wrap");
+                let repAbort = null;
+
+                async function runReportDraftStream() {
+                    if (!draftBtn || !outWrap) return;
+                    if (repAbort) { try { repAbort.abort(); } catch (_e) { /* ignore */ } }
+                    repAbort = new AbortController();
+
+                    const chosenEvIds = Array.from(main.querySelectorAll("[data-rep-ev-id]:checked")).map(function(el) {
+                        return el.getAttribute("data-rep-ev-id");
+                    });
+                    const siwesMeta = ensureSiwesMeta();
+                    const selEv = (siwesMeta.evidence || []).filter(function(ev) { return chosenEvIds.indexOf(ev.id) !== -1; });
+                    const dur = computeTrainingDuration(state.serviceSetup.siwes && state.serviceSetup.siwes.startDate, state.serviceSetup.siwes && state.serviceSetup.siwes.endDate);
+
+                    const wsCtx = buildAiWorkspaceContext();
+                    wsCtx.selectedEvidence = selEv.map(function(ev) {
+                        return { title: ev.title || ev.fileName || "Evidence", date: ev.date || "", note: ev.note || "" };
+                    });
+                    wsCtx.chapterTitle = sel.title;
+                    wsCtx.trainingDuration = dur.valid ? dur.label : "Not configured";
+
+                    const prompt = [
+                        "Write a polished, formal Nigerian university SIWES technical report draft for the section: \"" + sel.title + "\".",
+                        "Use ONLY facts present in the student's saved academic profile, placement details, weekly/daily logbook records, and selected supporting evidence.",
+                        "Training period: " + (dur.rangeLabel || "Not configured") + (dur.valid ? " (" + dur.label + ")" : "") + ".",
+                        "Do NOT fabricate activities, metrics, equipment, company history, dates, or supervisor comments.",
+                        "Where a required academic detail is missing from saved records, insert a clear bracketed placeholder like [Insert verified detail].",
+                        "Return clean plain-text academic prose with clear numbered subheadings (no markdown fences).",
+                    ].join("\n");
+
+                    errEl.hidden = true;
+                    errEl.textContent = "";
+                    if (stopBtn) stopBtn.hidden = false;
+                    if (statusEl) statusEl.hidden = false;
+                    window.KOLEVO_UI.setButtonLoading(draftBtn, true);
+
+                    outWrap.innerHTML =
+                        '<div class="siwes-ai-output">' +
+                        '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">' +
+                        '<span class="siwes-ai-pill">AI Draft · Requires student review</span>' +
+                        '<span class="muted" id="rep-ai-meta" style="font-size: 0.76rem;">Streaming live from KOLEVO AI</span>' +
+                        '</div>' +
+                        '<textarea class="textarea" id="rep-ai-preview-text" rows="10" style="min-height: 210px;" placeholder="Draft text will stream here..."></textarea>' +
+                        '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.65rem;">' +
+                        '<button class="btn btn-primary btn-sm" type="button" id="rep-ai-append-btn" disabled>Append to chapter draft</button>' +
+                        '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-replace-btn" disabled>Replace chapter editor</button>' +
+                        '<button class="btn btn-secondary btn-sm" type="button" id="rep-ai-retry-btn" hidden>Retry</button>' +
+                        '<span class="muted" style="font-size: 0.76rem;">Review and edit carefully before clicking Save draft.</span>' +
+                        '</div></div>';
+
+                    const prevArea = document.getElementById("rep-ai-preview-text");
+                    const appendBtn = document.getElementById("rep-ai-append-btn");
+                    const replaceBtn = document.getElementById("rep-ai-replace-btn");
+                    const retryBtn = document.getElementById("rep-ai-retry-btn");
+                    const metaEl = document.getElementById("rep-ai-meta");
+
+                    function enableActions() {
+                        const hasText = Boolean(prevArea && prevArea.value.trim());
+                        if (appendBtn) appendBtn.disabled = !hasText;
+                        if (replaceBtn) replaceBtn.disabled = !hasText;
+                    }
+
+                    if (appendBtn && prevArea) {
+                        appendBtn.addEventListener("click", function() {
+                            const existing = ed.value.trim();
+                            ed.value = existing ? (existing + "\n\n" + prevArea.value.trim()) : prevArea.value.trim();
+                            syncReportWc();
+                            toast("Draft appended to editor. Review carefully and click Save draft.", "success");
+                        });
+                    }
+                    if (replaceBtn && prevArea) {
+                        replaceBtn.addEventListener("click", function() {
+                            if (ed.value.trim()) {
+                                confirmAction("Replace existing chapter text?", "This will replace the current text in the editor with the AI draft.", "Replace", function() {
+                                    ed.value = prevArea.value;
+                                    syncReportWc();
+                                    toast("Chapter editor updated. Click Save draft once reviewed.");
+                                });
+                            } else {
+                                ed.value = prevArea.value;
+                                syncReportWc();
+                                toast("Chapter editor updated. Click Save draft once reviewed.");
+                            }
+                        });
+                    }
+                    if (retryBtn) {
+                        retryBtn.addEventListener("click", function() { runReportDraftStream(); });
+                    }
+
+                    let accumulated = "";
+                    let hadError = false;
+                    try {
+                        await streamKolevoAi({
+                            mode: "report",
+                            prompt: prompt,
+                            workspaceContext: wsCtx,
+                            signal: repAbort.signal,
+                            onDelta: function(chunk) {
+                                accumulated += chunk;
+                                if (prevArea) {
+                                    prevArea.value = accumulated;
+                                    prevArea.scrollTop = prevArea.scrollHeight;
+                                }
+                                enableActions();
+                            },
+                            onDone: function() {
+                                if (!hadError && metaEl) metaEl.textContent = "Ready for review · Edit freely before inserting";
+                                enableActions();
+                            },
+                            onAbort: function() {
+                                if (metaEl) metaEl.textContent = "Stopped";
+                                if (retryBtn) retryBtn.hidden = false;
+                                enableActions();
+                            },
+                            onError: function(msg) {
+                                hadError = true;
+                                if (errEl) {
+                                    errEl.textContent = msg || "Could not generate chapter draft. Try again.";
+                                    errEl.hidden = false;
+                                }
+                                if (metaEl) metaEl.textContent = "Generation failed";
+                                if (retryBtn) retryBtn.hidden = false;
+                                enableActions();
+                            },
+                        });
+                    } finally {
+                        repAbort = null;
+                        if (stopBtn) stopBtn.hidden = true;
+                        if (statusEl) statusEl.hidden = true;
+                        window.KOLEVO_UI.setButtonLoading(draftBtn, false);
+                    }
+                }
+
+                if (draftBtn && outWrap) {
+                    draftBtn.addEventListener("click", runReportDraftStream);
+                }
+                if (stopBtn) {
+                    stopBtn.addEventListener("click", function() {
+                        if (repAbort) { try { repAbort.abort(); } catch (_e) { /* ignore */ } }
+                    });
+                }
+            }
+
+            document.getElementById("report-save-btn").addEventListener("click", function() {
+                sel.content = ed.value;
+                sel.updatedAt = todayIso();
+                saveAndRefresh();
+                toast("Chapter draft saved.", "success");
+            });
+            document.getElementById("report-download-pdf").addEventListener("click", function() {
+                sel.content = ed.value;
+                writeState(state);
+                exportServicePdf(key, this);
+            });
+            document.getElementById("report-export-footer").addEventListener("click", function() {
+                sel.content = ed.value;
+                writeState(state);
+                exportServicePdf(key, this);
+            });
+        }
+
+        function openReminderModal(key) {
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="rm-form"><div class="field"><label class="field-label" for="rm-title">Reminder</label><input class="input" id="rm-title" type="text" required /></div><div class="field"><label class="field-label" for="rm-due">Due date</label><input class="input" id="rm-due" type="date" value="' + todayIso() + '" required /></div><div class="modal-footer"><button class="btn btn-primary" type="submit">Add reminder</button></div></form>';
+            const modal = openModal({ title: "New reminder", content: wrap });
+            wrap.querySelector("#rm-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                state.data[key].reminders.unshift({ id: uid("rm"), title: wrap.querySelector("#rm-title").value.trim(), due: wrap.querySelector("#rm-due").value, done: false });
+                modal.close();
+                saveAndRefresh();
+            });
+        }
+
+        function renderReminders(key) {
+            setCrumb(SERVICE_META[key].short, "Reminders");
+            setQuickAction("Add reminder", function() { openReminderModal(key); });
+            const items = state.data[key].reminders;
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header ' + (key === "siwes" ? "module-header--blue" : "module-header--mint") + '"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].short) + '</span><h1 class="view-title">Reminders</h1><p class="view-subtitle">Deadlines and supervisor follow-ups.</p></div></div>' +
+                (items.length ?
+                    '<div class="panel"><div class="entry-list">' + items.map(function(r) {
+                        return '<div class="entry-row"><label class="checkbox-label" style="flex: 1;"><input type="checkbox" data-toggle-rm="' + r.id + '"' + (r.done ? " checked" : "") + ' /><span><span class="entry-title" style="' + (r.done ? "text-decoration: line-through; opacity: 0.6;" : "") + '">' + esc(r.title) + '</span><span class="field-hint" style="display: block;">Due ' + esc(formatDate(r.due)) + '</span></span></label><button class="inline-action inline-action--danger" type="button" data-del-rm="' + r.id + '">Delete</button></div>';
+                    }).join("") + "</div></div>" :
+                    renderEmpty("All clear", "Add upcoming deadlines here.", "Add reminder", "empty-rm-btn")) +
+                "</div>";
+            const eb = document.getElementById("empty-rm-btn");
+            if (eb) eb.addEventListener("click", function() { openReminderModal(key); });
+            main.querySelectorAll("[data-toggle-rm]").forEach(function(chk) {
+                chk.addEventListener("change", function() {
+                    const it = items.find(function(x) { return x.id === chk.getAttribute("data-toggle-rm"); });
+                    if (it) {
+                        it.done = chk.checked;
+                        saveAndRefresh();
+                    }
+                });
+            });
+            main.querySelectorAll("[data-del-rm]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-rm");
+                    confirmAction("Delete reminder?", "Remove this reminder from your list?", "Delete", function() {
+                        state.data[key].reminders = state.data[key].reminders.filter(function(x) { return x.id !== id; });
+                        saveAndRefresh();
+                        toast("Reminder deleted.");
+                    });
+                });
+            });
+        }
+
+        function getActiveProject() {
+            const items = state.data.projects.items;
+            if (!items.length) return null;
+            let f = items.find(function(p) { return p.id === state.data.projects.activeProjectId; });
+            if (!f) {
+                f = items[0];
+                state.data.projects.activeProjectId = f.id;
+            }
+            return f;
+        }
+
+        function openProjectModal() {
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="prj-form"><div class="field"><label class="field-label" for="prj-title">Project title</label><input class="input" id="prj-title" type="text" required /></div><div class="form-grid-2"><div class="field"><label class="field-label" for="prj-course">Course / group</label><input class="input" id="prj-course" type="text" required /></div><div class="field"><label class="field-label" for="prj-deadline">Deadline</label><input class="input" id="prj-deadline" type="date" value="' + todayIso() + '" required /></div></div><div class="field"><label class="field-label" for="prj-summary">Summary</label><textarea class="textarea" id="prj-summary"></textarea></div><div class="modal-footer"><button class="btn btn-coral" type="submit">Create project</button></div></form>';
+            const modal = openModal({ title: "New collaborative project", content: wrap });
+            wrap.querySelector("#prj-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                const id = uid("prj");
+                state.data.projects.items.push({ id: id, title: wrap.querySelector("#prj-title").value.trim(), course: wrap.querySelector("#prj-course").value.trim(), deadline: wrap.querySelector("#prj-deadline").value, summary: wrap.querySelector("#prj-summary").value.trim() || "Collaborative project.", members: [state.account.fullName] });
+                state.data.projects.activeProjectId = id;
+                modal.close();
+                saveAndRefresh();
+            });
+        }
+
+        function renderProjectsOverview() {
+            setCrumb("Project Collaboration", "Project Overview");
+            setQuickAction("New project", openProjectModal);
+            const prj = getActiveProject();
+            const tasks = prj ? state.data.projects.tasks.filter(function(t) { return t.projectId === prj.id; }) : [];
+            const done = tasks.filter(function(t) { return t.status === "Done"; }).length;
+            const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">' + (prj ? esc(prj.title) : "Project Overview") + '</h1><p class="view-subtitle">' + (prj ? esc(prj.course) + " · Due " + esc(formatDate(prj.deadline)) : "Create a project to collaborate with your team.") + "</p></div>" +
+                (prj ? '<div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="prj-download-pdf">Download PDF</button></div>' : "") + "</div>" +
+                (prj ?
+                    '<div class="kpi-grid"><div class="kpi-card kpi-card--coral"><span class="kpi-label">Progress</span><span class="kpi-value tabular">' + pct + '%</span><span class="kpi-meta">' + done + " of " + tasks.length + ' tasks done</span></div><div class="kpi-card"><span class="kpi-label">Members</span><span class="kpi-value tabular">' + prj.members.length + '</span><span class="kpi-meta">Team</span></div><div class="kpi-card"><span class="kpi-label">Documents</span><span class="kpi-value tabular">' + state.data.projects.documents.filter(function(d) { return d.projectId === prj.id; }).length + '</span><span class="kpi-meta">Shared</span></div><div class="kpi-card"><span class="kpi-label">Announcements</span><span class="kpi-value tabular">' + state.data.projects.announcements.filter(function(a) { return a.projectId === prj.id; }).length + '</span><span class="kpi-meta">Updates</span></div></div>' +
+                    '<div class="panel"><div class="panel-head"><h2 class="panel-title">Milestone completion</h2></div><div class="panel-body"><div class="progress-track"><div class="progress-fill progress-fill--coral" style="--progress:' + (pct / 100).toFixed(2) + '"></div></div><p style="font-size: 0.9rem; color: var(--ink-body); margin-top: 1rem;">' + esc(prj.summary) + '</p></div></div>' :
+                    renderEmpty("Create your first project", "Organize tasks, team notes, and documents in one workspace.", "Create project", "empty-prj-btn")) +
+                "</div>";
+            const pdfBtn = document.getElementById("prj-download-pdf");
+            if (pdfBtn) pdfBtn.addEventListener("click", function() { exportServicePdf("projects", this); });
+            const eb = document.getElementById("empty-prj-btn");
+            if (eb) eb.addEventListener("click", openProjectModal);
+        }
+
+        function renderProjectsList() {
+            setCrumb("Project Collaboration", "My Projects");
+            setQuickAction("New project", openProjectModal);
+            const items = state.data.projects.items;
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">My Projects</h1><p class="view-subtitle">Manage active team workspaces and export formal documentation.</p></div>' +
+                (items.length ? '<div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="pl-download-pdf">Download PDF</button></div>' : "") + "</div>" +
+                (items.length ?
+                    '<div class="panel"><div class="entry-list">' + items.map(function(p) {
+                        const act = p.id === state.data.projects.activeProjectId;
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(p.title) + '</p><p class="entry-desc">' + esc(p.summary) + '</p><div class="meta-line"><span>' + esc(p.course) + '</span><span class="meta-sep">·</span><span>Due ' + esc(formatDate(p.deadline)) + "</span>" + (act ? '<span class="meta-sep">·</span><span class="status-text status-text--coral">Active</span>' : "") + '</div></div><div class="entry-actions">' + (!act ? '<button class="inline-action" type="button" data-sel-prj="' + p.id + '">Set active</button>' : "") + '<button class="inline-action inline-action--danger" type="button" data-del-prj="' + p.id + '">Delete</button></div></div>';
+                    }).join("") + "</div></div>" :
+                    renderEmpty("No projects yet", "Create your first project workspace.", "Create project", "empty-pl-btn")) +
+                "</div>";
+            const pdfBtn = document.getElementById("pl-download-pdf");
+            if (pdfBtn) pdfBtn.addEventListener("click", function() { exportServicePdf("projects", this); });
+            const eb = document.getElementById("empty-pl-btn");
+            if (eb) eb.addEventListener("click", openProjectModal);
+            main.querySelectorAll("[data-sel-prj]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    state.data.projects.activeProjectId = b.getAttribute("data-sel-prj");
                     saveAndRefresh();
-                    toast('Weekly logbook entry saved.', 'success');
+                });
+            });
+            main.querySelectorAll("[data-del-prj]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-prj");
+                    confirmAction("Delete project?", "Remove this project and all linked tasks permanently from local storage?", "Delete", function() {
+                        state.data.projects.items = state.data.projects.items.filter(function(p) { return p.id !== id; });
+                        state.data.projects.tasks = state.data.projects.tasks.filter(function(t) { return t.projectId !== id; });
+                        if (state.data.projects.activeProjectId === id) state.data.projects.activeProjectId = state.data.projects.items[0] ? state.data.projects.items[0].id : null;
+                        saveAndRefresh();
+                        toast("Project deleted.");
+                    });
+                });
+            });
+        }
+
+        function openTaskModal(prj) {
+            const wrap = document.createElement("div");
+            wrap.innerHTML =
+                '<form class="modal-form" id="tk-form"><div class="field"><label class="field-label" for="tk-title">Task</label><input class="input" id="tk-title" type="text" required /></div><div class="form-grid-2"><div class="field"><label class="field-label" for="tk-owner">Owner</label><input class="input" id="tk-owner" type="text" value="' + esc(state.account.fullName) + '" required /></div><div class="field"><label class="field-label" for="tk-due">Due</label><input class="input" id="tk-due" type="date" value="' + todayIso() + '" /></div></div><div class="field"><label class="field-label" for="tk-status">Status</label><select class="select" id="tk-status"><option value="To do">To do</option><option value="In progress">In progress</option><option value="Done">Done</option></select></div><div class="modal-footer"><button class="btn btn-coral" type="submit">Add task</button></div></form>';
+            const modal = openModal({ title: "New task", content: wrap });
+            wrap.querySelector("#tk-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                state.data.projects.tasks.push({ id: uid("tk"), projectId: prj.id, title: wrap.querySelector("#tk-title").value.trim(), owner: wrap.querySelector("#tk-owner").value.trim(), due: wrap.querySelector("#tk-due").value, status: wrap.querySelector("#tk-status").value });
+                modal.close();
+                saveAndRefresh();
+            });
+        }
+
+        function renderProjectsTasks() {
+            const prj = getActiveProject();
+            setCrumb("Project Collaboration", "Tasks");
+            setQuickAction(prj ? "Add task" : "New project", function() {
+                if (prj) openTaskModal(prj);
+                else openProjectModal();
+            });
+            if (!prj) {
+                main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project first.", "Create project", "empty-pt-btn") + "</div>";
+                document.getElementById("empty-pt-btn").addEventListener("click", openProjectModal);
+                return;
+            }
+            const tasks = state.data.projects.tasks.filter(function(t) { return t.projectId === prj.id; });
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Tasks</h1><p class="view-subtitle">' + esc(prj.title) + "</p></div></div>" +
+                '<div class="kanban-grid">' + ["To do", "In progress", "Done"].map(function(col) {
+                    const list = tasks.filter(function(t) { return t.status === col; });
+                    const next = col === "To do" ? "In progress" : col === "In progress" ? "Done" : "To do";
+                    return '<div class="kanban-col"><div class="kanban-head"><span>' + col + '</span><span class="mono" style="font-size: 0.78rem;">' + list.length + "</span></div>" +
+                        (list.length ? list.map(function(t) {
+                            return '<div class="kanban-card"><p class="kanban-card-title">' + esc(t.title) + '</p><p class="field-hint">' + esc(t.owner) + (t.due ? " · " + esc(formatDate(t.due)) : "") + '</p><div class="kanban-card-actions"><button class="inline-action" type="button" data-mv-tk="' + t.id + '" data-next="' + next + '">' + (col === "Done" ? "Reopen" : "Move → " + next) + '</button><button class="inline-action inline-action--danger" type="button" data-del-tk="' + t.id + '">Delete</button></div></div>';
+                        }).join("") : '<p class="field-hint">Empty</p>') + "</div>";
+                }).join("") + "</div></div>";
+            main.querySelectorAll("[data-mv-tk]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const t = state.data.projects.tasks.find(function(x) { return x.id === b.getAttribute("data-mv-tk"); });
+                    if (t) {
+                        t.status = b.getAttribute("data-next");
+                        saveAndRefresh();
+                    }
+                });
+            });
+            main.querySelectorAll("[data-del-tk]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-tk");
+                    confirmAction("Delete task?", "Remove this task permanently from this project board?", "Delete", function() {
+                        state.data.projects.tasks = state.data.projects.tasks.filter(function(x) { return x.id !== id; });
+                        saveAndRefresh();
+                        toast("Task deleted.");
+                    });
+                });
+            });
+        }
+
+        function renderProjectsCollab() {
+            const prj = getActiveProject();
+            setCrumb("Project Collaboration", "Collaboration");
+            setQuickAction(null, null);
+            if (!prj) {
+                main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project to collaborate.", "Create project", "empty-pc-btn") + "</div>";
+                document.getElementById("empty-pc-btn").addEventListener("click", openProjectModal);
+                return;
+            }
+            const posts = state.data.projects.discussions.filter(function(d) { return d.projectId === prj.id; });
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Collaboration</h1><p class="view-subtitle">' + esc(prj.title) + "</p></div></div>" +
+                '<div class="app-grid-2"><div class="panel"><div class="panel-head"><h2 class="panel-title">Updates</h2></div><div class="panel-body"><form id="disc-form" style="display: grid; gap: 0.7rem; margin-bottom: 1rem;"><textarea class="textarea" id="disc-msg" style="min-height: 80px;" required placeholder="Share an update..."></textarea><div><button class="btn btn-coral btn-sm" type="submit">Post update</button></div></form>' +
+                (posts.length ? '<div class="entry-list">' + posts.map(function(p) { return '<div class="entry-row" style="padding-inline: 0;"><div class="entry-main"><p class="entry-title">' + esc(p.author) + ' <span class="field-hint">· ' + esc(p.date) + '</span></p><p class="entry-desc">' + esc(p.message) + "</p></div></div>"; }).join("") + "</div>" : '<p class="field-hint">No updates yet.</p>') +
+                '</div></div><div class="panel"><div class="panel-head"><h2 class="panel-title">Members</h2></div><div class="panel-body"><ul style="display: grid; gap: 0.6rem; margin-bottom: 1rem;">' +
+                prj.members.map(function(m) { return '<li style="display: flex; align-items: center; gap: 0.6rem;"><span class="avatar" style="width: 30px; height: 30px; font-size: 0.7rem;">' + esc(getInitials(m)) + '</span><span>' + esc(m) + "</span></li>"; }).join("") +
+                '</ul><form id="mem-form" style="display: flex; gap: 0.5rem;"><input class="input" id="mem-name" type="text" placeholder="Add teammate" required /><button class="btn btn-secondary btn-sm" type="submit">Add</button></form></div></div></div></div>';
+            document.getElementById("disc-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                state.data.projects.discussions.unshift({ id: uid("dc"), projectId: prj.id, author: state.account.fullName, date: "Just now", message: document.getElementById("disc-msg").value.trim() });
+                saveAndRefresh();
+            });
+            document.getElementById("mem-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                prj.members.push(document.getElementById("mem-name").value.trim());
+                saveAndRefresh();
+            });
+        }
+
+        function formatMsgTimestamp(iso) {
+            if (!iso) return "";
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return String(iso);
+            return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        }
+
+        function avatarToneForName(name) {
+            const s = String(name || "");
+            let sum = 0;
+            for (let i = 0; i < s.length; i++) sum += s.charCodeAt(i);
+            const tones = ["br-avatar--coral", "br-avatar--blue", "br-avatar--mint", ""];
+            return tones[sum % tones.length];
+        }
+
+        function renderBrainstormingRoom() {
+            ensureProjectsRoomStore();
+            setCrumb("Project Collaboration", "Brainstorming Room");
+            setQuickAction(null, null);
+
+            const projects = state.data.projects.items || [];
+            if (!state.data.projects.roomIntroSeen) {
+                main.innerHTML =
+                    '<div class="view-stage">' +
+                    '<section class="br-splash" aria-labelledby="br-splash-title">' +
+                    '<svg class="br-splash-visual" viewBox="0 0 360 190" fill="none" role="img" aria-label="Illustration of connected project team ideas">' +
+                    '<circle cx="180" cy="95" r="76" fill="#E5533D" fill-opacity="0.06" />' +
+                    '<circle cx="115" cy="95" r="46" fill="#2457F5" fill-opacity="0.06" />' +
+                    '<circle cx="245" cy="95" r="46" fill="#0E9F6E" fill-opacity="0.07" />' +
+                    '<path d="M98 92 C135 55, 225 55, 262 92" stroke="#181B3A" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="5 5" />' +
+                    '<path d="M98 110 C138 148, 222 148, 262 110" stroke="#E5533D" stroke-opacity="0.32" stroke-width="2" />' +
+                    '<g class="br-node-float">' +
+                    '<rect x="28" y="64" width="108" height="44" rx="10" fill="#FFFFFF" stroke="#2457F5" stroke-opacity="0.28" stroke-width="1.5" />' +
+                    '<circle cx="48" cy="86" r="10" fill="#2457F5" />' +
+                    '<rect x="66" y="79" width="54" height="6" rx="3" fill="#181B3A" fill-opacity="0.72" />' +
+                    '<rect x="66" y="90" width="38" height="5" rx="2.5" fill="#5D6382" fill-opacity="0.45" />' +
+                    '</g>' +
+                    '<g class="br-node-float br-node-float--delay">' +
+                    '<rect x="224" y="64" width="108" height="44" rx="10" fill="#FFFFFF" stroke="#0E9F6E" stroke-opacity="0.32" stroke-width="1.5" />' +
+                    '<circle cx="244" cy="86" r="10" fill="#0E9F6E" />' +
+                    '<rect x="262" y="79" width="54" height="6" rx="3" fill="#181B3A" fill-opacity="0.72" />' +
+                    '<rect x="262" y="90" width="42" height="5" rx="2.5" fill="#5D6382" fill-opacity="0.45" />' +
+                    '</g>' +
+                    '<rect x="128" y="108" width="104" height="54" rx="12" fill="#181B3A" />' +
+                    '<circle cx="154" cy="135" r="12" fill="#E5533D" />' +
+                    '<path d="M150 135l3 3 5-6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />' +
+                    '<rect x="174" y="128" width="42" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.92" />' +
+                    '<rect x="174" y="139" width="30" height="5" rx="2.5" fill="#C8CBE0" fill-opacity="0.6" />' +
+                    '</svg>' +
+                    '<h1 class="br-splash-title" id="br-splash-title">Brainstorming Room</h1>' +
+                    '<p class="br-splash-copy">Share ideas, discuss solutions and think through your project together.</p>' +
+                    '<button class="btn btn-coral btn-lg" type="button" id="br-enter-btn">Enter Brainstorming Room</button>' +
+                    '<p class="field-hint">Each project has its own private room tied to project members. Local preview stores messages in this browser.</p>' +
+                    '</section></div>';
+
+                document.getElementById("br-enter-btn").addEventListener("click", function() {
+                    state.data.projects.roomIntroSeen = true;
+                    writeState(state);
+                    renderBrainstormingRoom();
                 });
                 return;
             }
 
-            const q = (searchFilter || '').trim().toLowerCase();
-            const filtered = records.filter(function(item) {
-                const text = [item.week, item.dateRange, item.summary, item.tools, item.challenges].join(' ').toLowerCase();
-                return !q || text.indexOf(q) !== -1;
-            });
-            const completed = records.filter(function(item) { return item.status === 'Completed'; }).length;
-            main.innerHTML =
-                '<div class="view-stage lb-page">' +
-                '<div class="lb-page-head"><div><span class="cmd-eyebrow">SIWES WORKSPACE</span><h1 class="cmd-title">Logbook</h1><p class="cmd-meta">Your weekly SIWES records, organised by placement week.</p></div><button class="btn btn-primary" type="button" id="lb-new-week">New weekly entry</button></div>' +
-                '<div class="lb-overview-strip"><div><strong>' + records.length + '</strong><span>Weeks recorded</span></div><div><strong>' + completed + '</strong><span>Completed weeks</span></div><div><strong>' + (state.data.siwes.voiceNotes || []).length + '</strong><span>Voice summaries</span></div></div>' +
-                '<div class="lb-list-toolbar"><label class="lb-search"><span class="sr-only">Search weekly logbook</span><input class="input" id="lb-week-search" type="search" placeholder="Search your weekly records..." value="' + esc(searchFilter || '') + '"></label><span class="field-hint">' + filtered.length + ' of ' + records.length + ' weeks</span></div>' +
-                (filtered.length ? '<div class="lb-week-list">' + filtered.map(function(item) {
-                    const entries = item.dayEntries || {};
-                    const dayRows = Object.keys(entries).map(function(day) { const val = entryText(entries[day]); return val ? '<div class="lb-saved-day"><strong>' + esc(day) + '</strong><p>' + esc(val) + '</p></div>' : ''; }).filter(Boolean).join('');
-                    const voiceCount = (item.voiceNoteIds || []).length;
-                    return '<article class="lb-week-card"><details class="lb-week-expand"><summary class="lb-week-card-head"><div><span class="lb-week-number">WEEK ' + esc(item.week) + '</span><h2>' + esc(item.dateRange || (item.weekStart ? formatDate(item.weekStart) : 'Date range unavailable')) + '</h2><span class="lb-expand-hint">View daily entries</span></div><div class="lb-week-summary-meta"><span class="lb-status-pill' + (item.status === 'Completed' ? ' is-complete' : '') + '">' + esc(item.status || 'In progress') + '</span><span class="lb-expand-chevron" aria-hidden="true">⌄</span></div></summary>' +
-                        '<div class="lb-week-expanded-content">' + (dayRows ? '<div class="lb-saved-days">' + dayRows + '</div>' : (item.summary ? '<p class="lb-week-summary">' + esc(item.summary) + '</p>' : '<p class="field-hint">No daily activities recorded in this week yet.</p>')) +
-                        '<div class="lb-week-card-foot"><span>' + (voiceCount ? voiceCount + ' voice summary note(s)' : 'No voice summary') + '</span><div><button class="inline-action" type="button" data-edit-week="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-delete-week="' + esc(item.id) + '">Delete</button></div></div></div></details></article>';
-                }).join('') + '</div>' : renderEmpty(records.length ? 'No matching weekly records' : 'Your Logbook is ready', records.length ? 'Try another search term.' : 'Create your first weekly entry to start documenting your SIWES experience.', records.length ? '' : 'Create weekly entry', 'lb-empty-create')) +
-                '</div>';
+            const prj = getActiveProject();
+            if (!prj) {
+                main.innerHTML =
+                    '<div class="view-stage">' +
+                    '<div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Brainstorming Room</h1><p class="view-subtitle">Create a project first to open its dedicated team discussion room.</p></div></div>' +
+                    renderEmpty("No project room yet", "Every project automatically receives its own Brainstorming Room.", "Create project", "br-empty-prj-btn") +
+                    "</div>";
+                document.getElementById("br-empty-prj-btn").addEventListener("click", openProjectModal);
+                return;
+            }
 
-            document.getElementById('lb-new-week').addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
-            const emptyCreate = document.getElementById('lb-empty-create');
-            if (emptyCreate) emptyCreate.addEventListener('click', function() { showLogbookForm = true; editingLogbookId = null; draftVoiceIds = []; renderSiwesLogbook(); });
-            const search = document.getElementById('lb-week-search');
-            if (search) search.addEventListener('input', function() { const pos = search.selectionStart || 0; searchFilter = search.value; renderSiwesLogbook(); const next = document.getElementById('lb-week-search'); if (next) { next.focus(); next.setSelectionRange(pos, pos); } });
-            main.querySelectorAll('[data-edit-week]').forEach(function(button) { button.addEventListener('click', function() { editingLogbookId = button.getAttribute('data-edit-week'); showLogbookForm = true; renderSiwesLogbook(); }); });
-            main.querySelectorAll('[data-delete-week]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-delete-week'); confirmAction('Delete this weekly record?', 'This removes the weekly logbook entry. Evidence files and voice notes remain in your library.', 'Delete week', function() { state.data.siwes.logbook = state.data.siwes.logbook.filter(function(item) { return item.id !== id; }); saveAndRefresh(); toast('Weekly record deleted.', 'success'); }); }); });
+            const currentUser = (state.account.fullName || "Student").trim();
+            const memberList = Array.isArray(prj.members) ? prj.members : [];
+            const isMember = !memberList.length || memberList.some(function(m) {
+                const mn = typeof m === "object" && m ? m.name : m;
+                return String(mn || "").trim().toLowerCase() === currentUser.toLowerCase();
+            }) || state.isSample;
+
+            if (!isMember) {
+                main.innerHTML =
+                    '<div class="view-stage">' +
+                    '<div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Brainstorming Room</h1><p class="view-subtitle">' + esc(prj.title) + "</p></div></div>" +
+                    '<div class="notice notice--info">Only members listed on this project can access its Brainstorming Room. Add yourself in Collaboration to continue.</div></div>';
+                return;
+            }
+
+            const room = getProjectRoom(prj.id);
+            if (!brainstormRoomLoading) {
+                room.lastReadAt = new Date().toISOString();
+                writeState(state);
+                renderSidebar();
+            }
+
+            const q = brainstormSearch.trim().toLowerCase();
+            const visibleMessages = room.messages.filter(function(m) {
+                if (!q) return true;
+                return ((m.text || "") + " " + (m.author || "")).toLowerCase().includes(q);
+            });
+            const reactionSet = ["👍", "💡", "✅", "❤️"];
+            const editingMsg = brainstormEditingId ? room.messages.find(function(m) { return m.id === brainstormEditingId; }) : null;
+
+            main.innerHTML =
+                '<div class="view-stage">' +
+                '<div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">Brainstorming Room</h1><p class="view-subtitle">Dedicated discussion space for ' + esc(prj.title) + '.</p></div>' +
+                (projects.length > 1 ?
+                    '<div class="module-actions"><select class="select" id="br-project-switch" aria-label="Switch project room" style="min-height: 36px; font-size: 0.82rem; padding: 0.35rem 2rem 0.35rem 0.7rem;">' +
+                    projects.map(function(p) {
+                        const uc = getRoomUnreadCount(p.id);
+                        return '<option value="' + esc(p.id) + '"' + (p.id === prj.id ? " selected" : "") + ">" + esc(p.title) + (uc ? " (" + uc + " unread)" : "") + "</option>";
+                    }).join("") + "</select></div>" :
+                    "") +
+                "</div>" +
+                '<div class="notice notice--info" style="margin-bottom: 1rem;">Local demonstration mode: messages and attachments are stored in this browser only. Real-time delivery, shared history, membership permissions, and cloud storage require backend integration.</div>' +
+                '<div class="br-shell">' +
+                '<div class="br-main">' +
+                '<div class="br-room-head">' +
+                '<div class="br-room-info"><div class="br-room-name">' + esc(prj.title) + '</div><span class="br-room-id">' + esc(prj.course || "Group") + " · Room ID: " + esc(prj.id) + '</span></div>' +
+                '<div class="br-room-controls">' +
+                '<input class="input br-search-input" id="br-search" type="search" placeholder="Search messages..." value="' + esc(brainstormSearch) + '" />' +
+                '<button class="btn btn-secondary btn-sm br-members-toggle" type="button" id="br-members-toggle">Members (' + memberList.length + ")</button>" +
+                "</div></div>" +
+                '<div class="br-messages" id="br-messages" aria-live="polite">' +
+                (brainstormRoomLoading ?
+                    '<div class="br-loading"><span class="br-spinner" aria-hidden="true"></span><span>Loading project room...</span></div>' :
+                    visibleMessages.length ?
+                    visibleMessages.map(function(m) {
+                        const mine = (m.author || "").trim().toLowerCase() === currentUser.toLowerCase();
+                        const effectiveMePhoto = getEffectiveAvatarUrl();
+                        const avatarHtml = mine && effectiveMePhoto ?
+                            '<img src="' + esc(effectiveMePhoto) + '" alt="' + esc(m.author) + '" referrerpolicy="no-referrer" />' :
+                            esc(getInitials(m.author || "?"));
+                        const reactionsObj = m.reactions || {};
+                        const atts = Array.isArray(m.attachments) ? m.attachments : [];
+                        return (
+                            '<article class="br-msg' + (mine ? " is-mine" : "") + '" data-msg-id="' + esc(m.id) + '">' +
+                            '<div class="br-avatar ' + (mine ? "br-avatar--coral" : avatarToneForName(m.author)) + '">' + avatarHtml + "</div>" +
+                            '<div class="br-msg-card">' +
+                            '<div class="br-msg-head"><span class="br-msg-author">' + esc(m.author) + (mine ? " (You)" : "") + '</span><span class="br-msg-time">' + esc(formatMsgTimestamp(m.createdAt)) + (m.edited ? " · edited" : "") + "</span></div>" +
+                            (m.replyTo ? '<div class="br-reply-quote"><strong>' + esc(m.replyTo.author) + ":</strong> " + esc(m.replyTo.excerpt) + "</div>" : "") +
+                            (m.text ? '<p class="br-msg-text">' + esc(m.text) + "</p>" : "") +
+                            (atts.length ?
+                                '<div class="br-msg-attachments">' + atts.map(function(a) {
+                                    if (a.previewUrl && /^data:image\//i.test(a.previewUrl)) {
+                                        return '<img class="br-msg-img" src="' + esc(a.previewUrl) + '" alt="' + esc(a.name) + '" />';
+                                    }
+                                    return '<span class="br-msg-file">' + ICONS.paperclip + "<span>" + esc(a.name) + (a.size ? " · " + esc(a.size) : "") + "</span></span>";
+                                }).join("") + "</div>" :
+                                "") +
+                            '<div class="br-msg-footer">' +
+                            '<div class="br-reactions">' +
+                            reactionSet.map(function(em) {
+                                const list = Array.isArray(reactionsObj[em]) ? reactionsObj[em] : [];
+                                const active = list.includes(currentUser);
+                                return '<button class="br-react-btn' + (active ? " is-active" : "") + '" type="button" data-br-react="' + esc(m.id) + "|" + em + '" aria-pressed="' + String(active) + '">' + em + (list.length ? " " + list.length : "") + "</button>";
+                            }).join("") +
+                            "</div>" +
+                            '<div class="br-msg-actions">' +
+                            '<button class="inline-action" type="button" data-br-reply="' + esc(m.id) + '">Reply</button>' +
+                            (mine ? '<button class="inline-action" type="button" data-br-edit="' + esc(m.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-br-del="' + esc(m.id) + '">Delete</button>' : "") +
+                            "</div></div></div></article>"
+                        );
+                    }).join("") :
+                    '<div class="empty-state" style="margin: auto; border: 0; background: transparent;"><p class="empty-state__title">' + (q ? "No matching messages" : "Start the conversation") + '</p><p class="empty-state__desc">' + (q ? "Try a different search term or clear your filter." : "Share an idea, question, or draft resource to kick off brainstorming for this project.") + "</p></div>") +
+                "</div>" +
+                '<form class="br-composer" id="br-composer-form">' +
+                (brainstormReplyTo ?
+                    '<div class="br-reply-banner"><span>Replying to <strong>' + esc(brainstormReplyTo.author) + ':</strong> ' + esc(brainstormReplyTo.excerpt) + '</span><button class="inline-action" type="button" id="br-cancel-reply">Cancel</button></div>' :
+                    "") +
+                (editingMsg ?
+                    '<div class="br-reply-banner"><span>Editing your message</span><button class="inline-action" type="button" id="br-cancel-edit">Cancel</button></div>' :
+                    "") +
+                '<div id="br-pending-atts" class="attach-list"' + (brainstormAttachments.length ? "" : " hidden") + ">" +
+                brainstormAttachments.map(function(a, i) {
+                    return '<div class="attach-item"><span>' + esc(a.name) + (a.size ? " · " + esc(a.size) : "") + '</span><button class="inline-action inline-action--danger" type="button" data-br-rm-att="' + i + '">Remove</button></div>';
+                }).join("") +
+                "</div>" +
+                '<div class="upload-feedback" id="br-upload-feedback" hidden></div>' +
+                '<div class="br-composer-row">' +
+                '<label class="btn btn-secondary btn-sm" style="cursor: pointer; min-height: 44px; padding-inline: 0.7rem;" title="Attach file">' + ICONS.paperclip + '<input id="br-file-input" type="file" multiple hidden /></label>' +
+                '<textarea class="textarea br-composer-input" id="br-msg-input" placeholder="' + (editingMsg ? "Edit your message..." : "Write an idea or question for " + esc(prj.title) + "...") + '">' + esc(editingMsg ? editingMsg.text : "") + "</textarea>" +
+                '<button class="btn btn-coral btn-sm" type="submit" style="min-height: 44px;" id="br-send-btn">' + ICONS.send + "<span>" + (editingMsg ? "Update" : "Send") + "</span></button>" +
+                "</div></form></div>" +
+                '<aside class="br-members-panel" id="br-members-panel"' + (window.innerWidth < 960 && !brainstormMembersOpen ? " hidden" : "") + '>' +
+                '<div><p class="field-label" style="margin-bottom: 0.15rem;">Project members (' + memberList.length + ')</p><p class="field-hint">Only members of this project can view this room.</p></div>' +
+                '<div style="display: grid; gap: 0.65rem;">' +
+                memberList.map(function(m) {
+                    const name = typeof m === "object" && m ? (m.name || "Member") : String(m);
+                    const isMe = name.trim().toLowerCase() === currentUser.toLowerCase();
+                    const effectiveMePhoto = getEffectiveAvatarUrl();
+                    const avatarHtml = isMe && effectiveMePhoto ?
+                        '<img src="' + esc(effectiveMePhoto) + '" alt="' + esc(name) + '" referrerpolicy="no-referrer" />' :
+                        esc(getInitials(name));
+                    return (
+                        '<div class="br-member-row">' +
+                        '<div class="br-member-avatar-wrap"><div class="br-avatar ' + (isMe ? "br-avatar--coral" : avatarToneForName(name)) + '" style="width: 32px; height: 32px;">' + avatarHtml + '</div><span class="br-presence-dot' + (isMe ? " is-online" : "") + '" title="' + (isMe ? "Active in this session" : "Presence sync requires backend") + '"></span></div>' +
+                        '<div><p class="br-member-name">' + esc(name) + (isMe ? " (You)" : "") + '</p><p class="br-member-meta">' + (isMe ? "Active locally" : "Offline (demo)") + "</p></div></div>"
+                    );
+                }).join("") +
+                "</div>" +
+                (projects.length > 1 ?
+                    '<div style="margin-top: auto; padding-top: 0.85rem; border-top: 1px solid var(--border-hairline); display: grid; gap: 0.45rem;">' +
+                    '<p class="field-label">Your project rooms</p>' +
+                    projects.map(function(p) {
+                        const active = p.id === prj.id;
+                        const uc = getRoomUnreadCount(p.id);
+                        return '<button class="btn ' + (active ? "btn-coral" : "btn-secondary") + ' btn-sm" style="justify-content: space-between; text-align: left;" type="button" data-br-switch="' + esc(p.id) + '"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + esc(p.title) + "</span>" + (uc && !active ? "<span>" + uc + "</span>" : "") + "</button>";
+                    }).join("") + "</div>" :
+                    "") +
+                "</aside></div></div>";
+
+            const msgBox = document.getElementById("br-messages");
+            if (msgBox && !brainstormRoomLoading && !q) {
+                msgBox.scrollTop = msgBox.scrollHeight;
+            }
+
+            function switchProjectRoom(pid) {
+                if (!pid || pid === prj.id) return;
+                state.data.projects.activeProjectId = pid;
+                brainstormReplyTo = null;
+                brainstormEditingId = null;
+                brainstormAttachments = [];
+                brainstormSearch = "";
+                brainstormRoomLoading = true;
+                writeState(state);
+                renderBrainstormingRoom();
+                window.setTimeout(function() {
+                    brainstormRoomLoading = false;
+                    renderBrainstormingRoom();
+                }, 200);
+            }
+
+            const sel = document.getElementById("br-project-switch");
+            if (sel) sel.addEventListener("change", function() { switchProjectRoom(sel.value); });
+            main.querySelectorAll("[data-br-switch]").forEach(function(b) {
+                b.addEventListener("click", function() { switchProjectRoom(b.getAttribute("data-br-switch")); });
+            });
+
+            const memToggle = document.getElementById("br-members-toggle");
+            if (memToggle) {
+                memToggle.addEventListener("click", function() {
+                    brainstormMembersOpen = !brainstormMembersOpen;
+                    const panel = document.getElementById("br-members-panel");
+                    if (panel) panel.hidden = !brainstormMembersOpen;
+                });
+            }
+
+            const sInp = document.getElementById("br-search");
+            if (sInp) {
+                sInp.addEventListener("input", function() {
+                    const pos = sInp.selectionStart || 0;
+                    brainstormSearch = sInp.value;
+                    renderBrainstormingRoom();
+                    const next = document.getElementById("br-search");
+                    if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_e) { /* ignore */ } }
+                });
+            }
+
+            main.querySelectorAll("[data-br-react]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const parts = btn.getAttribute("data-br-react").split("|");
+                    const msg = room.messages.find(function(x) { return x.id === parts[0]; });
+                    if (!msg) return;
+                    msg.reactions = msg.reactions || {};
+                    const em = parts[1];
+                    const list = Array.isArray(msg.reactions[em]) ? msg.reactions[em] : [];
+                    const idx = list.indexOf(currentUser);
+                    if (idx >= 0) list.splice(idx, 1);
+                    else list.push(currentUser);
+                    msg.reactions[em] = list;
+                    writeState(state);
+                    renderBrainstormingRoom();
+                });
+            });
+
+            main.querySelectorAll("[data-br-reply]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const msg = room.messages.find(function(x) { return x.id === btn.getAttribute("data-br-reply"); });
+                    if (!msg) return;
+                    brainstormEditingId = null;
+                    brainstormReplyTo = {
+                        id: msg.id,
+                        author: msg.author,
+                        excerpt: (msg.text || "Attachment").slice(0, 72) + ((msg.text || "").length > 72 ? "..." : ""),
+                    };
+                    renderBrainstormingRoom();
+                    const inp = document.getElementById("br-msg-input");
+                    if (inp) inp.focus();
+                });
+            });
+
+            main.querySelectorAll("[data-br-edit]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    brainstormReplyTo = null;
+                    brainstormEditingId = btn.getAttribute("data-br-edit");
+                    renderBrainstormingRoom();
+                    const inp = document.getElementById("br-msg-input");
+                    if (inp) inp.focus();
+                });
+            });
+
+            main.querySelectorAll("[data-br-del]").forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    const id = btn.getAttribute("data-br-del");
+                    confirmAction("Delete message?", "Remove this message from the project room?", "Delete", function() {
+                        room.messages = room.messages.filter(function(x) { return x.id !== id; });
+                        if (brainstormEditingId === id) brainstormEditingId = null;
+                        writeState(state);
+                        renderBrainstormingRoom();
+                        toast("Message deleted.");
+                    });
+                });
+            });
+
+            const cancelReply = document.getElementById("br-cancel-reply");
+            if (cancelReply) cancelReply.addEventListener("click", function() {
+                brainstormReplyTo = null;
+                renderBrainstormingRoom();
+            });
+            const cancelEdit = document.getElementById("br-cancel-edit");
+            if (cancelEdit) cancelEdit.addEventListener("click", function() {
+                brainstormEditingId = null;
+                renderBrainstormingRoom();
+            });
+
+            main.querySelectorAll("[data-br-rm-att]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    brainstormAttachments.splice(Number(b.getAttribute("data-br-rm-att")), 1);
+                    renderBrainstormingRoom();
+                });
+            });
+
+            const fInp = document.getElementById("br-file-input");
+            if (fInp) {
+                fInp.addEventListener("change", function(e) {
+                    const files = Array.from(e.target.files || []);
+                    const fb = document.getElementById("br-upload-feedback");
+                    if (!files.length) return;
+                    let pending = files.length;
+                    files.forEach(function(file) {
+                        const isImg = (file.type || "").indexOf("image/") === 0;
+                        if (isImg) {
+                            showInlineUploadProgress(fb, 20, "Loading " + file.name + "...");
+                            readFileWithProgress(file, {
+                                onProgress: function(p) { showInlineUploadProgress(fb, p, p < 100 ? "Loading " + file.name + " (" + p + "%)..." : "Attachment ready.", p === 100 ? "is-success" : ""); },
+                                onDone: function(dataUrl) {
+                                    brainstormAttachments.push({ id: uid("bratt"), name: file.name, size: formatFileSize(file.size), type: "image", previewUrl: dataUrl });
+                                    pending--;
+                                    if (pending === 0) renderBrainstormingRoom();
+                                },
+                                onError: function() {
+                                    brainstormAttachments.push({ id: uid("bratt"), name: file.name, size: formatFileSize(file.size), type: "document", previewUrl: "" });
+                                    pending--;
+                                    toast("Could not preview " + file.name + "; attached as file reference.", "error");
+                                    if (pending === 0) renderBrainstormingRoom();
+                                },
+                            });
+                        } else {
+                            brainstormAttachments.push({ id: uid("bratt"), name: file.name, size: formatFileSize(file.size), type: "document", previewUrl: "" });
+                            pending--;
+                            if (pending === 0) renderBrainstormingRoom();
+                        }
+                    });
+                    e.target.value = "";
+                });
+            }
+
+            const msgInput = document.getElementById("br-msg-input");
+            if (msgInput) {
+                msgInput.addEventListener("keydown", function(e) {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        document.getElementById("br-composer-form").requestSubmit();
+                    }
+                });
+            }
+
+            document.getElementById("br-composer-form").addEventListener("submit", function(e) {
+                e.preventDefault();
+                const text = (document.getElementById("br-msg-input").value || "").trim();
+                if (!text && !brainstormAttachments.length) {
+                    toast("Write a message or attach a file before sending.", "error");
+                    return;
+                }
+                if (brainstormEditingId) {
+                    const target = room.messages.find(function(m) { return m.id === brainstormEditingId; });
+                    if (target) {
+                        target.text = text;
+                        target.edited = true;
+                    }
+                    brainstormEditingId = null;
+                    writeState(state);
+                    renderBrainstormingRoom();
+                    toast("Message updated.", "success");
+                    return;
+                }
+                const msg = {
+                    id: uid("br"),
+                    author: currentUser,
+                    text: text,
+                    createdAt: new Date().toISOString(),
+                    edited: false,
+                    replyTo: brainstormReplyTo ? Object.assign({}, brainstormReplyTo) : null,
+                    reactions: {},
+                    attachments: brainstormAttachments.slice(),
+                };
+                room.messages.push(msg);
+                room.lastReadAt = new Date().toISOString();
+                if (!writeState(state)) {
+                    msg.attachments = msg.attachments.map(function(a) { return Object.assign({}, a, { previewUrl: "" }); });
+                    writeState(state);
+                    toast("Message sent (image preview omitted due to browser storage limit).", "info");
+                }
+                brainstormReplyTo = null;
+                brainstormAttachments = [];
+                renderBrainstormingRoom();
+            });
+        }
+
+        function renderSimpleProjectFeed(type, title, subtitle, btnLabel) {
+            const prj = getActiveProject();
+            setCrumb("Project Collaboration", title);
+            if (!prj) {
+                setQuickAction("New project", openProjectModal);
+                main.innerHTML = '<div class="view-stage">' + renderEmpty("No active project", "Create a project first.", "Create project", "empty-pf-btn") + "</div>";
+                document.getElementById("empty-pf-btn").addEventListener("click", openProjectModal);
+                return;
+            }
+            const addFn = function() {
+                const wrap = document.createElement("div");
+                wrap.innerHTML = '<form class="modal-form" id="fd-form"><div class="field"><label class="field-label" for="fd-t">Title</label><input class="input" id="fd-t" type="text" required /></div><div class="field"><label class="field-label" for="fd-b">Details</label><textarea class="textarea" id="fd-b" required></textarea></div><div class="modal-footer"><button class="btn btn-coral" type="submit">Save</button></div></form>';
+                const modal = openModal({ title: btnLabel, content: wrap });
+                wrap.querySelector("#fd-form").addEventListener("submit", function(e) {
+                    e.preventDefault();
+                    const t = wrap.querySelector("#fd-t").value.trim();
+                    const b = wrap.querySelector("#fd-b").value.trim();
+                    if (type === "documents") state.data.projects.documents.unshift({ id: uid("doc"), projectId: prj.id, title: t, owner: state.account.fullName, updated: todayIso(), note: b });
+                    else if (type === "meetings") state.data.projects.meetings.unshift({ id: uid("mt"), projectId: prj.id, title: t, date: todayIso(), notes: b });
+                    else state.data.projects.announcements.unshift({ id: uid("an"), projectId: prj.id, title: t, date: todayIso(), body: b });
+                    modal.close();
+                    saveAndRefresh();
+                });
+            };
+            setQuickAction(btnLabel, addFn);
+            const list = state.data.projects[type].filter(function(x) { return x.projectId === prj.id; });
+            main.innerHTML =
+                '<div class="view-stage"><div class="module-header module-header--coral"><div><span class="module-eyebrow">Project Collaboration</span><h1 class="view-title">' + esc(title) + '</h1><p class="view-subtitle">' + esc(subtitle) + "</p></div></div>" +
+                (list.length ?
+                    '<div class="panel"><div class="entry-list">' + list.map(function(it) {
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(it.title) + '</p><p class="entry-desc">' + esc(it.note || it.notes || it.body || "") + '</p><p class="field-hint">' + esc(formatDate(it.updated || it.date)) + '</p></div><button class="inline-action inline-action--danger" type="button" data-del-fd="' + it.id + '">Delete</button></div>';
+                    }).join("") + "</div></div>" :
+                    renderEmpty("Nothing here yet", subtitle, btnLabel, "empty-fd-btn")) +
+                "</div>";
+            const eb = document.getElementById("empty-fd-btn");
+            if (eb) eb.addEventListener("click", addFn);
+            main.querySelectorAll("[data-del-fd]").forEach(function(b) {
+                b.addEventListener("click", function() {
+                    const id = b.getAttribute("data-del-fd");
+                    confirmAction("Delete item?", "Remove this entry permanently from " + title + "?", "Delete", function() {
+                        state.data.projects[type] = state.data.projects[type].filter(function(x) { return x.id !== id; });
+                        saveAndRefresh();
+                        toast("Item deleted.");
+                    });
+                });
+            });
+        }
+
+        function renderProfile() {
+            setCrumb("Account", "Profile");
+            setQuickAction(null, null);
+            main.innerHTML =
+                '<div class="view-stage"><div class="view-header"><div><h1 class="view-title">Profile</h1><p class="view-subtitle">Update your student display information.</p></div></div>' +
+                '<div class="panel" style="max-width: 640px;"><div class="panel-body"><form class="auth-form" id="pf-form" novalidate>' +
+                '<div class="field"><label class="field-label" for="pf-name">Full name</label><input class="input" id="pf-name" type="text" value="' + esc(state.account.fullName) + '" required /></div>' +
+                '<div class="form-grid-2"><div class="field"><label class="field-label" for="pf-email">Email</label><input class="input" id="pf-email" type="email" value="' + esc(state.account.email) + '"' + (authUser ? " readonly" : " required") + ' /></div><div class="field"><label class="field-label" for="pf-user">Username</label><input class="input" id="pf-user" type="text" maxlength="32" spellcheck="false" value="' + esc(state.account.username) + '" required /></div></div>' +
+                '<div id="pf-err" class="field-error" hidden></div>' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><button class="btn btn-primary" type="submit" id="pf-save-btn">Save profile</button><span class="save-status" id="pf-save-status" hidden></span></div></form></div></div></div>';
+            document.getElementById("pf-form").addEventListener("submit", async function(e) {
+                e.preventDefault();
+                const err = document.getElementById("pf-err");
+                const status = document.getElementById("pf-save-status");
+                const btn = document.getElementById("pf-save-btn");
+                err.hidden = true;
+                const name = document.getElementById("pf-name").value.trim();
+                const email = document.getElementById("pf-email").value.trim();
+                const user = document.getElementById("pf-user").value.trim();
+                if (name.length < 2) {
+                    err.textContent = "Enter your full name (at least 2 characters).";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    err.textContent = "Enter a valid email address.";
+                    err.hidden = false;
+                    return;
+                }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) {
+                    err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
+                    err.hidden = false;
+                    return;
+                }
+                const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
+                window.KOLEVO_UI.setButtonLoading(btn, true);
+                setSaveStatus(status, "saving", "Saving changes...");
+                try {
+                    state.account.fullName = name;
+                    if (!authUser) state.account.email = email;
+                    state.account.username = user;
+                    let emailHint = "";
+                    if (authUser) {
+                        const res = await syncProfileToServer(true);
+                        if (!res.ok) {
+                            Object.assign(state.account, prev);
+                            setSaveStatus(status, "error", res.error || "Couldn't save. Try again.");
+                            toast(res.error || "Couldn't save profile. Try again.", "error");
+                            return;
+                        }
+                        emailHint = formatEmailNotifyHint(res.syncMeta);
+                    }
+                    writeState(state);
+                    syncIdentity();
+                    setSaveStatus(status, "saved", (authUser ? "Saved successfully" : "Saved locally in this browser") + emailHint);
+                    toast((authUser ? "Profile saved." : "Profile saved locally.") + emailHint, "success");
+                } finally {
+                    window.KOLEVO_UI.setButtonLoading(btn, false);
+                }
+            });
+        }
+
+        /* ----------------------------------------------------------------------
+           Formal Academic PDF Export Engine (SIWES, SWEP, Project Collaboration)
+           Excludes voice audio files — text indicator only.
+           ---------------------------------------------------------------------- */
+        function pdfSafe(val) {
+            return String(val == null ? "" : val)
+                .replace(/[\u2018\u2019]/g, "'")
+                .replace(/[\u201C\u201D]/g, '"')
+                .replace(/[\u2013\u2014]/g, "-")
+                .replace(/\u2026/g, "...")
+                .replace(/\u00B7/g, " | ")
+                .replace(/\u2192/g, "->")
+                .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "")
+                .trim();
+        }
+
+        function svgStringToPngWithSize(svgStr, scale) {
+            return new Promise(function(resolve) {
+                if (!svgStr) { resolve(null); return; }
+                try {
+                    const factor = scale || 2;
+                    const vbMatch = String(svgStr).match(/viewBox=["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+                    const wAttr = String(svgStr).match(/\bwidth=["']([\d.]+)/i);
+                    const hAttr = String(svgStr).match(/\bheight=["']([\d.]+)/i);
+                    const baseW = Math.max(120, Number((vbMatch && vbMatch[1]) || (wAttr && wAttr[1]) || 660));
+                    const baseH = Math.max(80, Number((vbMatch && vbMatch[2]) || (hAttr && hAttr[1]) || 240));
+                    const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+                    const url = URL.createObjectURL(blob);
+                    const img = new Image();
+                    img.onload = function() {
+                        try {
+                            const canvas = document.createElement("canvas");
+                            canvas.width = Math.round(baseW * factor);
+                            canvas.height = Math.round(baseH * factor);
+                            const ctx = canvas.getContext("2d");
+                            ctx.fillStyle = "#ffffff";
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            const png = canvas.toDataURL("image/png");
+                            URL.revokeObjectURL(url);
+                            resolve({ dataUrl: png, width: baseW, height: baseH });
+                        } catch (_e) {
+                            URL.revokeObjectURL(url);
+                            resolve(null);
+                        }
+                    };
+                    img.onerror = function() {
+                        URL.revokeObjectURL(url);
+                        resolve(null);
+                    };
+                    img.src = url;
+                } catch (_e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        function getImageDimensionsFromDataUrl(dataUrl) {
+            return new Promise(function(resolve) {
+                if (!dataUrl || !/^data:image\/(png|jpeg|jpg);base64,/i.test(dataUrl)) {
+                    resolve(null);
+                    return;
+                }
+                const img = new Image();
+                img.onload = function() {
+                    resolve({
+                        width: img.naturalWidth || 4,
+                        height: img.naturalHeight || 3,
+                    });
+                };
+                img.onerror = function() { resolve(null); };
+                img.src = dataUrl;
+            });
+        }
+
+        function fetchImageUrlToDataUrl(url) {
+            return new Promise(function(resolve) {
+                if (!url || !/^https:\/\//i.test(url)) { resolve(null); return; }
+                fetch(url, { mode: "cors", cache: "no-store" })
+                    .then(function(res) {
+                        if (!res.ok) throw new Error("fetch failed");
+                        return res.blob();
+                    })
+                    .then(function(blob) {
+                        if (!blob || !blob.type || blob.type.indexOf("image/") !== 0 || blob.size > 4000000) {
+                            resolve(null);
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = function() {
+                            const raw = typeof reader.result === "string" ? reader.result : "";
+                            if (/^data:image\/(png|jpeg|jpg);base64,/i.test(raw)) {
+                                resolve(raw);
+                            } else {
+                                // Convert webp/gif to PNG via canvas for jsPDF compatibility
+                                const img = new Image();
+                                img.onload = function() {
+                                    try {
+                                        const c = document.createElement("canvas");
+                                        c.width = img.naturalWidth || 800;
+                                        c.height = img.naturalHeight || 600;
+                                        const ctx = c.getContext("2d");
+                                        ctx.fillStyle = "#ffffff";
+                                        ctx.fillRect(0, 0, c.width, c.height);
+                                        ctx.drawImage(img, 0, 0);
+                                        resolve(c.toDataURL("image/jpeg", 0.9));
+                                    } catch (_e) { resolve(null); }
+                                };
+                                img.onerror = function() { resolve(null); };
+                                img.src = raw;
+                            }
+                        };
+                        reader.onerror = function() { resolve(null); };
+                        reader.readAsDataURL(blob);
+                    })
+                    .catch(function() { resolve(null); });
+            });
+        }
+
+        function getSavedDiagramSvg(diagram) {
+            if (!diagram || !diagram.enabled) return "";
+            if (diagram.customSpec && Array.isArray(diagram.customSpec.nodes) && diagram.customSpec.nodes.length) {
+                return buildCustomDiagramSvg(diagram.customSpec);
+            }
+            return buildBwDiagramSvg(diagram);
+        }
+
+        function buildSiwesPdfFileName(acct, acad) {
+            const slug = pdfSafe((acad && acad.matricId) || (acct && acct.fullName) || "student")
+                .replace(/[^a-zA-Z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
+            return "SIWES-Logbook-Report" + (slug ? "-" + slug : "") + ".pdf";
+        }
+
+        async function generateServicePdfResult(serviceKey, options) {
+            const opts = options || {};
+            const jspdfNS = window.jspdf;
+            if (!jspdfNS || !jspdfNS.jsPDF) {
+                throw new Error("PDF library could not load. Check your internet connection and refresh the page.");
+            }
+
+            const isSiwes = serviceKey === "siwes";
+            const acct = state.account || {};
+            const acad = state.academic || {};
+            const setup = (isSiwes || serviceKey === "swep") ? (state.serviceSetup[serviceKey] || {}) : {};
+            const prj = serviceKey === "projects" ? getActiveProject() : null;
+            const exportDate = formatAcademicDate(todayIso()) || formatDate(todayIso());
+            const duration = isSiwes || serviceKey === "swep" ?
+                computeTrainingDuration(setup.startDate, setup.endDate) : { valid: false, label: "", rangeLabel: "" };
+
+            const selectedDiagramWeekIds = Array.isArray(opts.diagramWeekIds) ? new Set(opts.diagramWeekIds) : null;
+            const selectedCloudDiagramIds = Array.isArray(opts.cloudDiagramIds) ? new Set(opts.cloudDiagramIds) : null;
+            const selectedEvidenceIds = Array.isArray(opts.evidenceIds) ? new Set(opts.evidenceIds) : null;
+            const selectedVoiceIds = Array.isArray(opts.voiceIds) ? new Set(opts.voiceIds) : null;
+            const selectedTranscriptIds = Array.isArray(opts.transcriptIds) ? new Set(opts.transcriptIds) : null;
+            const selectedChapterIds = Array.isArray(opts.chapterIds) ? new Set(opts.chapterIds) : null;
+            const includeSignatures = opts.includeSignatures !== false;
+            const includeInstStamp = opts.includeInstitutionalStamp !== false;
+            const polishedByWeek = opts.polishedSummaries && typeof opts.polishedSummaries === "object" ? opts.polishedSummaries : {};
+
+            // Pre-rasterise actual saved technical diagrams (BOTH custom AI specs, saved cloud diagrams & template diagrams — NEVER unsaved suggestions)
+            const siwesDiagramAssets = {};
+            const siwesCloudDiagramAssets = [];
+            if (isSiwes) {
+                const dWeeks = (state.data.siwes.logbook || []).slice().sort(function(a, b) {
+                    return (Number(a.week) || 0) - (Number(b.week) || 0);
+                });
+                for (let di = 0; di < dWeeks.length; di += 1) {
+                    const dw = dWeeks[di];
+                    const wkKey = dw.id || ("w" + dw.week);
+                    const allowed = selectedDiagramWeekIds ?
+                        selectedDiagramWeekIds.has(wkKey) :
+                        (dw.diagram && dw.diagram.enabled && dw.diagram.includeInPdf !== false);
+                    if (dw && dw.diagram && dw.diagram.enabled && allowed) {
+                        const svgStr = getSavedDiagramSvg(dw.diagram);
+                        if (svgStr) {
+                            const raster = await svgStringToPngWithSize(svgStr, 2);
+                            if (raster && raster.dataUrl && /^data:image\/png;base64,/i.test(raster.dataUrl)) {
+                                siwesDiagramAssets[wkKey] = raster;
+                            }
+                        }
+                    }
+                }
+                const savedCloudDiags = Array.isArray(state.data.siwes.savedDiagrams) ? state.data.siwes.savedDiagrams : [];
+                for (let ci = 0; ci < savedCloudDiags.length; ci += 1) {
+                    const cd = savedCloudDiags[ci];
+                    const cdAllowed = selectedCloudDiagramIds ?
+                        selectedCloudDiagramIds.has(cd.id) :
+                        (cd.include_in_pdf !== false);
+                    if (cdAllowed && cd.spec && Array.isArray(cd.spec.nodes) && cd.spec.nodes.length) {
+                        const svgStr = buildCustomDiagramSvg(cd.spec);
+                        const raster = await svgStringToPngWithSize(svgStr, 2);
+                        if (raster && raster.dataUrl && /^data:image\/png;base64,/i.test(raster.dataUrl)) {
+                            siwesCloudDiagramAssets.push({
+                                id: cd.id,
+                                weekNumber: cd.week_number || null,
+                                title: cd.title || "Technical Diagram",
+                                caption: cd.caption || "",
+                                raster: raster,
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Pre-measure selected evidence images (supports inline base64 AND private Supabase Storage signed URLs)
+            const evAll = (state.data[serviceKey] && state.data[serviceKey].evidence) || [];
+            const evList = selectedEvidenceIds ?
+                evAll.filter(function(ev) { return selectedEvidenceIds.has(ev.id); }) :
+                evAll;
+            const evImgDims = {};
+            const evImgDataUrls = {};
+            for (let ei = 0; ei < evList.length; ei += 1) {
+                const ev = evList[ei];
+                let imgDataUrl = "";
+                if (ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl) && ev.previewUrl.length < 1800000) {
+                    imgDataUrl = ev.previewUrl;
+                } else if (ev.fileType === "image" && (ev.signedUrl || (ev.fileId && authUser))) {
+                    let remoteUrl = ev.signedUrl || "";
+                    if (!remoteUrl && ev.fileId && authUser) {
+                        remoteUrl = await fetchFreshSignedUrl(ev.fileId);
+                    }
+                    if (remoteUrl) {
+                        const fetched = await fetchImageUrlToDataUrl(remoteUrl);
+                        if (fetched) imgDataUrl = fetched;
+                    }
+                }
+                if (imgDataUrl) {
+                    const dims = await getImageDimensionsFromDataUrl(imgDataUrl);
+                    if (dims) {
+                        evImgDims[ev.id] = dims;
+                        evImgDataUrls[ev.id] = imgDataUrl;
+                    }
+                }
+            }
+
+            const jsPDF = jspdfNS.jsPDF;
+            const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+            const hasAutoTable = typeof doc.autoTable === "function";
+
+            const W = doc.internal.pageSize.getWidth();
+            const H = doc.internal.pageSize.getHeight();
+            const ML = 17;
+            const MR = 17;
+            const CW = W - ML - MR;
+
+            // KOLEVO Blue & Academic Navy Palette (NO orange headers)
+            const NAVY = [24, 27, 58];
+            const BLUE = [36, 87, 245];
+            const ACCENT = serviceKey === "swep" ? [14, 159, 110] : BLUE;
+            const BLUE_TINT = [237, 242, 255];
+            const BODY = [46, 52, 74];
+            const MUTED = [96, 104, 128];
+            const BORDER = [214, 220, 234];
+            const ROW_TINT = [247, 249, 253];
+            const WARN_TEXT = [146, 64, 14];
+
+            const docLabel = isSiwes ?
+                "SIWES Industrial Training Logbook & Report" :
+                serviceKey === "swep" ?
+                "SWEP Practical Training Report & Log" :
+                (prj ? pdfSafe(prj.title) + " - Collaboration Record" : "Project Collaboration Report");
+
+            const tocEntries = [];
+            let y = 26;
+
+            function newContentPage() {
+                doc.addPage();
+                y = 25;
+            }
+
+            function ensureSpace(mm) {
+                if (y + mm > H - 22) newContentPage();
+            }
+
+            function addSection(num, title) {
+                ensureSpace(26);
+                const fullTitle = num ? num + ". " + title : title;
+                tocEntries.push({ title: fullTitle, page: doc.internal.getNumberOfPages() });
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(12.2);
+                doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                doc.text(pdfSafe(fullTitle), ML, y);
+                y += 2.3;
+                doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                doc.setLineWidth(0.75);
+                doc.line(ML, y, ML + 28, y);
+                doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+                doc.setLineWidth(0.25);
+                doc.line(ML + 28, y, W - MR, y);
+                y += 6.5;
+            }
+
+            function addSubheading(text) {
+                ensureSpace(14);
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9.8);
+                doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                doc.text(pdfSafe(text), ML, y);
+                y += 4.8;
+            }
+
+            function addParagraph(text, pOpts) {
+                const safe = pdfSafe(text || "");
+                if (!safe) return;
+                const size = (pOpts && pOpts.size) || 9.2;
+                const color = (pOpts && pOpts.color) || BODY;
+                const italic = Boolean(pOpts && pOpts.italic);
+                const bold = Boolean(pOpts && pOpts.bold);
+                doc.setFont("helvetica", bold ? "bold" : (italic ? "italic" : "normal"));
+                doc.setFontSize(size);
+                doc.setTextColor(color[0], color[1], color[2]);
+                const lines = doc.splitTextToSize(safe, CW);
+                const lineH = size * 0.47;
+                lines.forEach(function(ln) {
+                    ensureSpace(lineH + 2);
+                    doc.text(ln, ML, y);
+                    y += lineH;
+                });
+                y += (pOpts && pOpts.after != null) ? pOpts.after : 3;
+            }
+
+            function addTable(head, bodyRows, colWidths, tOpts) {
+                if (!hasAutoTable) {
+                    bodyRows.forEach(function(row) { addParagraph(row.join(" | "), { size: 8.4, after: 1.5 }); });
+                    return;
+                }
+                const safeHead = head ? [head.map(pdfSafe)] : undefined;
+                const safeBody = bodyRows.map(function(r) { return r.map(pdfSafe); });
+                const colStyles = {};
+                if (colWidths) {
+                    colWidths.forEach(function(cw, idx) { colStyles[idx] = { cellWidth: cw }; });
+                }
+                doc.autoTable({
+                    startY: y,
+                    head: safeHead,
+                    body: safeBody,
+                    theme: "grid",
+                    showHead: "everyPage",
+                    rowPageBreak: "avoid",
+                    margin: { top: 23, right: MR, bottom: 20, left: ML },
+                    styles: {
+                        font: "helvetica",
+                        fontSize: (tOpts && tOpts.fontSize) || 8.4,
+                        cellPadding: (tOpts && tOpts.cellPadding) || 2.8,
+                        textColor: BODY,
+                        lineColor: BORDER,
+                        lineWidth: 0.2,
+                        overflow: "linebreak",
+                        valign: "top",
+                    },
+                    headStyles: {
+                        fillColor: (tOpts && tOpts.headFill) || NAVY,
+                        textColor: [255, 255, 255],
+                        fontStyle: "bold",
+                        fontSize: 8.1,
+                        cellPadding: 2.8,
+                    },
+                    alternateRowStyles: {
+                        fillColor: ROW_TINT,
+                    },
+                    columnStyles: Object.assign(colStyles, (tOpts && tOpts.columnStyles) || {}),
+                    didParseCell: tOpts && tOpts.didParseCell ? tOpts.didParseCell : undefined,
+                });
+                y = doc.lastAutoTable.finalY + ((tOpts && tOpts.after != null) ? tOpts.after : 6);
+            }
+
+            // ---------- PAGE 1: FORMAL ACADEMIC COVER PAGE ----------
+            doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.setLineWidth(0.7);
+            doc.rect(12, 12, W - 24, H - 24);
+            doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+            doc.setLineWidth(0.25);
+            doc.rect(14.5, 14.5, W - 29, H - 29);
+
+            // Navy & KOLEVO Blue academic top bar
+            doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.rect(14.5, 14.5, W - 29, 4, "F");
+            doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+            doc.rect(14.5, 18.5, W - 29, 1.5, "F");
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.6);
+            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+            doc.text("KOLEVO ACADEMIC WORKSPACE", W - 21, 27.5, { align: "right" });
+
+            let cy = 46;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14.5);
+            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+            if (acad.institution) {
+                doc.splitTextToSize(pdfSafe(acad.institution).toUpperCase(), W - 52).forEach(function(ln) {
+                    doc.text(ln, W / 2, cy, { align: "center" });
+                    cy += 6.4;
+                });
+            } else {
+                doc.text("INSTITUTION: ______________________________", W / 2, cy, { align: "center" });
+                cy += 6.8;
+            }
+            if (acad.faculty) {
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(10.2);
+                doc.setTextColor(BODY[0], BODY[1], BODY[2]);
+                doc.text(pdfSafe(acad.faculty), W / 2, cy + 1.5, { align: "center" });
+                cy += 6.5;
+            }
+            if (acad.department) {
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10.2);
+                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                doc.text(pdfSafe("Department of " + acad.department.replace(/^Department\s+of\s+/i, "")), W / 2, cy + 1.5, { align: "center" });
+                cy += 6.2;
+            }
+            if (acad.programme) {
+                doc.setFont("helvetica", "italic");
+                doc.setFontSize(9.4);
+                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                doc.text(pdfSafe(acad.programme), W / 2, cy + 1, { align: "center" });
+                cy += 5.8;
+            }
+
+            cy += 9;
+            doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+            doc.setLineWidth(0.9);
+            doc.line(W / 2 - 24, cy, W / 2 + 24, cy);
+            cy += 13;
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8.2);
+            doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+            doc.text(
+                isSiwes ?
+                "STUDENTS' INDUSTRIAL WORK EXPERIENCE SCHEME" :
+                serviceKey === "swep" ?
+                "STUDENTS' WORK EXPERIENCE PROGRAMME" :
+                "ACADEMIC PROJECT COLLABORATION RECORD",
+                W / 2,
+                cy, { align: "center" }
+            );
+            cy += 9;
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(19.5);
+            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+            const coverTitle = isSiwes ?
+                "SIWES TECHNICAL REPORT & LOGBOOK" :
+                serviceKey === "swep" ?
+                "SWEP PRACTICAL TRAINING REPORT" :
+                pdfSafe((prj && prj.title) || "PROJECT COLLABORATION REPORT").toUpperCase();
+            doc.splitTextToSize(coverTitle, W - 54).forEach(function(ln) {
+                doc.text(ln, W / 2, cy, { align: "center" });
+                cy += 8.6;
+            });
+
+            const coverRows = [];
+            coverRows.push(["Student Full Name", acct.fullName || "____________________________"]);
+            coverRows.push(["Matriculation / Student ID", acad.matricId || "____________________________"]);
+            if (acad.level) coverRows.push(["Academic Level", acad.level]);
+            if (acad.department) coverRows.push(["Academic Department", acad.department]);
+            if (isSiwes || serviceKey === "swep") {
+                coverRows.push(["Host Organisation", setup.orgName || "____________________________"]);
+                if (setup.unit) coverRows.push(["Assigned Dept. / Unit", setup.unit]);
+                if (setup.supervisor) coverRows.push(["Workplace Supervisor", setup.supervisor]);
+                coverRows.push(["Training Period", duration.rangeLabel || "____________________________"]);
+                if (duration.valid) {
+                    coverRows.push(["Training Duration", duration.label]);
+                }
+                if (setup.siwesId) {
+                    coverRows.push(["SIWES / ITF ID", setup.siwesId]);
+                }
+            } else if (prj) {
+                if (prj.course) coverRows.push(["Course / Category", prj.course]);
+                if (prj.deadline) coverRows.push(["Target Deadline", formatAcademicDate(prj.deadline) || formatDate(prj.deadline)]);
+                if ((prj.members || []).length) {
+                    coverRows.push([
+                        "Team Members",
+                        prj.members.map(function(m) { return typeof m === "object" && m ? m.name : String(m); }).join(", "),
+                    ]);
+                }
+            }
+            coverRows.push(["Date Prepared", exportDate]);
+
+            y = Math.max(cy + 12, 148);
+            if (hasAutoTable) {
+                doc.autoTable({
+                    startY: y,
+                    body: coverRows.map(function(r) { return [pdfSafe(r[0]), pdfSafe(r[1])]; }),
+                    theme: "plain",
+                    margin: { left: 26, right: 26 },
+                    styles: {
+                        font: "helvetica",
+                        fontSize: 9.1,
+                        cellPadding: { top: 3.3, bottom: 3.3, left: 4, right: 4 },
+                        textColor: NAVY,
+                        lineColor: BORDER,
+                        lineWidth: { bottom: 0.2 },
+                        overflow: "linebreak",
+                    },
+                    columnStyles: {
+                        0: { fontStyle: "bold", textColor: MUTED, cellWidth: 58 },
+                        1: { fontStyle: "normal", textColor: NAVY },
+                    },
+                });
+            }
+
+            // Clean blue footer strip on cover page
+            doc.setFillColor(BLUE_TINT[0], BLUE_TINT[1], BLUE_TINT[2]);
+            doc.rect(14.5, H - 25.5, W - 29, 11, "F");
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.6);
+            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+            doc.text("Prepared from saved student records in KOLEVO. Audio recordings are excluded from PDF export.", W / 2, H - 19, { align: "center" });
+
+            // ---------- PAGE 2: TABLE OF CONTENTS ----------
+            doc.addPage();
+            const tocPageNum = 2;
+
+            // ---------- PAGE 3+: CONTENT ----------
+            newContentPage();
+
+            if (isSiwes || serviceKey === "swep") {
+                const cfgDays = normalizeDays(setup.workingDays);
+                let figureCount = 0;
+
+                addSection("1", isSiwes ? "Student & Host Organisation Information" : "Student & Programme Information");
+
+                addSubheading("1.1 Student Academic Profile");
+                const studentInfoRows = [
+                    ["Full Name", acct.fullName || "Not provided"],
+                    ["Email Address", acct.email || "Not provided"],
+                    ["Institution", acad.institution || "Not provided"],
+                    ["Institution Type", acad.institutionType || "Not provided"],
+                    ["Academic Department", acad.department || "Not provided"],
+                    ["Matriculation / Student ID", acad.matricId || "Not provided"],
+                    ["Academic Level", acad.level || "Not provided"],
+                ];
+                if (acad.faculty) studentInfoRows.splice(4, 0, ["Faculty / School", acad.faculty]);
+                if (acad.programme) studentInfoRows.splice(acad.faculty ? 6 : 5, 0, ["Programme of Study", acad.programme]);
+                addTable(["Field", "Details"], studentInfoRows, [58, CW - 58], { headFill: ACCENT });
+
+                addSubheading("1.2 Placement & Training Period");
+                const orgInfoRows = [
+                    ["Host Organisation", setup.orgName || "Not configured"],
+                    ["Organisation Address", setup.orgAddress || "Not configured"],
+                    ["Assigned Department / Unit", setup.unit || "Not specified"],
+                    ["Workplace Supervisor", [setup.supervisor, setup.supervisorContact].filter(Boolean).join(" | ") || "Not assigned"],
+                    ["Start Date", formatAcademicDate(setup.startDate) || "Not set"],
+                    ["Expected Completion Date", formatAcademicDate(setup.endDate) || "Not set"],
+                    ["Computed Duration", duration.valid ? duration.label : "Not available (set valid start & completion dates)"],
+                    ["Working Days", cfgDays.length ? cfgDays.join(", ") : "Not configured"],
+                    ["Daily Hours", (setup.startTime || setup.endTime) ? ((setup.startTime || "--:--") + " - " + (setup.endTime || "--:--")) : "Not configured"],
+                ];
+                if (setup.siwesId) orgInfoRows.unshift(["SIWES / ITF ID", setup.siwesId]);
+                addTable(["Field", "Details"], orgInfoRows, [58, CW - 58], { headFill: NAVY });
+
+                if (isSiwes) {
+                    // 2. Weekly Logbook Records
+                    addSection("2", "Weekly Logbook Records");
+                    const weeks = (state.data.siwes.logbook || []).slice().sort(function(a, b) {
+                        return (Number(a.week) || 0) - (Number(b.week) || 0);
+                    });
+                    if (!weeks.length) {
+                        addParagraph("No weekly logbook entries have been recorded yet.", { italic: true, color: MUTED });
+                    } else {
+                        weeks.forEach(function(wk, wIdx) {
+                            if (wIdx > 0) y += 2;
+                            const wkKey = wk.id || ("w" + wk.week);
+                            const wStart = wk.weekStart || (setup.startDate && parseStrictIsoDate(setup.startDate) ?
+                                getMondayIso(addDaysIso(setup.startDate, ((Number(wk.week) || 1) - 1) * 7)) :
+                                "");
+                            const wEnd = wStart && parseStrictIsoDate(wStart) ? addDaysIso(wStart, 6) : "";
+                            const formattedRange = (wStart && parseStrictIsoDate(wStart)) ?
+                                (formatAcademicDate(wStart) + " - " + (formatAcademicDate(wEnd) || "")) :
+                                (wk.dateRange || "Date range not specified");
+
+                            // Keep week header band together with overview paragraph
+                            ensureSpace(34);
+                            doc.setFillColor(BLUE_TINT[0], BLUE_TINT[1], BLUE_TINT[2]);
+                            doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                            doc.setLineWidth(0.35);
+                            doc.rect(ML, y - 3.8, CW, 8.2, "FD");
+                            doc.setFont("helvetica", "bold");
+                            doc.setFontSize(9.8);
+                            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                            doc.text(pdfSafe("Week " + wk.week + "   |   " + formattedRange), ML + 3, y + 1.6);
+                            doc.setFontSize(7.8);
+                            doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                            doc.text(pdfSafe((wk.status || "Draft").toUpperCase()), W - MR - 3, y + 1.6, { align: "right" });
+                            y += 8.6;
+
+                            // Approved AI-polished summary takes precedence ONLY when explicitly approved in export modal
+                            const approvedPolished = polishedByWeek[wkKey];
+                            const summaryText = (approvedPolished && approvedPolished.approved && approvedPolished.text) ?
+                                approvedPolished.text :
+                                (wk.summary || "No weekly overview saved.");
+                            addParagraph(summaryText, { size: 9.1, after: 2.2 });
+                            if (approvedPolished && approvedPolished.approved && approvedPolished.text) {
+                                addParagraph("Wording refined with student review and approval for this PDF export.", { size: 7.4, italic: true, color: MUTED, after: 2 });
+                            }
+
+                            const metaPairs = [];
+                            if (wk.tools) metaPairs.push("Tools & Equipment: " + wk.tools);
+                            if (wk.challenges) metaPairs.push("Challenges & Lessons: " + wk.challenges);
+                            if ((wk.attachments || []).length) {
+                                metaPairs.push("Attached Files: " + wk.attachments.map(function(a) { return a.name; }).join(", "));
+                            }
+                            if (metaPairs.length) {
+                                addParagraph(metaPairs.join("\n"), { size: 8.3, color: MUTED, after: 2.8 });
+                            }
+
+                            // Daily activities table distinguishing working days, weekends, holidays & exceptions
+                            if (wStart && parseStrictIsoDate(wStart)) {
+                                const weekRows = [];
+                                for (let dOff = 0; dOff < 7; dOff++) {
+                                    const dt = addDaysIso(wStart, dOff);
+                                    const dName = getWeekdayName(dt);
+                                    const isWorkingCfg = cfgDays.length ? cfgDays.indexOf(dName) !== -1 : (dName !== "Saturday" && dName !== "Sunday");
+                                    const isWeekend = dName === "Saturday" || dName === "Sunday";
+                                    const de = wk.dayEntries && wk.dayEntries[dName];
+                                    const matchedDr = (!de || !de.text) ?
+                                        (state.data.siwes.dailyRecords || []).find(function(d) { return d.date === dt; }) :
+                                        null;
+                                    const hol = getNigerianHoliday(dt);
+                                    const exc = getSiwesDayException(dt);
+                                    const hasEntry = Boolean((de && de.text && de.text.trim()) || matchedDr);
+
+                                    if (!isWorkingCfg && !hasEntry && !hol && !exc) {
+                                        weekRows.push([
+                                            dName,
+                                            formatAcademicDate(dt) || dt,
+                                            isWeekend ? "Weekend — non-working day." : "Scheduled non-working day.",
+                                            "Non-working",
+                                        ]);
+                                        continue;
+                                    }
+
+                                    let desc = (de && de.text && de.text.trim()) ?
+                                        de.text.trim() :
+                                        (matchedDr ? [matchedDr.title, matchedDr.description].filter(Boolean).join(" — ") : "");
+                                    if (!desc) {
+                                        if (hol) desc = "Public Holiday (" + hol.name + ").";
+                                        else if (exc) desc = exc.type + (exc.note ? " — " + exc.note : "");
+                                        else desc = "No entry recorded.";
+                                    } else {
+                                        if (hol) desc += "\n[Public Holiday: " + hol.name + "]";
+                                        if (exc) desc += "\n[Exception: " + exc.type + (exc.note ? " — " + exc.note : "") + "]";
+                                    }
+                                    const statusLabel = exc ?
+                                        exc.type :
+                                        (hol ? "Holiday" : (hasEntry ? "Recorded" : "Pending"));
+                                    weekRows.push([dName, formatAcademicDate(dt) || dt, desc, statusLabel]);
+                                }
+
+                                addTable(
+                                    ["Day", "Date", "Activity & Observations", "Status"],
+                                    weekRows, [25, 27, CW - 76, 24], {
+                                        fontSize: 8.1,
+                                        cellPadding: 2.4,
+                                        headFill: NAVY,
+                                        after: 4.5,
+                                        didParseCell: function(data) {
+                                            if (data.section === "body" && data.column.index === 3) {
+                                                const v = String(data.cell.raw || "");
+                                                if (v === "Holiday" || v === "Non-working") {
+                                                    data.cell.styles.textColor = MUTED;
+                                                    data.cell.styles.fontStyle = "italic";
+                                                } else if (v !== "Recorded") {
+                                                    data.cell.styles.textColor = WARN_TEXT;
+                                                } else {
+                                                    data.cell.styles.textColor = ACCENT;
+                                                    data.cell.styles.fontStyle = "bold";
+                                                }
+                                            }
+                                        },
+                                    }
+                                );
+                            }
+
+                            // Embed actual saved technical diagram (custom AI or template) scaled proportionally
+                            const diagAsset = siwesDiagramAssets[wkKey];
+                            if (diagAsset && diagAsset.dataUrl) {
+                                const maxW = 148;
+                                const maxH = 62;
+                                const ratio = diagAsset.width / Math.max(1, diagAsset.height);
+                                let drawW = maxW;
+                                let drawH = drawW / ratio;
+                                if (drawH > maxH) {
+                                    drawH = maxH;
+                                    drawW = drawH * ratio;
+                                }
+                                const boxX = ML + (CW - drawW) / 2;
+                                figureCount += 1;
+                                ensureSpace(drawH + 16);
+                                try {
+                                    doc.setDrawColor(40, 44, 62);
+                                    doc.setLineWidth(0.35);
+                                    doc.rect(boxX - 1.5, y - 0.5, drawW + 3, drawH + 3);
+                                    doc.addImage(diagAsset.dataUrl, "PNG", boxX, y + 1, drawW, drawH, undefined, "FAST");
+                                    doc.setFont("helvetica", "italic");
+                                    doc.setFontSize(8);
+                                    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                                    const diagTitle = (wk.diagram && (wk.diagram.title || (wk.diagram.customSpec && wk.diagram.customSpec.title))) || ("Week " + wk.week + " Technical Diagram");
+                                    const diagCap = (wk.diagram && (wk.diagram.caption || (wk.diagram.customSpec && wk.diagram.customSpec.caption))) || "";
+                                    const diagLabel = "Figure " + figureCount + ": " + diagTitle + (diagCap ? " - " + diagCap : "");
+                                    const capLines = doc.splitTextToSize(pdfSafe(diagLabel), CW - 4);
+                                    capLines.forEach(function(cl, cli) {
+                                        doc.text(cl, W / 2, y + drawH + 6.5 + cli * 3.6, { align: "center" });
+                                    });
+                                    y += drawH + 9 + Math.max(0, capLines.length - 1) * 3.6;
+                                } catch (_dImgErr) {
+                                    addParagraph("[Technical diagram omitted — could not embed for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
+                                }
+                            }
+                            const wkCloudDiags = siwesCloudDiagramAssets.filter(function(cd) { return Number(cd.weekNumber) === Number(wk.week); });
+                            if (!diagAsset && !wkCloudDiags.length) {
+                                addParagraph("No technical diagram attached for Week " + wk.week + ".", { size: 7.9, italic: true, color: MUTED, after: 4 });
+                            }
+                            wkCloudDiags.forEach(function(cd) {
+                                const maxW = 148;
+                                const maxH = 62;
+                                const ratio = cd.raster.width / Math.max(1, cd.raster.height);
+                                let drawW = maxW;
+                                let drawH = drawW / ratio;
+                                if (drawH > maxH) {
+                                    drawH = maxH;
+                                    drawW = drawH * ratio;
+                                }
+                                const boxX = ML + (CW - drawW) / 2;
+                                figureCount += 1;
+                                ensureSpace(drawH + 16);
+                                try {
+                                    doc.setDrawColor(40, 44, 62);
+                                    doc.setLineWidth(0.35);
+                                    doc.rect(boxX - 1.5, y - 0.5, drawW + 3, drawH + 3);
+                                    doc.addImage(cd.raster.dataUrl, "PNG", boxX, y + 1, drawW, drawH, undefined, "FAST");
+                                    doc.setFont("helvetica", "italic");
+                                    doc.setFontSize(8);
+                                    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                                    const diagLabel = "Figure " + figureCount + ": " + cd.title + (cd.caption ? " - " + cd.caption : "");
+                                    const capLines = doc.splitTextToSize(pdfSafe(diagLabel), CW - 4);
+                                    capLines.forEach(function(cl, cli) {
+                                        doc.text(cl, W / 2, y + drawH + 6.5 + cli * 3.6, { align: "center" });
+                                    });
+                                    y += drawH + 9 + Math.max(0, capLines.length - 1) * 3.6;
+                                } catch (_dImgErr) {
+                                    addParagraph("[Saved technical diagram omitted — could not embed for Week " + wk.week + "]", { size: 8, italic: true, color: MUTED });
+                                }
+                            });
+                        });
+                    }
+
+                    // 3. Daily Activity Records
+                    addSection("3", "Daily Activity Log Summary");
+                    const dailies = (state.data.siwes.dailyRecords || []).slice().sort(function(a, b) {
+                        return String(a.date).localeCompare(String(b.date));
+                    });
+                    if (!dailies.length) {
+                        addParagraph("No standalone daily activity records have been saved yet.", { italic: true, color: MUTED });
+                    } else {
+                        const dRows = dailies.map(function(d) {
+                            const parts = [];
+                            if (d.title) parts.push(d.title);
+                            if (d.description) parts.push(d.description);
+                            if (d.tools) parts.push("Tools: " + d.tools);
+                            if (d.technologies) parts.push("Technologies: " + d.technologies);
+                            if (d.challenges) parts.push("Challenges: " + d.challenges);
+                            if (d.lessons) parts.push("Lessons: " + d.lessons);
+                            const hol = getNigerianHoliday(d.date);
+                            const exc = getSiwesDayException(d.date);
+                            if (hol) parts.push("[Public Holiday: " + hol.name + "]");
+                            if (exc) parts.push("[Exception: " + exc.type + (exc.note ? " - " + exc.note : "") + "]");
+                            return [
+                                (formatAcademicDate(d.date) || d.date || "-") + "\n" + (d.dayOfWeek || getWeekdayName(d.date) || ""),
+                                parts.join("\n") || "-",
+                                d.status || "Saved",
+                            ];
+                        });
+                        addTable(["Date", "Activities & Observations", "Status"], dRows, [34, CW - 58, 24], { headFill: ACCENT });
+                    }
+                } else {
+                    // SWEP
+                    addSection("2", "Programme & Workshop Records");
+                    const precs = state.data.swep.programmeRecords || [];
+                    if (!precs.length) {
+                        addParagraph("No workshop station records have been saved yet.", { italic: true, color: MUTED });
+                    } else {
+                        addTable(
+                            ["Station / Unit", "Week", "Supervisor", "Summary", "Status"],
+                            precs.map(function(r) { return [r.station || "-", r.week || "-", r.supervisor || "-", r.summary || "-", r.status || "-"]; }), [34, 18, 28, CW - 102, 22]
+                        );
+                    }
+
+                    addSection("3", "Practical Activities");
+                    const acts = state.data.swep.activities || [];
+                    if (!acts.length) {
+                        addParagraph("No practical activities have been recorded yet.", { italic: true, color: MUTED });
+                    } else {
+                        addTable(
+                            ["Date", "Type", "Activity & Notes", "Status"],
+                            acts.map(function(a) { return [formatAcademicDate(a.date) || a.date || "-", a.type || "-", [a.title, a.notes].filter(Boolean).join("\n"), a.status || "Saved"]; }), [28, 18, CW - 68, 22]
+                        );
+                    }
+                }
+
+                // 4. Supporting Evidence & Voice-Note References
+                addSection("4", "Supporting Evidence & References");
+                if (!evList.length) {
+                    addParagraph("No supporting evidence items selected for this export.", { italic: true, color: MUTED });
+                } else {
+                    addTable(
+                        ["Title", "File Name", "Date", "Description"],
+                        evList.map(function(ev) {
+                            return [ev.title || "-", ev.fileName || "-", formatAcademicDate(ev.date) || ev.date || "-", ev.note || "-"];
+                        }), [42, 42, 26, CW - 110], { headFill: NAVY }
+                    );
+
+                    const imgEvs = evList.filter(function(ev) { return Boolean(evImgDims[ev.id]); });
+                    if (imgEvs.length) {
+                        addSubheading("4.1 Selected Evidence Images");
+                        imgEvs.forEach(function(ev) {
+                            const dims = evImgDims[ev.id];
+                            const maxW = 110;
+                            const maxH = 72;
+                            const ratio = dims.width / Math.max(1, dims.height);
+                            let dw = maxW;
+                            let dh = dw / ratio;
+                            if (dh > maxH) {
+                                dh = maxH;
+                                dw = dh * ratio;
+                            }
+                            ensureSpace(dh + 16);
+                            try {
+                                const imgSrcUrl = evImgDataUrls[ev.id] || ev.previewUrl;
+                                const fmt = /^data:image\/png/i.test(imgSrcUrl) ? "PNG" : "JPEG";
+                                doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+                                doc.setLineWidth(0.3);
+                                doc.rect(ML - 1, y - 0.5, dw + 2, dh + 2);
+                                doc.addImage(imgSrcUrl, fmt, ML, y + 0.5, dw, dh, undefined, "FAST");
+                                figureCount += 1;
+                                doc.setFont("helvetica", "italic");
+                                doc.setFontSize(8);
+                                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                                const cap = "Figure " + figureCount + ": " + (ev.title || "Supporting Evidence") + (ev.note ? " - " + ev.note : "") + (ev.date ? " (" + (formatAcademicDate(ev.date) || ev.date) + ")" : "");
+                                doc.text(pdfSafe(cap), ML, y + dh + 6);
+                                y += dh + 11.5;
+                            } catch (_e) {
+                                addParagraph("[Image omitted — could not embed " + (ev.fileName || "attachment") + "]", { size: 8, italic: true, color: MUTED });
+                            }
+                        });
+                    }
+                }
+
+                // Voice-note references ONLY (no raw audio ever embedded)
+                const allVoices = (state.data[serviceKey] && state.data[serviceKey].voiceNotes) || [];
+                const voiceRefs = selectedVoiceIds ?
+                    allVoices.filter(function(v) { return selectedVoiceIds.has(v.id); }) : [];
+                if (voiceRefs.length) {
+                    addSubheading("4.2 Voice-Note References (Audio Excluded)");
+                    addParagraph("Raw audio files are never embedded in PDF exports. Only labelled reference entries appear below.", { size: 8, italic: true, color: MUTED, after: 2.5 });
+                    const vRows = voiceRefs.map(function(v) {
+                        const hasRealTranscript = Boolean(v.transcript && String(v.transcript).trim());
+                        const includeTx = hasRealTranscript && selectedTranscriptIds && selectedTranscriptIds.has(v.id);
+                        return [
+                            v.title || "Voice Note",
+                            formatAcademicDate(v.date || v.createdAt) || "-",
+                            v.durationSec != null ? formatDuration(v.durationSec) : (v.duration || "-"),
+                            includeTx ? String(v.transcript).trim() : "Reference only (audio excluded)",
+                        ];
+                    });
+                    addTable(["Label", "Date", "Duration", "Transcript / Note"], vRows, [40, 26, 20, CW - 86], { fontSize: 8.0 });
+                }
+
+                // 5. Written Technical Report Chapters
+                const allChapters = (state.data[serviceKey] && state.data[serviceKey].reportChapters) || [];
+                const chapters = selectedChapterIds ?
+                    allChapters.filter(function(ch) { return selectedChapterIds.has(ch.id); }) :
+                    allChapters;
+                if (chapters.length) {
+                    addSection("5", isSiwes ? "Technical Report Chapters" : "Report Sections");
+                    chapters.forEach(function(ch) {
+                        ensureSpace(22);
+                        addSubheading(ch.title + (ch.updatedAt ? " (Saved " + (formatAcademicDate(ch.updatedAt) || ch.updatedAt) + ")" : ""));
+                        if (ch.content && ch.content.trim()) {
+                            addParagraph(ch.content.trim(), { after: 5 });
+                        } else {
+                            addParagraph("Not completed yet.", { italic: true, color: MUTED, after: 4 });
+                        }
+                    });
+                }
+
+                // 6. Signature & Verification Areas (strictly blank reserved lines — NO fake signatures)
+                if (includeSignatures) {
+                    ensureSpace(isSiwes ? 92 : 48);
+                    addSection(chapters.length ? "6" : "5", "Signatures & Verification");
+                    addTable(
+                        ["Role", "Printed Name", "Signature", "Date"], [
+                            ["Student", acct.fullName || "______________________", "\n\n", "________________"],
+                            [isSiwes ? "Workplace / Industry Supervisor" : "Workshop Supervisor", setup.supervisor || "______________________", "\n\n", "________________"],
+                            ["Institutional / Academic Supervisor", "______________________", "\n\n", "________________"],
+                        ], [52, 48, 46, CW - 146], { headFill: NAVY }
+                    );
+                    if (isSiwes && includeInstStamp) {
+                        ensureSpace(42);
+                        const boxTop = y + 2;
+                        const halfW = (CW - 8) / 2;
+                        const boxH = 34;
+
+                        // Workplace supervisor remarks & stamp
+                        doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]);
+                        doc.setLineWidth(0.35);
+                        doc.rect(ML, boxTop, halfW, boxH);
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(8.1);
+                        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                        doc.text("Workplace Supervisor Remarks & Stamp", ML + 3, boxTop + 5.5);
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(7.4);
+                        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                        doc.text("Comments: ___________________________________", ML + 3, boxTop + 14);
+                        doc.text("_____________________________________________", ML + 3, boxTop + 20);
+                        doc.text("Signature / Date: _____________________________", ML + 3, boxTop + boxH - 4.2);
+
+                        // Institutional verification & stamp
+                        const rightX = ML + halfW + 8;
+                        doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                        doc.setLineWidth(0.4);
+                        if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([2, 1.5], 0);
+                        doc.rect(rightX, boxTop, halfW, boxH);
+                        if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([], 0);
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(8.1);
+                        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                        doc.text("Institutional Verification & Official Stamp", rightX + 3, boxTop + 5.5);
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(7.4);
+                        doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                        doc.text("Officer Name: ________________________________", rightX + 3, boxTop + 14);
+                        doc.text("Affix departmental / SIWES unit stamp here", rightX + halfW / 2, boxTop + 22, { align: "center" });
+                        doc.text("Signature / Date: _____________________________", rightX + 3, boxTop + boxH - 4.2);
+                        y = boxTop + boxH + 6;
+                    }
+                }
+            } else {
+                // PROJECT COLLABORATION PDF
+                addSection("1", "Project Overview");
+                if (!prj) {
+                    addParagraph("No active project has been created yet.", { italic: true, color: MUTED });
+                } else {
+                    addTable(
+                        ["Field", "Details"], [
+                            ["Project Title", prj.title || "-"],
+                            ["Institution", acad.institution || "Not provided"],
+                            ["Department", acad.department || "Not provided"],
+                            ["Course / Category", prj.course || "Not specified"],
+                            ["Target Deadline", formatAcademicDate(prj.deadline) || formatDate(prj.deadline)],
+                            ["Project Summary", prj.summary || "No summary recorded."],
+                        ], [52, CW - 52]
+                    );
+
+                    addSection("2", "Project Members & Responsibilities");
+                    const members = prj.members || [];
+                    if (!members.length) {
+                        addParagraph("No project members listed yet.", { italic: true, color: MUTED });
+                    } else {
+                        addTable(
+                            ["Member Name", "Role / Assigned Responsibilities"],
+                            members.map(function(m) {
+                                if (typeof m === "object" && m) return [m.name || "-", m.role || "Contributor"];
+                                const owned = state.data.projects.tasks.filter(function(t) { return t.projectId === prj.id && t.owner === m; }).length;
+                                return [String(m), owned ? ("Assigned " + owned + " documented task(s)") : "Role not specified"];
+                            }), [62, CW - 62]
+                        );
+                    }
+
+                    addSection("3", "Tasks & Milestone Status");
+                    const tasks = state.data.projects.tasks.filter(function(t) { return t.projectId === prj.id; });
+                    if (!tasks.length) {
+                        addParagraph("No tasks have been recorded for this project yet.", { italic: true, color: MUTED });
+                    } else {
+                        addTable(
+                            ["Task / Deliverable", "Owner", "Due Date", "Status"],
+                            tasks.map(function(t) { return [t.title || "-", t.owner || "-", t.due ? (formatAcademicDate(t.due) || t.due) : "-", t.status || "-"]; }), [CW - 80, 32, 26, 22]
+                        );
+                    }
+
+                    addSection("4", "Project Documentation");
+                    const docs = state.data.projects.documents.filter(function(d) { return d.projectId === prj.id; });
+                    if (!docs.length) {
+                        addParagraph("No project documents logged yet.", { italic: true, color: MUTED });
+                    } else {
+                        addTable(
+                            ["Document Title", "Owner", "Updated", "Notes"],
+                            docs.map(function(d) { return [d.title || "-", d.owner || "-", formatAcademicDate(d.updated) || d.updated || "-", d.note || "-"]; }), [48, 30, 26, CW - 104]
+                        );
+                    }
+
+                    addSection("5", "Meeting Notes & Team Updates");
+                    const meetings = state.data.projects.meetings.filter(function(m) { return m.projectId === prj.id; });
+                    const discs = state.data.projects.discussions.filter(function(d) { return d.projectId === prj.id; });
+                    if (!meetings.length && !discs.length) {
+                        addParagraph("No meeting notes or discussion updates recorded yet.", { italic: true, color: MUTED });
+                    } else {
+                        if (meetings.length) {
+                            addSubheading("Meeting Notes");
+                            addTable(
+                                ["Date", "Meeting Title", "Notes"],
+                                meetings.map(function(m) { return [formatAcademicDate(m.date) || m.date || "-", m.title || "-", m.notes || "-"]; }), [28, 48, CW - 76]
+                            );
+                        }
+                        if (discs.length) {
+                            addSubheading("Team Updates");
+                            addTable(
+                                ["Contributor", "Recorded", "Update"],
+                                discs.map(function(d) { return [d.author || "-", d.date || "-", d.message || "-"]; }), [36, 28, CW - 64]
+                            );
+                        }
+                    }
+                }
+            }
+
+            // ---------- BACK-FILL PAGE 2: TABLE OF CONTENTS ----------
+            doc.setPage(tocPageNum);
+            let ty = 34;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+            doc.text("Table of Contents", ML, ty);
+            ty += 3;
+            doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+            doc.setLineWidth(0.75);
+            doc.line(ML, ty, ML + 30, ty);
+            doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+            doc.setLineWidth(0.25);
+            doc.line(ML + 30, ty, W - MR, ty);
+            ty += 11;
+
+            tocEntries.forEach(function(item) {
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10.1);
+                doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+                doc.text(pdfSafe(item.title), ML, ty);
+                doc.setFont("helvetica", "bold");
+                doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                doc.text(String(item.page), W - MR, ty, { align: "right" });
+                doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+                if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([0.7, 1.5], 0);
+                const titleW = doc.getTextWidth(pdfSafe(item.title));
+                if (ML + titleW + 4 < W - MR - 8) {
+                    doc.line(ML + titleW + 4, ty - 0.8, W - MR - 8, ty - 0.8);
+                }
+                if (typeof doc.setLineDashPattern === "function") doc.setLineDashPattern([], 0);
+                ty += 9;
+            });
+
+            ty += 10;
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(8.3);
+            doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+            doc.text("All entries reflect records saved by the student at the time of export. Raw audio files are excluded.", ML, ty);
+
+            // ---------- RUNNING HEADERS & FOOTERS (PAGES 2..N) ----------
+            const totalPages = doc.internal.getNumberOfPages();
+            for (let p = 2; p <= totalPages; p++) {
+                doc.setPage(p);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(7.6);
+                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                doc.text(pdfSafe(docLabel).slice(0, 74), ML, 13);
+                doc.setFont("helvetica", "bold");
+                doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+                doc.text("KOLEVO", W - MR, 13, { align: "right" });
+                doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
+                doc.setLineWidth(0.25);
+                doc.line(ML, 15.8, W - MR, 15.8);
+
+                doc.line(ML, H - 14.5, W - MR, H - 14.5);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(7.6);
+                doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+                doc.text(pdfSafe((acct.fullName || "Student") + (acad.matricId ? " | " + acad.matricId : "")), ML, H - 10);
+                doc.text("Page " + p + " of " + totalPages, W - MR, H - 10, { align: "right" });
+            }
+
+            const fileName = isSiwes ?
+                buildSiwesPdfFileName(acct, acad) :
+                (serviceKey === "swep" ? "SWEP-Report" : "Project-Collaboration-Report") +
+                (acad.matricId ? "-" + pdfSafe(acad.matricId).replace(/[^a-zA-Z0-9]+/g, "-") : "") +
+                ".pdf";
+            const blob = doc.output("blob");
+            const blobUrl = URL.createObjectURL(blob);
+            return { doc: doc, blob: blob, blobUrl: blobUrl, fileName: fileName, totalPages: totalPages };
+        }
+
+        function openSiwesPdfExportModal() {
+            const acct = state.account || {};
+            const acad = state.academic || {};
+            const setup = state.serviceSetup.siwes || {};
+            const siwes = ensureSiwesMeta();
+            const weeks = (siwes.logbook || []).slice().sort(function(a, b) {
+                return (Number(a.week) || 0) - (Number(b.week) || 0);
+            });
+            const diagWeeks = weeks.filter(function(w) { return Boolean(w.diagram && w.diagram.enabled && getSavedDiagramSvg(w.diagram)); });
+            const cloudDiagList = (Array.isArray(siwes.savedDiagrams) ? siwes.savedDiagrams : []).filter(function(d) {
+                return d && d.spec && Array.isArray(d.spec.nodes) && d.spec.nodes.length;
+            });
+            const evList = siwes.evidence || [];
+            const voiceList = siwes.voiceNotes || [];
+            const chapters = siwes.reportChapters || [];
+            const dur = computeTrainingDuration(setup.startDate, setup.endDate);
+
+            let step = 1;
+            let previewResult = null;
+            let activePolishAbort = null;
+            const polishState = {}; // wkKey -> { loading, text, error, approved }
+
+            const selDiag = new Set(diagWeeks.filter(function(w) { return w.diagram.includeInPdf !== false; }).map(function(w) { return w.id || ("w" + w.week); }));
+            const selCloudDiag = new Set(cloudDiagList.filter(function(d) { return d.include_in_pdf !== false; }).map(function(d) { return d.id; }));
+            const selEv = new Set(evList.map(function(ev) { return ev.id; }));
+            const selVoice = new Set();
+            const selTranscript = new Set();
+            const selChapters = new Set(chapters.filter(function(c) { return c.content && c.content.trim(); }).map(function(c) { return c.id; }));
+            let includeSigs = true;
+            let includeInstStamp = true;
+
+            const wrap = document.createElement("div");
+            const modal = openModal({
+                title: "Export SIWES Logbook PDF",
+                content: wrap,
+                wide: true,
+                onClose: function() {
+                    if (activePolishAbort) { try { activePolishAbort.abort(); } catch (_e) { /* ignore */ } }
+                    if (previewResult && previewResult.blobUrl) {
+                        try { URL.revokeObjectURL(previewResult.blobUrl); } catch (_e) { /* ignore */ }
+                    }
+                },
+            });
+
+            function renderStepBar() {
+                const labels = ["1. Review info", "2. Select content", "3. AI wording review", "4. Preview & download"];
+                return '<div class="pdf-exp-steps" role="tablist">' + labels.map(function(lbl, idx) {
+                    const n = idx + 1;
+                    const cls = n === step ? " is-active" : (n < step ? " is-done" : "");
+                    return '<button type="button" class="pdf-exp-step' + cls + '" data-pdf-step="' + n + '">' + esc(lbl) + '</button>';
+                }).join("") + '</div>';
+            }
+
+            function kvCell(label, value) {
+                const missing = !value || !String(value).trim();
+                return '<div><strong>' + esc(label) + '</strong><span' + (missing ? ' class="is-missing"' : '') + '>' + esc(missing ? "Not set (blank line in PDF)" : value) + '</span></div>';
+            }
+
+            function renderModal() {
+                let bodyHtml = "";
+
+                if (step === 1) {
+                    bodyHtml =
+                        '<p class="field-hint" style="margin:0 0 0.85rem;">Confirm your student, academic, and host organisation details before preparing the PDF cover page. Missing optional fields are left clean or blank—nothing is invented.</p>' +
+                        '<div class="pdf-exp-kv">' +
+                        kvCell("Student Name", acct.fullName) +
+                        kvCell("Matriculation / Student ID", acad.matricId) +
+                        kvCell("Institution", acad.institution) +
+                        kvCell("Academic Department", acad.department) +
+                        kvCell("Academic Level", acad.level) +
+                        kvCell("Host Organisation", setup.orgName) +
+                        kvCell("Assigned Dept. / Unit", setup.unit) +
+                        kvCell("Workplace Supervisor", setup.supervisor) +
+                        kvCell("Training Period", dur.rangeLabel) +
+                        kvCell("Computed Duration", dur.valid ? dur.label : "") +
+                        '</div>' +
+                        '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.85rem;">' +
+                        '<button type="button" class="btn btn-secondary btn-sm" id="pdf-fix-academic">Edit academic setup</button>' +
+                        '<button type="button" class="btn btn-secondary btn-sm" id="pdf-fix-placement">Edit placement details</button>' +
+                        '</div>';
+                } else if (step === 2) {
+                    const totalSavedDiags = diagWeeks.length + cloudDiagList.length;
+                    const totalSelDiags = selDiag.size + selCloudDiag.size;
+                    const diagHtml = totalSavedDiags ?
+                        '<div class="pdf-exp-list">' +
+                        diagWeeks.map(function(w) {
+                            const wkKey = w.id || ("w" + w.week);
+                            const isCustom = Boolean(w.diagram && w.diagram.customSpec && Array.isArray(w.diagram.customSpec.nodes) && w.diagram.customSpec.nodes.length);
+                            const title = (w.diagram && (w.diagram.title || (w.diagram.customSpec && w.diagram.customSpec.title))) || ("Week " + w.week + " Technical Diagram");
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-diag="' + esc(wkKey) + '"' + (selDiag.has(wkKey) ? " checked" : "") + ' /><span><strong>Week ' + esc(w.week) + ': ' + esc(title) + '</strong> <span class="field-hint">(' + (isCustom ? "Saved custom diagram" : "Saved template diagram") + ')</span></span></label>';
+                        }).join("") +
+                        cloudDiagList.map(function(d) {
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-cdiag="' + esc(d.id) + '"' + (selCloudDiag.has(d.id) ? " checked" : "") + ' /><span><strong>' + (d.week_number ? "Week " + esc(d.week_number) + ": " : "") + esc(d.title || "Saved diagram") + '</strong> <span class="field-hint">(Saved diagram)</span></span></label>';
+                        }).join("") +
+                        '</div>' :
+                        '<p class="field-hint">No saved technical diagrams found. Unsaved AI suggestions are never included in PDF exports.</p>';
+
+                    const evHtml = evList.length ?
+                        '<div class="pdf-exp-list">' + evList.map(function(ev) {
+                            const isImg = Boolean((ev.previewUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(ev.previewUrl)) || (ev.fileType === "image" && (ev.signedUrl || ev.fileId)));
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-ev="' + esc(ev.id) + '"' + (selEv.has(ev.id) ? " checked" : "") + ' /><span><strong>' + esc(ev.title || ev.fileName || "Evidence") + '</strong> <span class="field-hint">(' + (isImg ? "Image embedded" : "Listed as reference") + (ev.date ? " · " + esc(formatAcademicDate(ev.date) || ev.date) : "") + ')</span></span></label>';
+                        }).join("") + '</div>' :
+                        '<p class="field-hint">No supporting evidence files uploaded yet.</p>';
+
+                    const voiceHtml = voiceList.length ?
+                        '<div class="pdf-exp-list">' + voiceList.map(function(v) {
+                            const hasTx = Boolean(v.transcript && String(v.transcript).trim());
+                            return '<div class="pdf-exp-check" style="flex-direction:column;gap:0.35rem;">' +
+                                '<label style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;"><input type="checkbox" data-pdf-voice="' + esc(v.id) + '"' + (selVoice.has(v.id) ? " checked" : "") + ' /><span><strong>' + esc(v.title || "Voice Note") + '</strong> <span class="field-hint">(Reference only — raw audio excluded)</span></span></label>' +
+                                (hasTx && selVoice.has(v.id) ? '<label style="display:flex;align-items:center;gap:0.5rem;margin-left:1.5rem;font-size:0.79rem;cursor:pointer;"><input type="checkbox" data-pdf-tx="' + esc(v.id) + '"' + (selTranscript.has(v.id) ? " checked" : "") + ' /><span>Include saved transcript text</span></label>' : "") +
+                                '</div>';
+                        }).join("") + '</div>' :
+                        '<p class="field-hint">No voice notes recorded.</p>';
+
+                    const chapHtml = chapters.length ?
+                        '<div class="pdf-exp-list">' + chapters.map(function(c) {
+                            const wc = c.content && c.content.trim() ? c.content.trim().split(/\s+/).length : 0;
+                            return '<label class="pdf-exp-check"><input type="checkbox" data-pdf-ch="' + esc(c.id) + '"' + (selChapters.has(c.id) ? " checked" : "") + ' /><span><strong>' + esc(c.title) + '</strong> <span class="field-hint">(' + wc + ' words)</span></span></label>';
+                        }).join("") + '</div>' :
+                        "";
+
+                    bodyHtml =
+                        '<div style="display:grid;gap:1rem;">' +
+                        '<div><p class="field-label" style="margin-bottom:0.35rem;">Saved technical diagrams (' + totalSelDiags + '/' + totalSavedDiags + ')</p>' + diagHtml + '</div>' +
+                        '<div><p class="field-label" style="margin-bottom:0.35rem;">Supporting evidence (' + selEv.size + '/' + evList.length + ')</p>' + evHtml + '</div>' +
+                        '<div><p class="field-label" style="margin-bottom:0.35rem;">Voice-note references (' + selVoice.size + '/' + voiceList.length + ')</p>' + voiceHtml + '</div>' +
+                        (chapHtml ? '<div><p class="field-label" style="margin-bottom:0.35rem;">Report chapters (' + selChapters.size + '/' + chapters.length + ')</p>' + chapHtml + '</div>' : "") +
+                        '<div style="display:grid;gap:0.4rem;padding-top:0.4rem;border-top:1px solid var(--border-hairline);">' +
+                        '<label class="pdf-exp-check"><input type="checkbox" id="pdf-inc-sigs"' + (includeSigs ? " checked" : "") + ' /><span>Include blank Student, Workplace Supervisor &amp; Institutional signature table</span></label>' +
+                        '<label class="pdf-exp-check"><input type="checkbox" id="pdf-inc-stamp"' + (includeInstStamp ? " checked" : "") + ' /><span>Include Workplace Remarks &amp; Official Institutional Stamp boxes</span></label>' +
+                        '</div></div>';
+                } else if (step === 3) {
+                    const polishable = weeks.filter(function(w) { return Boolean(w.summary && w.summary.trim()); });
+                    bodyHtml =
+                        '<p class="field-hint" style="margin:0 0 0.85rem;">Optionally polish grammar, clarity, and technical tone of your weekly overviews for this PDF only. Your saved logbook entries are never overwritten, and improved wording is used only if you explicitly approve it.</p>' +
+                        (!polishable.length ?
+                            '<div class="notice notice--info">No saved weekly summaries to polish yet. You can continue straight to PDF preview.</div>' :
+                            '<div style="display:grid;gap:0.75rem;">' + polishable.map(function(w) {
+                                const wkKey = w.id || ("w" + w.week);
+                                const ps = polishState[wkKey] || {};
+                                return (
+                                    '<div class="pdf-polish-card">' +
+                                    '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">' +
+                                    '<strong style="font-size:0.88rem;color:var(--ink-indigo);">Week ' + esc(w.week) + (w.dateRange ? ' · ' + esc(w.dateRange) : '') + '</strong>' +
+                                    '<button type="button" class="btn btn-ai-subtle btn-sm" data-pdf-polish="' + esc(wkKey) + '"' + (ps.loading ? " disabled" : "") + '>' + (ps.loading ? "Polishing..." : (ps.text ? "Re-run polish" : "Improve wording with AI")) + '</button>' +
+                                    '</div>' +
+                                    '<div class="pdf-polish-grid">' +
+                                    '<div><span class="field-label" style="font-size:0.74rem;margin-bottom:0.25rem;display:block;">Original saved summary</span><div class="pdf-polish-box">' + esc(w.summary) + '</div></div>' +
+                                    '<div><span class="field-label" style="font-size:0.74rem;margin-bottom:0.25rem;display:block;">AI-suggested wording (PDF only)</span><div class="pdf-polish-box">' + (ps.loading ? '<span class="ai-stream-status"><span class="save-status-dot"></span><span>Refining wording...</span></span>' : (ps.error ? '<span style="color:var(--status-error);">' + esc(ps.error) + '</span>' : (ps.text ? esc(ps.text) : '<span style="color:var(--ink-muted);font-style:italic;">Click “Improve wording with AI” to review a polished version.</span>'))) + '</div></div>' +
+                                    '</div>' +
+                                    (ps.text && !ps.loading ?
+                                        '<label class="pdf-exp-check" style="margin:0;"><input type="checkbox" data-pdf-approve="' + esc(wkKey) + '"' + (ps.approved ? " checked" : "") + ' /><span><strong>Approve improved wording for this PDF export</strong> (keeps original saved logbook untouched)</span></label>' :
+                                        "") +
+                                    '</div>'
+                                );
+                            }).join("") + '</div>');
+                } else {
+                    bodyHtml = previewResult ?
+                        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.65rem;">' +
+                        '<span style="font-size:0.86rem;font-weight:600;color:var(--ink-indigo);">' + esc(previewResult.fileName) + ' · ' + previewResult.totalPages + ' page(s) · ' + Math.max(1, Math.round(previewResult.blob.size / 1024)) + ' KB</span>' +
+                        '<button type="button" class="btn btn-secondary btn-sm" id="pdf-regen-btn">Regenerate preview</button>' +
+                        '</div>' +
+                        '<iframe class="pdf-preview-frame" title="SIWES PDF Preview" src="' + esc(previewResult.blobUrl) + '"></iframe>' :
+                        '<div style="display:grid;gap:0.85rem;justify-items:start;">' +
+                        '<p class="field-hint" style="margin:0;">Generate a live PDF preview of your formatted SIWES report &amp; logbook before downloading.</p>' +
+                        '<div id="pdf-gen-err" class="field-error" hidden></div>' +
+                        '<button type="button" class="btn btn-primary" id="pdf-gen-btn">Generate PDF preview</button>' +
+                        '</div>';
+                }
+
+                wrap.innerHTML =
+                    renderStepBar() +
+                    '<div>' + bodyHtml + '</div>' +
+                    '<div class="pdf-exp-footer">' +
+                    '<div>' + (step > 1 ? '<button type="button" class="btn btn-secondary btn-sm" id="pdf-prev-btn">Back</button>' : '<button type="button" class="btn btn-secondary btn-sm" id="pdf-cancel-btn">Cancel</button>') + '</div>' +
+                    '<div style="display:flex;flex-wrap:wrap;gap:0.55rem;">' +
+                    (step < 4 ?
+                        '<button type="button" class="btn btn-primary btn-sm" id="pdf-next-btn">' + (step === 3 ? "Continue to preview" : "Next step") + '</button>' :
+                        (previewResult ? '<button type="button" class="btn btn-primary btn-sm" id="pdf-download-btn">Download PDF</button>' : "")) +
+                    '</div></div>';
+
+                // Bind step pills
+                wrap.querySelectorAll("[data-pdf-step]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        step = Number(btn.getAttribute("data-pdf-step")) || 1;
+                        renderModal();
+                    });
+                });
+                const cancelBtn = document.getElementById("pdf-cancel-btn");
+                if (cancelBtn) cancelBtn.addEventListener("click", function() { modal.close(); });
+                const prevBtn = document.getElementById("pdf-prev-btn");
+                if (prevBtn) prevBtn.addEventListener("click", function() {
+                    step = Math.max(1, step - 1);
+                    renderModal();
+                });
+                const nextBtn = document.getElementById("pdf-next-btn");
+                if (nextBtn) nextBtn.addEventListener("click", function() {
+                    step = Math.min(4, step + 1);
+                    renderModal();
+                });
+
+                const fixAc = document.getElementById("pdf-fix-academic");
+                if (fixAc) fixAc.addEventListener("click", function() {
+                    modal.close();
+                    navigate("academic");
+                });
+                const fixPl = document.getElementById("pdf-fix-placement");
+                if (fixPl) fixPl.addEventListener("click", function() {
+                    modal.close();
+                    navigate("placement");
+                });
+
+                wrap.querySelectorAll("[data-pdf-diag]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-diag");
+                        if (el.checked) selDiag.add(k);
+                        else selDiag.delete(k);
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-cdiag]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-cdiag");
+                        if (el.checked) selCloudDiag.add(k);
+                        else selCloudDiag.delete(k);
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-ev]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-ev");
+                        if (el.checked) selEv.add(k);
+                        else selEv.delete(k);
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-voice]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-voice");
+                        if (el.checked) selVoice.add(k);
+                        else {
+                            selVoice.delete(k);
+                            selTranscript.delete(k);
+                        }
+                        renderModal();
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-tx]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-tx");
+                        if (el.checked) selTranscript.add(k);
+                        else selTranscript.delete(k);
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-ch]").forEach(function(el) {
+                    el.addEventListener("change", function() {
+                        const k = el.getAttribute("data-pdf-ch");
+                        if (el.checked) selChapters.add(k);
+                        else selChapters.delete(k);
+                    });
+                });
+                const sigCb = document.getElementById("pdf-inc-sigs");
+                if (sigCb) sigCb.addEventListener("change", function() { includeSigs = sigCb.checked; });
+                const stampCb = document.getElementById("pdf-inc-stamp");
+                if (stampCb) stampCb.addEventListener("change", function() { includeInstStamp = stampCb.checked; });
+
+                // AI wording polish buttons (strictly non-destructive, student approval required)
+                wrap.querySelectorAll("[data-pdf-polish]").forEach(function(btn) {
+                    btn.addEventListener("click", async function() {
+                        const wkKey = btn.getAttribute("data-pdf-polish");
+                        const wk = weeks.find(function(w) { return (w.id || ("w" + w.week)) === wkKey; });
+                        if (!wk || !wk.summary) return;
+                        if (activePolishAbort) { try { activePolishAbort.abort(); } catch (_e) { /* ignore */ } }
+                        activePolishAbort = new AbortController();
+                        polishState[wkKey] = { loading: true, text: "", error: "", approved: false };
+                        renderModal();
+                        try {
+                            let out = "";
+                            await streamKolevoAi({
+                                mode: "logbook",
+                                prompt: "Improve grammar, clarity, and formal technical SIWES logbook wording for the text below.\nRules: Preserve exact original meaning and facts. Do NOT invent tools, tasks, metrics, or events. Return ONLY the polished paragraph with no preamble or quotes.\n\nOriginal:\n" + wk.summary,
+                                signal: activePolishAbort.signal,
+                                onDelta: function(chunk) { out += chunk; },
+                                onDone: function() {
+                                    polishState[wkKey] = { loading: false, text: out.trim(), error: out.trim() ? "" : "No improved wording was returned.", approved: false };
+                                    renderModal();
+                                },
+                                onError: function(msg) {
+                                    polishState[wkKey] = { loading: false, text: "", error: msg || "Could not polish wording. Try again.", approved: false };
+                                    renderModal();
+                                },
+                            });
+                        } finally {
+                            activePolishAbort = null;
+                        }
+                    });
+                });
+                wrap.querySelectorAll("[data-pdf-approve]").forEach(function(cb) {
+                    cb.addEventListener("change", function() {
+                        const wkKey = cb.getAttribute("data-pdf-approve");
+                        if (polishState[wkKey]) polishState[wkKey].approved = cb.checked;
+                    });
+                });
+
+                async function runPreviewBuild(trigger) {
+                    const errBox = document.getElementById("pdf-gen-err");
+                    if (errBox) errBox.hidden = true;
+                    if (trigger) window.KOLEVO_UI.setButtonLoading(trigger, true);
+                    try {
+                        if (previewResult && previewResult.blobUrl) {
+                            try { URL.revokeObjectURL(previewResult.blobUrl); } catch (_e) { /* ignore */ }
+                            previewResult = null;
+                        }
+                        previewResult = await generateServicePdfResult("siwes", {
+                            diagramWeekIds: Array.from(selDiag),
+                            cloudDiagramIds: Array.from(selCloudDiag),
+                            evidenceIds: Array.from(selEv),
+                            voiceIds: Array.from(selVoice),
+                            transcriptIds: Array.from(selTranscript),
+                            chapterIds: Array.from(selChapters),
+                            includeSignatures: includeSigs,
+                            includeInstitutionalStamp: includeInstStamp,
+                            polishedSummaries: polishState,
+                        });
+                        renderModal();
+                    } catch (err) {
+                        if (errBox) {
+                            errBox.textContent = err && err.message ? err.message : "Could not generate PDF preview.";
+                            errBox.hidden = false;
+                        } else {
+                            toast("Could not generate PDF preview: " + (err && err.message ? err.message : "unexpected error"), "error");
+                        }
+                    } finally {
+                        if (trigger) window.KOLEVO_UI.setButtonLoading(trigger, false);
+                    }
+                }
+
+                const genBtn = document.getElementById("pdf-gen-btn");
+                if (genBtn) genBtn.addEventListener("click", function() { runPreviewBuild(genBtn); });
+                const regenBtn = document.getElementById("pdf-regen-btn");
+                if (regenBtn) regenBtn.addEventListener("click", function() { runPreviewBuild(regenBtn); });
+                const dlBtn = document.getElementById("pdf-download-btn");
+                if (dlBtn) {
+                    dlBtn.addEventListener("click", function() {
+                        if (!previewResult || !previewResult.doc) return;
+                        previewResult.doc.save(previewResult.fileName);
+                        toast("PDF downloaded (" + previewResult.totalPages + " pages).", "success");
+                    });
+                }
+            }
+
+            renderModal();
+        }
+
+        function exportServicePdf(serviceKey, triggerBtn, directOptions) {
+            if (serviceKey === "siwes" && !directOptions) {
+                openSiwesPdfExportModal();
+                return;
+            }
+            if (triggerBtn) window.KOLEVO_UI.setButtonLoading(triggerBtn, true);
+            window.setTimeout(async function() {
+                try {
+                    const result = await generateServicePdfResult(serviceKey, directOptions || {});
+                    result.doc.save(result.fileName);
+                    toast("PDF downloaded (" + result.totalPages + " pages).", "success");
+                    if (result.blobUrl) {
+                        try { URL.revokeObjectURL(result.blobUrl); } catch (_e) { /* ignore */ }
+                    }
+                } catch (err) {
+                    toast("Could not generate PDF: " + (err && err.message ? err.message : "unexpected error"), "error");
+                } finally {
+                    if (triggerBtn) window.KOLEVO_UI.setButtonLoading(triggerBtn, false);
+                }
+            }, 40);
         }
 
         function renderAcademicSetup() {
@@ -7274,7 +11863,12 @@
                 '<button class="inst-clear-btn" type="button" data-inst-clear aria-label="Clear institution selection" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                 '</div><div class="inst-dropdown" id="ac-inst-listbox" role="listbox" aria-label="Institution suggestions" hidden></div></div>' +
                 "</div>" +
-                "</div>" +
+                '<div class="field"><label class="field-label" for="ac-type">Institution type</label>' +
+                '<select class="select" id="ac-type" required>' +
+                '<option value="">Select type</option>' + ["University", "Polytechnic", "College of Education", "Monotechnic / Technical Institute", "Other"].map(function(t) {
+                    return '<option value="' + esc(t) + '"' + (a.institutionType === t ? " selected" : "") + ">" + esc(t) + "</option>";
+                }).join("") +
+                "</select></div></div>" +
                 '<div class="form-grid-3">' +
                 '<div class="field"><label class="field-label" for="ac-dept">Academic department</label><input class="input" id="ac-dept" type="text" value="' + esc(a.department) + '" required /></div>' +
                 '<div class="field"><label class="field-label" for="ac-level">Academic level</label><input class="input" id="ac-level" type="text" value="' + esc(a.level) + '" required /></div>' +
@@ -7289,17 +11883,21 @@
 
             const openPlBtn = document.getElementById("ac-open-placement");
             if (openPlBtn) openPlBtn.addEventListener("click", function() { navigate("placement"); });
-            mountInstitutionCombobox(document.getElementById("ac-inst"), null);
+            mountInstitutionCombobox(
+                document.getElementById("ac-inst"),
+                document.getElementById("ac-type")
+            );
 
             document.getElementById("ac-form").addEventListener("submit", async function(e) {
                 e.preventDefault();
                 const btn = document.getElementById("ac-save-btn");
                 const status = document.getElementById("ac-save-status");
                 const nextInst = document.getElementById("ac-inst").value.trim();
-                 const nextDept = document.getElementById("ac-dept").value.trim();
+                const nextType = document.getElementById("ac-type").value.trim();
+                const nextDept = document.getElementById("ac-dept").value.trim();
                 const nextLevel = document.getElementById("ac-level").value.trim();
                 const nextMatric = document.getElementById("ac-matric").value.trim();
-                if (!nextInst || !nextDept || !nextLevel || !nextMatric) {
+                if (!nextInst || !nextType || !nextDept || !nextLevel || !nextMatric) {
                     setSaveStatus(status, "error", "Complete all academic fields.");
                     toast("Complete all academic setup fields before saving.", "error");
                     return;
@@ -7310,6 +11908,7 @@
                 setSaveStatus(status, "saving", "Saving changes...");
                 try {
                     state.academic.institution = nextInst;
+                    state.academic.institutionType = nextType;
                     state.academic.department = nextDept;
                     state.academic.level = nextLevel;
                     state.academic.matricId = nextMatric;
@@ -7337,213 +11936,7 @@
             });
         }
 
-        function openEvidenceModal(key) {
-            const isSiwesEv = key === "siwes";
-            const weeks = isSiwesEv ?
-                (state.data.siwes.logbook || []).slice().sort(function(a, b) { return (Number(a.week) || 0) - (Number(b.week) || 0); }) : [];
-            const wrap = document.createElement("div");
-            wrap.innerHTML =
-                '<form class="modal-form" id="ev-form">' +
-                '<div class="field"><label class="field-label" for="ev-title">Evidence title</label><input class="input" id="ev-title" type="text" required /></div>' +
-                '<div class="field"><label class="field-label" for="ev-file">Upload from device' + (authUser ? " (private KOLEVO storage, max 10 MB)" : "") + '</label><input class="input" id="ev-file" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" /><div class="upload-feedback" id="ev-upload-feedback" hidden></div></div>' +
-                '<div class="camera-capture-panel"><div class="camera-capture-head"><div><strong>Take a live photo</strong><p class="field-hint">Use your camera to photograph evidence directly into this entry.</p></div><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-start">Open camera</button></div><video id="ev-camera-video" class="camera-preview" autoplay playsinline muted hidden></video><canvas id="ev-camera-canvas" hidden></canvas><div class="camera-capture-actions" id="ev-camera-actions" hidden><button class="btn btn-primary btn-sm" type="button" id="ev-camera-capture">Capture photo</button><button class="btn btn-secondary btn-sm" type="button" id="ev-camera-stop">Stop camera</button></div><p class="field-hint" id="ev-camera-status" role="status"></p><input id="ev-camera-fallback" type="file" accept="image/*" capture="environment" hidden /></div>' +
-                (isSiwesEv ?
-                    '<div class="field"><label class="field-label" for="ev-week">Link to logbook week (optional)</label><select class="select" id="ev-week"><option value="">Not linked yet</option>' +
-                    weeks.map(function(w) { return '<option value="' + esc(w.week) + '">Week ' + esc(w.week) + (w.dateRange ? " · " + esc(w.dateRange) : "") + "</option>"; }).join("") +
-                    "</select></div>" :
-                    "") +
-                '<div class="field"><label class="field-label" for="ev-note">Description</label><input class="input" id="ev-note" type="text" /></div>' +
-                '<div class="modal-footer"><button class="btn btn-primary" type="submit" id="ev-save-btn">Save evidence</button></div></form>';
-            const modal = openModal({ title: "Attach evidence", content: wrap, onClose: stopEvidenceCamera });
-            const fb = wrap.querySelector("#ev-upload-feedback");
-            const cameraVideo = wrap.querySelector("#ev-camera-video");
-            const cameraCanvas = wrap.querySelector("#ev-camera-canvas");
-            const cameraStatus = wrap.querySelector("#ev-camera-status");
-            const cameraActions = wrap.querySelector("#ev-camera-actions");
-            let evidenceCameraStream = null;
-            function stopEvidenceCamera() {
-                if (evidenceCameraStream) evidenceCameraStream.getTracks().forEach(function(track) { track.stop(); });
-                evidenceCameraStream = null;
-                if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.hidden = true; }
-                if (cameraActions) cameraActions.hidden = true;
-            }
-            wrap.querySelector("#ev-camera-start").addEventListener("click", async function() {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    cameraStatus.textContent = "Live camera is unavailable in this browser. Opening your device camera instead.";
-                    wrap.querySelector("#ev-camera-fallback").click();
-                    return;
-                }
-                try {
-                    stopEvidenceCamera();
-                    evidenceCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-                    cameraVideo.srcObject = evidenceCameraStream;
-                    cameraVideo.hidden = false;
-                    cameraActions.hidden = false;
-                    cameraStatus.textContent = "Camera ready. Frame your evidence and capture when ready.";
-                    await cameraVideo.play();
-                } catch (err) {
-                    cameraStatus.textContent = "Camera access was blocked or unavailable. You can still upload a photo from your device.";
-                    wrap.querySelector("#ev-camera-fallback").click();
-                }
-            });
-            wrap.querySelector("#ev-camera-stop").addEventListener("click", function() { stopEvidenceCamera(); cameraStatus.textContent = "Camera stopped."; });
-            wrap.querySelector("#ev-camera-fallback").addEventListener("change", function(event) {
-                const picked = event.target.files && event.target.files[0];
-                if (!picked) return;
-                const transfer = new DataTransfer();
-                transfer.items.add(picked);
-                wrap.querySelector("#ev-file").files = transfer.files;
-                if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
-                cameraStatus.textContent = "Photo selected. Save evidence to upload it.";
-            });
-            wrap.querySelector("#ev-camera-capture").addEventListener("click", function() {
-                if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) { cameraStatus.textContent = "Camera is not ready yet. Try again in a moment."; return; }
-                cameraCanvas.width = cameraVideo.videoWidth;
-                cameraCanvas.height = cameraVideo.videoHeight;
-                const ctx = cameraCanvas.getContext("2d");
-                ctx.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
-                cameraCanvas.toBlob(function(blob) {
-                    if (!blob) { cameraStatus.textContent = "Could not capture this photo. Try again."; return; }
-                    const photo = new File([blob], "kolevo-evidence-" + todayIso() + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
-                    const transfer = new DataTransfer();
-                    transfer.items.add(photo);
-                    wrap.querySelector("#ev-file").files = transfer.files;
-                    if (!wrap.querySelector("#ev-title").value.trim()) wrap.querySelector("#ev-title").value = "Camera evidence - " + todayIso();
-                    stopEvidenceCamera();
-                    cameraStatus.textContent = "Photo captured and attached. Save evidence to upload it.";
-                }, "image/jpeg", 0.9);
-            });
-            wrap.querySelector("#ev-form").addEventListener("submit", async function(e) {
-                e.preventDefault();
-                const file = wrap.querySelector("#ev-file").files[0];
-                const saveBtn = wrap.querySelector("#ev-save-btn");
-                const weekEl = wrap.querySelector("#ev-week");
-                const linkedWeek = weekEl && weekEl.value ? Number(weekEl.value) : null;
-                const evTitle = wrap.querySelector("#ev-title").value.trim();
-                const evNote = wrap.querySelector("#ev-note").value.trim();
-
-                const commitLocal = function(url, fallbackNote, cloudFile) {
-                    const isImg = Boolean((file && (file.type || "").indexOf("image/") === 0) || (cloudFile && String(cloudFile.mime_type || "").indexOf("image/") === 0));
-                    const entry = {
-                        id: uid("ev"),
-                        fileId: cloudFile ? cloudFile.id : undefined,
-                        bucketName: cloudFile ? cloudFile.bucket_name : undefined,
-                        storagePath: cloudFile ? cloudFile.storage_path : undefined,
-                        mimeType: cloudFile ? cloudFile.mime_type : (file ? file.type : ""),
-                        cloudBacked: Boolean(cloudFile),
-                        signedUrl: cloudFile ? (cloudFile.signedUrl || "") : "",
-                        title: evTitle,
-                        fileName: file ? file.name : "manual-record.txt",
-                        fileSize: file ? formatFileSize(file.size) : "",
-                        fileType: isImg ? "image" : (url ? "image" : "document"),
-                        linkedWeek: linkedWeek,
-                        note: evNote || fallbackNote || "Supporting record",
-                        date: todayIso(),
-                        previewUrl: cloudFile ? "" : (url || ""),
-                    };
-                    state.data[key].evidence.unshift(entry);
-                    if (!writeState(state) && entry.previewUrl) {
-                        entry.previewUrl = "";
-                        entry.note = entry.note + " (Preview omitted due to browser storage limit.)";
-                        writeState(state);
-                        toast("Evidence saved without inline preview due to browser storage limit.", "info");
-                    } else {
-                        toast(cloudFile ? "Evidence uploaded to cloud storage." : "Evidence saved.", "success");
-                    }
-                    scheduleCloudWorkspaceSync();
-                    stopEvidenceCamera();
-                    modal.close();
-                    renderView();
-                };
-
-                if (file && authUser && !state.isSample) {
-                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
-                    showInlineUploadProgress(fb, 10, "Preparing private upload for " + file.name + "...");
-                    try {
-                        const upRes = await uploadFileToCloudStorage(file, {
-                            category: "evidence",
-                            service: key,
-                            weekNumber: linkedWeek,
-                            caption: evTitle || evNote || file.name,
-                        }, function(p) {
-                            showInlineUploadProgress(fb, p, p < 100 ? "Uploading " + file.name + " (" + p + "%)..." : "Confirming upload...", p === 100 ? "is-success" : "");
-                        });
-                        if (!upRes.ok || !upRes.file) {
-                            showInlineUploadProgress(fb, 100, upRes.error || "Upload failed. Try again.", "is-error");
-                            toast(upRes.error || "Could not upload evidence.", "error");
-                            return;
-                        }
-                        commitLocal("", "", upRes.file);
-                    } catch (err) {
-                        showInlineUploadProgress(fb, 100, (err && err.message) || "Upload failed.", "is-error");
-                        toast((err && err.message) || "Could not upload evidence.", "error");
-                    } finally {
-                        if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
-                    }
-                    return;
-                }
-
-                if (file) {
-                    if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, true);
-                    showInlineUploadProgress(fb, 15, "Reading " + file.name + "...");
-                    const isImg = (file.type || "").indexOf("image/") === 0;
-                    if (isImg) {
-                        readFileWithProgress(file, {
-                            onProgress: function(p) { showInlineUploadProgress(fb, p, p < 100 ? "Reading image (" + p + "%)..." : "Saving evidence...", p === 100 ? "is-success" : ""); },
-                            onDone: function(dataUrl) { commitLocal(dataUrl); },
-                            onError: function() {
-                                showInlineUploadProgress(fb, 100, "Could not preview image; saving file details instead.", "is-error");
-                                if (saveBtn) window.KOLEVO_UI.setButtonLoading(saveBtn, false);
-                                commitLocal("", "File reference saved (preview unavailable in browser).");
-                            },
-                        });
-                    } else {
-                        showInlineUploadProgress(fb, 100, "File attached locally (" + formatFileSize(file.size) + ").", "is-success");
-                        commitLocal("");
-                    }
-                } else {
-                    commitLocal("");
-                }
-            });
-        }
-
-        function renderEvidence(key) {
-            const isSiwes = key === 'siwes';
-            setCrumb('Workspace', isSiwes ? 'Evidence Library' : 'Evidence');
-            setQuickAction('Add evidence', function() { openEvidenceModal(key); });
-            const allItems = (state.data[key] && state.data[key].evidence) || [];
-            const query = String(searchFilter || '').trim().toLowerCase();
-            const filtered = allItems.filter(function(item) {
-                const isImage = item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || Boolean(item.previewUrl);
-                if (evidenceFilter === 'image' && !isImage) return false;
-                if (evidenceFilter === 'document' && isImage) return false;
-                const haystack = [item.title, item.note, item.fileName, item.linkedWeek].join(' ').toLowerCase();
-                return !query || haystack.indexOf(query) !== -1;
-            }).slice().sort(function(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
-            const weeks = isSiwes ? (state.data.siwes.logbook || []).slice().sort(function(a, b) { return Number(a.week || 0) - Number(b.week || 0); }) : [];
-            main.innerHTML = '<div class="view-stage ev-page">' +
-                '<div class="ev-page-head"><div><span class="cmd-eyebrow">' + (isSiwes ? 'SIWES WORKSPACE' : 'SWEP WORKSPACE') + '</span><h1 class="cmd-title">' + (isSiwes ? 'Evidence Library' : 'Projects & Technical Evidence') + '</h1><p class="cmd-meta">' + (isSiwes ? 'Keep placement photos and documents organised.' : 'Store project files, workshop photos, drawings, measurements and test results.') + '</p></div><button class="btn btn-primary" type="button" id="ev-add-btn">Add evidence</button></div>' +
-                '<div class="ev-library-stats"><div><strong>' + allItems.length + '</strong><span>Saved files</span></div><div><strong>' + allItems.filter(function(item) { return item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || Boolean(item.previewUrl); }).length + '</strong><span>Images</span></div><div><strong>' + allItems.filter(function(item) { return item.fileType !== 'image' && !/^image\//i.test(item.mimeType || '') && !item.previewUrl; }).length + '</strong><span>Documents</span></div></div>' +
-                '<div class="ev-toolbar"><div class="ev-filters" role="group" aria-label="Filter evidence">' + [['all','All files'],['image','Images'],['document','Documents']].map(function(filter) { return '<button type="button" class="ev-filter-btn' + (evidenceFilter === filter[0] ? ' is-active' : '') + '" data-ev-filter="' + filter[0] + '">' + filter[1] + '</button>'; }).join('') + '</div><input class="input ev-search" id="ev-search" type="search" placeholder="Search files..." value="' + esc(searchFilter || '') + '"></div>' +
-                (filtered.length ? '<div class="ev-grid">' + filtered.map(function(item) {
-                    const src = item.signedUrl || item.previewUrl || '';
-                    const isImage = Boolean(src && (item.fileType === 'image' || /^image\//i.test(item.mimeType || '') || /^data:image\//i.test(src)));
-                    const weekControl = isSiwes && weeks.length ? '<label class="ev-week-link"><span>Logbook week</span><select class="select" data-ev-link="' + esc(item.id) + '"><option value="">Choose week</option>' + weeks.map(function(week) { return '<option value="' + esc(week.week) + '"' + (Number(item.linkedWeek) === Number(week.week) ? ' selected' : '') + '>Week ' + esc(week.week) + '</option>'; }).join('') + '</select></label>' : '';
-                    return '<article class="ev-card"><div class="ev-preview">' + (isImage ? '<img src="' + esc(src) + '" alt="' + esc(item.title || item.fileName || 'Evidence image') + '" loading="lazy" referrerpolicy="no-referrer">' : '<div class="ev-file-icon">' + ICONS.file + '<span>' + (item.fileName && item.fileName.split('.').pop() ? esc(item.fileName.split('.').pop().toUpperCase().slice(0,5)) : 'FILE') + '</span></div>') + '</div><div class="ev-card-body"><div class="ev-card-title-row"><h2>' + esc(item.title || item.fileName || 'Untitled evidence') + '</h2><span class="ev-type-tag">' + (isImage ? 'Image' : 'Document') + '</span></div><p class="ev-description">' + esc(item.note || 'No description added.') + '</p><p class="ev-file-meta">' + esc(item.fileName || 'Uploaded file') + (item.fileSize ? ' · ' + esc(item.fileSize) : '') + '</p><p class="ev-file-date">' + esc(formatDate(item.date || todayIso())) + (item.cloudBacked ? ' · Private cloud storage' : ' · Local record') + '</p>' + weekControl + '</div><div class="ev-card-actions">' + (item.fileId && authUser ? '<button class="inline-action" type="button" data-open-ev="' + esc(item.id) + '">Download</button>' : '') + '<button class="inline-action inline-action--danger" type="button" data-del-ev="' + esc(item.id) + '">Delete</button></div></article>';
-                }).join('') + '</div>' : renderEmpty(allItems.length ? 'No matching files' : 'Your Evidence Library is empty', allItems.length ? 'Try another search or filter.' : 'Upload a document or capture a photo to start building your evidence library.', allItems.length ? '' : 'Add evidence', 'ev-empty-add')) + '</div>';
-
-            document.getElementById('ev-add-btn').addEventListener('click', function() { openEvidenceModal(key); });
-            const emptyAdd = document.getElementById('ev-empty-add');
-            if (emptyAdd) emptyAdd.addEventListener('click', function() { openEvidenceModal(key); });
-            const searchInput = document.getElementById('ev-search');
-            if (searchInput) searchInput.addEventListener('input', function() { const pos = searchInput.selectionStart || 0; searchFilter = searchInput.value; renderEvidence(key); const next = document.getElementById('ev-search'); if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_e) {} } });
-            main.querySelectorAll('[data-ev-filter]').forEach(function(button) { button.addEventListener('click', function() { evidenceFilter = button.getAttribute('data-ev-filter'); renderEvidence(key); }); });
-            main.querySelectorAll('[data-ev-link]').forEach(function(select) { select.addEventListener('change', function() { const item = allItems.find(function(entry) { return entry.id === select.getAttribute('data-ev-link'); }); if (!item) return; item.linkedWeek = select.value ? Number(select.value) : null; writeState(state); scheduleCloudWorkspaceSync(); toast(item.linkedWeek ? 'Evidence linked to Week ' + item.linkedWeek + '.' : 'Evidence week link cleared.', 'success'); renderEvidence(key); }); });
-            main.querySelectorAll('[data-open-ev]').forEach(function(button) { button.addEventListener('click', async function() { const item = allItems.find(function(entry) { return entry.id === button.getAttribute('data-open-ev'); }); if (!item || !item.fileId) return; const url = await fetchFreshSignedUrl(item.fileId); if (!url) { toast('Could not retrieve the download link.', 'error'); return; } item.signedUrl = url; const anchor = document.createElement('a'); anchor.href = url; anchor.download = item.fileName || 'evidence'; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; document.body.appendChild(anchor); anchor.click(); anchor.remove(); }); });
-            main.querySelectorAll('[data-del-ev]').forEach(function(button) { button.addEventListener('click', function() { const id = button.getAttribute('data-del-ev'); const item = allItems.find(function(entry) { return entry.id === id; }); confirmAction('Delete this evidence?', 'This removes the evidence record' + (item && item.fileId ? ' and its private cloud file' : '') + '.', 'Delete evidence', async function() { if (item && item.fileId && authUser) { const result = await deleteCloudFile(item.fileId); if (!result.ok) { toast(result.error || 'Could not delete the cloud file.', 'error'); return; } } state.data[key].evidence = state.data[key].evidence.filter(function(entry) { return entry.id !== id; }); saveAndRefresh(); toast('Evidence deleted.', 'success'); }); }); });
-        }
-
-                function renderPlacementSetup() {
+        function renderPlacementSetup() {
             setCrumb("Account", "Placement");
             setQuickAction(null, null);
             const primaryKey = getPrimaryServiceKey(state.services) || "siwes";
@@ -7571,8 +11964,8 @@
                             '<div class="field"><label class="field-label" for="pl-' + k + '-addr">Organisation address</label><input class="input" id="pl-' + k + '-addr" type="text" value="' + esc(s.orgAddress || "") + '" placeholder="Street, city, state" /></div>' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-sup">Workplace supervisor</label><input class="input" id="pl-' + k + '-sup" type="text" value="' + esc(s.supervisor || "") + '" placeholder="Full name / title" /></div>' +
                             '<div class="form-grid-2">' +
-                            '<div class="field"><label class="field-label" for="pl-' + k + '-start">Placement start date</label><input class="input" id="pl-' + k + '-start" type="date" max="2027-12-31" value="' + esc(s.startDate || "") + '" /></div>' +
-                            '<div class="field"><label class="field-label" for="pl-' + k + '-end">Expected completion date</label><input class="input" id="pl-' + k + '-end" type="date" max="2027-12-31" value="' + esc(s.endDate || "") + '" /></div>' +
+                            '<div class="field"><label class="field-label" for="pl-' + k + '-start">Placement start date</label><input class="input" id="pl-' + k + '-start" type="date" value="' + esc(s.startDate || "") + '" /></div>' +
+                            '<div class="field"><label class="field-label" for="pl-' + k + '-end">Expected completion date</label><input class="input" id="pl-' + k + '-end" type="date" value="' + esc(s.endDate || "") + '" /></div>' +
                             "</div>" +
                             '<div class="form-grid-2">' +
                             '<div class="field"><label class="field-label" for="pl-' + k + '-rtime">Daily resumption time</label><input class="input" id="pl-' + k + '-rtime" type="time" value="' + esc(s.startTime || "08:00") + '" /></div>' +
@@ -7627,11 +12020,6 @@
                             const k = activePlacements[i];
                             const startVal = document.getElementById("pl-" + k + "-start").value;
                             const endVal = document.getElementById("pl-" + k + "-end").value;
-                            if ((startVal && startVal > "2027-12-31") || (endVal && endVal > "2027-12-31")) {
-                                setSaveStatus(status, "error", "Placement dates are currently limited to 2027.");
-                                toast("Choose a placement date on or before 31 December 2027.", "error");
-                                return;
-                            }
                             if (startVal && endVal && !computeTrainingDuration(startVal, endVal).valid) {
                                 setSaveStatus(status, "error", "Completion date must be after start date.");
                                 toast("Expected completion date must be on or after the start date.", "error");
@@ -7683,7 +12071,15 @@
             main.innerHTML =
                 '<div class="view-stage">' +
                 '<div class="module-header module-header--blue"><div><span class="module-eyebrow">Account</span><h1 class="view-title">Settings</h1><p class="view-subtitle">Manage your account details, profile photo, password, and reminder preferences.</p></div></div>' +
+                '<div class="notice notice--info" style="margin-bottom: 1.25rem; max-width: 760px;">' + (authUser ? "Your profile, academic setup, placement details, logbook records, saved diagrams, evidence files, voice notes, and profile photo sync securely to your private KOLEVO cloud workspace and storage." : "Local preview mode: changes are saved in this browser only.") + "</div>" +
                 '<div style="display: grid; gap: 1.25rem; max-width: 760px;">' +
+                // 0. Quick links to Academic & Placement Setup (no extra sidebar pages)
+                '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Academic &amp; placement setup</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">' +
+                '<p class="field-hint" style="margin: 0;">Update your institution, department, host organisation, supervisor, placement dates, or working days.</p>' +
+                '<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="set-go-academic">Academic setup</button>' +
+                '<button class="btn btn-secondary btn-sm" type="button" id="set-go-placement">Placement details</button>' +
+                '</div></div></section>' +
                 // 1. Personal Info & Profile Photo
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Personal information &amp; profile photo</h2></div><div class="panel-body">' +
                 '<div class="settings-photo-row">' +
@@ -7698,7 +12094,10 @@
                 '<div class="upload-feedback" id="set-photo-feedback" hidden></div></div></div>' +
                 '<form class="auth-form" id="set-profile-form" novalidate>' +
                 '<div class="field"><label class="field-label" for="set-name">Full name</label><input class="input" id="set-name" type="text" value="' + esc(state.account.fullName || "") + '" required /></div>' +
+                '<div class="form-grid-2">' +
                 '<div class="field"><label class="field-label" for="set-email">Email address</label><input class="input" id="set-email" type="email" value="' + esc(state.account.email || "") + '"' + (authUser ? " readonly" : " required") + " /></div>" +
+                '<div class="field"><label class="field-label" for="set-user">Username</label><input class="input" id="set-user" type="text" maxlength="32" spellcheck="false" value="' + esc(state.account.username || "") + '" required /></div>' +
+                "</div>" +
                 '<div id="set-profile-err" class="field-error" hidden></div>' +
                 '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;"><button class="btn btn-primary btn-sm" type="submit" id="set-profile-save">Save personal info</button><span class="save-status" id="set-profile-status" hidden></span></div>' +
                 "</form></div></section>" +
@@ -7709,7 +12108,7 @@
                     '<p class="field-hint">Your account currently uses Google sign-in. You can set a password below to enable email/password sign-in too.</p>' :
                     '<div class="field"><label class="field-label" for="set-pw-current">Current password</label><input class="input" id="set-pw-current" type="password" autocomplete="current-password" placeholder="Enter current password" required /></div>') +
                 '<div class="form-grid-2">' +
-                '<div class="field"><label class="field-label" for="set-pw-new">New password</label><input class="input" id="set-pw-new" type="password" autocomplete="new-password" placeholder="Enter a new password" required /><div class="strength-meter" id="set-pw-strength" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>' +
+                '<div class="field"><label class="field-label" for="set-pw-new">New password</label><input class="input" id="set-pw-new" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /><div class="strength-meter" id="set-pw-strength" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>' +
                 '<div class="field"><label class="field-label" for="set-pw-confirm">Confirm new password</label><input class="input" id="set-pw-confirm" type="password" autocomplete="new-password" placeholder="Re-enter new password" required /></div>' +
                 "</div>" +
                 '<div id="set-pw-err" class="field-error" hidden></div>' +
@@ -7732,11 +12131,11 @@
                 "</select></div></div></section>" +
                 // 4. Session, Data & Account Management
                 '<section class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">Session &amp; account</h2></div><div class="panel-body" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">' +
-                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Manage your account session</p><p class="field-hint">Sign out or permanently delete your KOLEVO account and its saved workspace data.</p></div>' +
+                '<div><p class="field-label" style="margin-bottom: 0.25rem;">Sign out or manage your stored data</p><p class="field-hint">Resetting removes local browser records. Deleting your account removes your KOLEVO profile and authentication account permanently.</p></div>' +
                 '<div style="display: flex; flex-wrap: wrap; gap: 0.6rem;">' +
                 '<button class="btn btn-secondary btn-sm" type="button" id="set-signout-btn">Sign out</button>' +
-                '<button class="btn btn-primary btn-sm pwa-install-btn" type="button" id="pwa-install-btn">Install to home screen</button>' +
-                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="request-delete-account">Delete account</button>' : "") +
+                '<button class="btn btn-secondary btn-sm" type="button" id="reset-btn">Reset local data</button>' +
+                (authUser ? '<button class="btn btn-secondary btn-sm" type="button" id="delete-account-btn" style="color: var(--coral-700);">Delete account</button>' : "") +
                 "</div></div></section>" +
                 "</div></div>";
 
@@ -7861,6 +12260,7 @@
                 err.hidden = true;
                 const name = document.getElementById("set-name").value.trim();
                 const email = document.getElementById("set-email").value.trim();
+                const user = document.getElementById("set-user").value.trim();
                 if (name.length < 2) {
                     err.textContent = "Enter your full name (at least 2 characters).";
                     err.hidden = false;
@@ -7871,13 +12271,19 @@
                     err.hidden = false;
                     return;
                 }
+                if (!/^[a-zA-Z0-9._-]{1,32}$/.test(user)) {
+                    err.textContent = "Use letters, numbers, dots, underscores, or hyphens (up to 32 characters).";
+                    err.hidden = false;
+                    return;
+                }
                 const btn = document.getElementById("set-profile-save");
-                const prev = { fullName: state.account.fullName, email: state.account.email };
+                const prev = { fullName: state.account.fullName, email: state.account.email, username: state.account.username };
                 window.KOLEVO_UI.setButtonLoading(btn, true);
                 setSaveStatus(status, "saving", "Saving changes...");
                 try {
                     state.account.fullName = name;
                     if (!authUser) state.account.email = email;
+                    state.account.username = user;
                     let emailHint = "";
                     if (authUser) {
                         const res = await syncProfileToServer(true);
@@ -7921,6 +12327,11 @@
                 const requireCur = Boolean(curEl);
                 if (requireCur && !cur) {
                     err.textContent = "Enter your current password.";
+                    err.hidden = false;
+                    return;
+                }
+                if (np.length < 8) {
+                    err.textContent = "New password must be at least 8 characters.";
                     err.hidden = false;
                     return;
                 }
@@ -7997,86 +12408,6 @@
                 });
             });
 
-            const deleteRequestBtn = document.getElementById("request-delete-account");
-            if (deleteRequestBtn) deleteRequestBtn.addEventListener("click", function() {
-                const wrap = document.createElement("div");
-                wrap.innerHTML =
-                    '<div role="status" style="padding:0.9rem 1rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;color:#1d4ed8;margin-bottom:1rem;">' +
-                    '<strong style="display:block;margin-bottom:0.3rem;">Awaiting account deletion</strong>' +
-                    '<span style="font-size:0.9rem;line-height:1.5;">Your account will be marked for deletion. You will be signed out and cannot sign in again until the platform completes the deletion.</span></div>' +
-                    '<p style="font-size:0.9rem;color:var(--ink-body);line-height:1.55;margin-bottom:1rem;">Choose how to contact KOLEVO to confirm your request. Your account is not deleted automatically by this action.</p>' +
-                    '<div style="display:grid;gap:0.65rem;">' +
-                    '<button class="btn btn-primary" type="button" id="delete-contact-whatsapp">Text me on WhatsApp</button>' +
-                    '<button class="btn btn-secondary" type="button" id="delete-contact-email">Email me</button>' +
-                    '</div>';
-                const modal = openModal({ title: "Request account deletion", content: wrap });
-
-                async function submitDeletionRequest(method, button) {
-                    const contactTab = window.open("about:blank", "_blank");
-                    if (button) window.KOLEVO_UI.setButtonLoading(button, true);
-                    try {
-                        const token = await getAuthBearerToken();
-                        if (!token) throw new Error("Your session has expired. Sign in again before submitting this request.");
-                        const response = await fetch("./api/account/deletion-request", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                Authorization: "Bearer " + token,
-                                Accept: "application/json",
-                            },
-                            body: JSON.stringify({ contactMethod: method }),
-                            cache: "no-store",
-                        });
-                        const result = await response.json().catch(function() { return {}; });
-                        if (!response.ok) throw new Error(result.error || "Could not submit your deletion request.");
-
-                        const fullName = String(state.account.fullName || "KOLEVO user");
-                        const email = String(state.account.email || (authUser && authUser.email) || "");
-                        const message = "Hello KOLEVO, I have requested permanent deletion of my account.\nName: " + fullName + "\nEmail: " + email;
-                        const contactUrl = method === "whatsapp"
-                            ? "https://wa.me/2348155887584?text=" + encodeURIComponent(message)
-                            : "mailto:poakinosho@gmail.com?subject=" + encodeURIComponent("KOLEVO account deletion request") + "&body=" + encodeURIComponent(message);
-
-                        cleanupMedia();
-                        ["siwes", "swep", "projects"].forEach(function(service) {
-                            try { localStorage.removeItem(STORAGE_KEY + "_" + service); } catch (_err) {}
-                        });
-                        try {
-                            localStorage.removeItem(STORAGE_KEY);
-                            localStorage.removeItem(SESSION_KEY);
-                            localStorage.removeItem(ACTIVE_SERVICE_KEY);
-                            try { localStorage.removeItem(AI_LOCAL_HISTORY_KEY); } catch (_err) {}
-                            sessionStorage.clear();
-                            if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
-                        } catch (_err) {}
-                        setSessionActive(false, true);
-                        if (auth) {
-                            try { await auth.signOut({ redirect: false }); } catch (_err) {}
-                        }
-                        modal.close();
-                        if (contactTab) {
-                            try { contactTab.location.href = contactUrl; } catch (_err) { window.open(contactUrl, "_blank"); }
-                        } else {
-                            window.location.href = contactUrl;
-                        }
-                        window.setTimeout(function() {
-                            window.location.replace("./login.html?account=deletion-pending");
-                        }, method === "email" ? 900 : 250);
-                    } catch (err) {
-                        if (contactTab) { try { contactTab.close(); } catch (_err) {} }
-                        toast(err && err.message ? err.message : "Could not submit your deletion request.", "error");
-                        if (button) window.KOLEVO_UI.setButtonLoading(button, false);
-                    }
-                }
-
-                wrap.querySelector("#delete-contact-whatsapp").addEventListener("click", function() {
-                    submitDeletionRequest("whatsapp", this);
-                });
-                wrap.querySelector("#delete-contact-email").addEventListener("click", function() {
-                    submitDeletionRequest("email", this);
-                });
-            });
-
             document.getElementById("set-signout-btn").addEventListener("click", async function() {
                 cleanupMedia();
                 setSessionActive(false, true);
@@ -8091,6 +12422,39 @@
                 }
                 window.location.replace("./login.html");
             });
+            document.getElementById("reset-btn").addEventListener("click", function() {
+                confirmAction("Reset local data?", "This clears your locally stored records, photos, and voice notes.", "Reset", async function() {
+                    localStorage.removeItem(STORAGE_KEY);
+                    if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
+                    setSessionActive(false, true);
+                    if (auth && auth.isAuthenticated()) {
+                        await auth.signOut({ redirectUrl: "./register.html" });
+                        return;
+                    }
+                    window.location.replace("./register.html");
+                });
+            });
+            const deleteAcctBtn = document.getElementById("delete-account-btn");
+            if (deleteAcctBtn && auth && authUser) {
+                deleteAcctBtn.addEventListener("click", function() {
+                    confirmAction(
+                        "Delete your KOLEVO account?",
+                        "This permanently removes your KOLEVO profile and authentication account. This action cannot be undone.",
+                        "Delete account",
+                        async function() {
+                            try {
+                                await auth.deleteAccount();
+                                localStorage.removeItem(STORAGE_KEY);
+                                if (window.indexedDB) window.indexedDB.deleteDatabase(AUDIO_DB_NAME);
+                                setSessionActive(false, true);
+                                window.location.replace("./index.html");
+                            } catch (err) {
+                                toast(auth.formatAuthError(err), "error");
+                            }
+                        }
+                    );
+                });
+            }
         }
 
         function renderSettingsNavBindings() {
@@ -8101,7 +12465,6 @@
         }
 
         function renderView() {
-            document.body.classList.toggle("service-swep-active", currentView.indexOf("swep-") === 0);
             switch (currentView) {
                 case "dashboard":
                     return renderDashboard();
@@ -8129,16 +12492,15 @@
                 case "swep-records":
                     return renderSwepRecords();
                 case "swep-activities":
-                    return renderSwepRecords();
+                    return renderSwepActivities();
                 case "swep-voice":
-                    return renderSwepRecords();
+                    return renderSwepActivities();
                 case "swep-evidence":
                     return renderEvidence("swep");
                 case "swep-reports":
-                    return renderSwepReportPdf();
-                case "swep-ai":
-                    aiState.mode = "chat";
-                    return renderKolevoAI();
+                    return renderReports("swep");
+                case "swep-reminders":
+                    return renderReminders("swep");
                 case "projects-overview":
                     return renderProjectsOverview();
                 case "projects-list":
