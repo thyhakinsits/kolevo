@@ -642,6 +642,7 @@
         if (!acad || typeof acad !== "object") return false;
         return Boolean(
             String(acad.institution || "").trim() &&
+            String(acad.institutionType || acad.institution_type || "").trim() &&
             String(acad.department || "").trim() &&
             String(acad.level || "").trim() &&
             String(acad.matricId || acad.matric_id || "").trim()
