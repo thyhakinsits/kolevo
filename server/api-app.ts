@@ -30,7 +30,7 @@ const AI_RATE_LIMIT_WINDOW_MS = 60_000;
 const AI_STREAM_TIMEOUT_MS = 65_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
-  'user_id, email, full_name, username, avatar_url, role, institution, institution_type, department, level, matric_id, services, service_setup, settings, created_at, updated_at';
+  'user_id, full_name, avatar_url, institution, department, level, matric_id, service_type, service_data, created_at, updated_at';
 
 const STORAGE_BUCKETS = {
   avatar: 'kolevo-avatars',
@@ -671,56 +671,6 @@ async function requireSupabaseSession(
 }
 
 /* --------------------------------------------------------------------------
-   Legacy Profile Linking Helper (non-destructive, verified email only)
-   -------------------------------------------------------------------------- */
-async function findAndLinkLegacyProfile(
-  supabaseAdmin: SupabaseClient,
-  authUser: VerifiedAuthUser,
-): Promise<Record<string, unknown> | null> {
-  if (!authUser.emailConfirmed || !authUser.email) {
-    return null;
-  }
-
-  const {data: legacyRows, error: lookupErr} = await supabaseAdmin
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .is('user_id', null)
-    .ilike('email', escapeLikePattern(authUser.email))
-    .limit(2);
-
-  // Only link automatically if there is a single unambiguous unlinked record.
-  if (lookupErr || !Array.isArray(legacyRows) || legacyRows.length !== 1) {
-    return null;
-  }
-
-  const matchEmail = cleanText(legacyRows[0].email, 254);
-  if (!matchEmail || matchEmail.toLowerCase() !== authUser.email.toLowerCase()) {
-    return null;
-  }
-
-  const updateFields: Record<string, unknown> = {
-    user_id: authUser.id,
-    updated_at: new Date().toISOString(),
-  };
-  if (!legacyRows[0].avatar_url && authUser.avatarUrl) {
-    updateFields.avatar_url = authUser.avatarUrl;
-  }
-
-  const {data: linked, error: linkErr} = await supabaseAdmin
-    .from('profiles')
-    .update(updateFields)
-    .is('user_id', null)
-    .ilike('email', escapeLikePattern(authUser.email))
-    .select(PROFILE_COLUMNS)
-    .maybeSingle();
-
-  if (linkErr) {
-    return null;
-  }
-  return (linked as Record<string, unknown> | null) || null;
-}
-
-/* --------------------------------------------------------------------------
    Shared Express API Application (used by both local server.ts and Vercel api/)
    -------------------------------------------------------------------------- */
 export function createApiApp(): express.Express {
@@ -784,34 +734,38 @@ export function createApiApp(): express.Express {
       res.status(401).json({error: 'Authentication required.'});
       return;
     }
-
     const supabaseAdmin = getSupabaseAdmin();
     if (!supabaseAdmin) {
-      res.status(503).json({
-        error: 'Database service is not configured yet.',
-      });
+      res.status(503).json({error: 'Database service is not configured yet.'});
       return;
     }
-
     try {
       const {data, error} = await supabaseAdmin
         .from('profiles')
         .select(PROFILE_COLUMNS)
         .eq('user_id', authUser.id)
         .maybeSingle();
-
       if (error) {
         res.status(500).json({error: 'Could not load profile.'});
         return;
       }
-
-      let profile = data as Record<string, unknown> | null;
-      if (!profile) {
-        profile = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
+      if (!data) {
+        res.status(200).json({profile: null});
+        return;
       }
-      profile = await resolveProfileAvatarUrl(supabaseAdmin, profile);
-
-      res.status(200).json({profile: profile || null});
+      const raw = data as Record<string, unknown>;
+      const serviceData = isPlainObject(raw.service_data) ? raw.service_data : {};
+      // Compatibility aliases keep the existing workspace UI working while the database
+      // uses the consolidated service_type/service_data schema.
+      const profile = {
+        ...raw,
+        email: authUser.email || null,
+        services: raw.service_type ? [raw.service_type] : [],
+        service_setup: isPlainObject(serviceData.service_setup) ? serviceData.service_setup : {},
+        settings: isPlainObject(serviceData.settings) ? serviceData.settings : {},
+      };
+      const resolved = await resolveProfileAvatarUrl(supabaseAdmin, profile);
+      res.status(200).json({profile: resolved || profile});
     } catch {
       res.status(500).json({error: 'Could not load profile.'});
     }
@@ -827,160 +781,108 @@ export function createApiApp(): express.Express {
         res.status(401).json({error: 'Authentication required.'});
         return;
       }
-
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({
-          error: 'Database service is not configured yet.',
-        });
+        res.status(503).json({error: 'Database service is not configured yet.'});
         return;
       }
-
       const body = isPlainObject(req.body) ? req.body : {};
-      // Allowlist only safe student-editable profile fields.
-      // Never accept user_id, role, email, or privilege flags from the client.
-      const safeRow: Record<string, unknown> = {
-        user_id: authUser.id,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (authUser.email) {
-        safeRow.email = authUser.email;
-      }
-      if (authUser.avatarUrl) {
-        safeRow.avatar_url = authUser.avatarUrl;
-      }
-
-      if (typeof body.full_name === 'string') {
-        const cleanedFullName = cleanText(body.full_name, 140);
-        if (cleanedFullName) safeRow.full_name = cleanedFullName;
-      }
-      if (typeof body.username === 'string') {
-        safeRow.username = cleanText(body.username, 80) || null;
-      }
-      if (typeof body.institution === 'string') {
-        safeRow.institution = cleanText(body.institution, 180) || null;
-      }
-      if (typeof body.institution_type === 'string') {
-        safeRow.institution_type = cleanText(body.institution_type, 80) || null;
-      }
-      if (typeof body.department === 'string') {
-        safeRow.department = cleanText(body.department, 140) || null;
-      }
-      if (typeof body.level === 'string') {
-        safeRow.level = cleanText(body.level, 60) || null;
-      }
-      if (typeof body.matric_id === 'string') {
-        safeRow.matric_id = cleanText(body.matric_id, 80) || null;
-      }
-      if (Array.isArray(body.services)) {
-        safeRow.services = cleanServices(body.services);
-      }
-      if (isPlainObject(body.service_setup)) {
-        safeRow.service_setup = body.service_setup;
-      }
-      if (isPlainObject(body.settings)) {
-        safeRow.settings = body.settings;
-      }
-
       try {
         const {data: existingData, error: fetchErr} = await supabaseAdmin
           .from('profiles')
           .select(PROFILE_COLUMNS)
           .eq('user_id', authUser.id)
           .maybeSingle();
-
         if (fetchErr) {
           res.status(500).json({error: 'Could not verify existing profile.'});
           return;
         }
-
-        let existing: Record<string, unknown> | null = existingData
-          ? (existingData as unknown as Record<string, unknown>)
-          : null;
-
-        if (!existing) {
-          const linked = await findAndLinkLegacyProfile(supabaseAdmin, authUser);
-          if (linked) {
-            existing = linked;
-          }
+        const existing = (existingData as Record<string, unknown> | null) || null;
+        const existingServiceData = existing && isPlainObject(existing.service_data)
+          ? existing.service_data
+          : {};
+        const incomingServiceData = isPlainObject(body.service_data) ? body.service_data : {};
+        const nextServiceData: Record<string, unknown> = {
+          ...existingServiceData,
+          ...incomingServiceData,
+        };
+        if (isPlainObject(body.service_setup)) {
+          const priorSetup = isPlainObject(existingServiceData.service_setup)
+            ? existingServiceData.service_setup
+            : {};
+          nextServiceData.service_setup = {...priorSetup, ...body.service_setup};
         }
-
-        if (!existing) {
-          safeRow.role = 'student';
-          if (!safeRow.full_name) {
-            safeRow.full_name = authUser.fullName || 'Student';
-          }
-        } else {
-          // Preserve custom uploaded avatar stored in Supabase Storage or existing avatar_url
-          if (existing.avatar_url && safeRow.avatar_url) {
-            delete safeRow.avatar_url;
-          }
-          // Preserve existing settings keys (e.g. onboardingCompleted) on partial updates.
-          if (isPlainObject(safeRow.settings) && isPlainObject(existing.settings)) {
-            safeRow.settings = {
-              ...existing.settings,
-              ...(safeRow.settings as Record<string, unknown>),
-            };
-          }
-          // Preserve legacy service_setup sub-keys (e.g. supervisorContact) when updating a service.
-          if (isPlainObject(safeRow.service_setup) && isPlainObject(existing.service_setup)) {
-            const mergedSetup: Record<string, unknown> = {...existing.service_setup};
-            for (const [svcKey, incomingVal] of Object.entries(
-              safeRow.service_setup as Record<string, unknown>,
-            )) {
-              const existingVal = (existing.service_setup as Record<string, unknown>)[svcKey];
-              mergedSetup[svcKey] =
-                isPlainObject(existingVal) && isPlainObject(incomingVal)
-                  ? {...existingVal, ...incomingVal}
-                  : incomingVal;
-            }
-            safeRow.service_setup = mergedSetup;
-          }
+        if (isPlainObject(body.settings)) {
+          const priorSettings = isPlainObject(existingServiceData.settings)
+            ? existingServiceData.settings
+            : {};
+          nextServiceData.settings = {...priorSettings, ...body.settings};
         }
-
+        const requestedService = String(
+          body.service_type || body.service ||
+          (Array.isArray(body.services) ? body.services[0] : '') ||
+          (existing && existing.service_type) || 'siwes',
+        ).trim().toLowerCase();
+        if (!ALLOWED_SERVICES.has(requestedService)) {
+          res.status(400).json({error: 'Select a valid KOLEVO service.'});
+          return;
+        }
+        const safeRow: Record<string, unknown> = {
+          user_id: authUser.id,
+          service_type: requestedService,
+          service_data: nextServiceData,
+          updated_at: new Date().toISOString(),
+        };
+        if (typeof body.full_name === 'string') {
+          const name = cleanText(body.full_name, 140);
+          if (name) safeRow.full_name = name;
+        } else if (!existing) {
+          safeRow.full_name = authUser.fullName || 'Student';
+        }
+        if (typeof body.institution === 'string') safeRow.institution = cleanText(body.institution, 180) || null;
+        if (typeof body.department === 'string') safeRow.department = cleanText(body.department, 140) || null;
+        if (typeof body.level === 'string') safeRow.level = cleanText(body.level, 60) || null;
+        if (typeof body.matric_id === 'string') safeRow.matric_id = cleanText(body.matric_id, 80) || null;
+        if (authUser.avatarUrl && !(existing && existing.avatar_url)) {
+          safeRow.avatar_url = authUser.avatarUrl;
+        }
         const {data, error} = await supabaseAdmin
           .from('profiles')
           .upsert(safeRow, {onConflict: 'user_id'})
           .select(PROFILE_COLUMNS)
           .single();
-
         if (error) {
           res.status(500).json({error: 'Could not save profile.'});
           return;
         }
-
-        // Compute which human-readable sections actually changed for confirmation email
+        const saved = data as Record<string, unknown>;
+        const savedServiceData = isPlainObject(saved.service_data) ? saved.service_data : {};
+        const compatibilityProfile = {
+          ...saved,
+          email: authUser.email || null,
+          services: saved.service_type ? [saved.service_type] : [],
+          service_setup: isPlainObject(savedServiceData.service_setup) ? savedServiceData.service_setup : {},
+          settings: isPlainObject(savedServiceData.settings) ? savedServiceData.settings : {},
+        };
         const changedFields: string[] = [];
         if (existing) {
-          const fieldLabels: Array<[string, string]> = [
+          const checks: Array<[string, string]> = [
             ['full_name', 'Full name'],
-            ['username', 'Username'],
             ['institution', 'Institution'],
-            ['institution_type', 'Institution type'],
             ['department', 'Academic department'],
             ['level', 'Academic level'],
             ['matric_id', 'Matriculation / Student ID'],
-            ['services', 'Active workspace'],
-            ['service_setup', 'Placement details'],
-            ['settings', 'Preferences'],
+            ['service_type', 'Active workspace'],
+            ['service_data', 'Workspace details'],
           ];
-          const prevRec = existing as Record<string, unknown>;
-          const nextRec = data as Record<string, unknown>;
-          for (const [col, label] of fieldLabels) {
-            if (col in safeRow) {
-              const prevNorm = JSON.stringify(prevRec[col] ?? null);
-              const nextNorm = JSON.stringify(nextRec[col] ?? null);
-              if (prevNorm !== nextNorm) {
-                changedFields.push(label);
-              }
+          for (const [field, label] of checks) {
+            if (JSON.stringify(existing[field] ?? null) !== JSON.stringify(saved[field] ?? null)) {
+              changedFields.push(label);
             }
           }
         }
-
-        // Send profile update confirmation ONLY after Supabase confirms the write AND fields actually changed
+        const recipientEmail = String(authUser.email || '').trim();
         let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
-        const recipientEmail = String((data as Record<string, unknown>).email || authUser.email || '').trim();
         if (existing && changedFields.length > 0 && recipientEmail) {
           const minuteBucket = Math.floor(Date.now() / 60_000);
           const diffHash = createHash('sha256')
@@ -988,7 +890,7 @@ export function createApiApp(): express.Express {
             .digest('hex')
             .slice(0, 24);
           const tpl = buildProfileUpdatedEmail({
-            fullName: String((data as Record<string, unknown>).full_name || authUser.fullName || 'Student'),
+            fullName: String(saved.full_name || authUser.fullName || 'Student'),
             changedFields,
             updatedAt: new Date(),
           });
@@ -1004,12 +906,8 @@ export function createApiApp(): express.Express {
           });
           emailNotification = {sent: mailRes.sent, status: mailRes.status};
         }
-
-        const resolvedProfile = await resolveProfileAvatarUrl(
-          supabaseAdmin,
-          data as Record<string, unknown>,
-        );
-        res.status(200).json({profile: resolvedProfile || data, changedFields, emailNotification});
+        const resolvedProfile = await resolveProfileAvatarUrl(supabaseAdmin, compatibilityProfile);
+        res.status(200).json({profile: resolvedProfile || compatibilityProfile, changedFields, emailNotification});
       } catch {
         res.status(500).json({error: 'Could not save profile.'});
       }
