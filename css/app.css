@@ -8873,3 +8873,46 @@ body[data-active-service="swep"] .swep-equipment-card p {
 
 body[data-active-service="swep"] .swep-equipment-actions { display: flex; align-items: center; gap: 12px; }
 body[data-active-service="swep"] .swep-week-cell { min-width: 42px; min-height: 42px; font-size: 12px; font-weight: 700; }
+
+
+/* Subtle architectural stripe texture across light workspace surfaces */
+.view-stage,
+.kv-card,
+.dash-metric,
+.ev-dropzone {
+    background-image: repeating-linear-gradient(135deg, rgba(36, 87, 245, 0.018) 0, rgba(36, 87, 245, 0.018) 1px, transparent 1px, transparent 13px);
+}
+.view-stage {
+    position: relative;
+    isolation: isolate;
+}
+body[data-active-service="swep"] .view-stage,
+body[data-active-service="swep"] .kv-card,
+body[data-active-service="swep"] .dash-metric,
+body[data-active-service="swep"] .ev-dropzone {
+    background-image: repeating-linear-gradient(135deg, rgba(14, 159, 110, 0.026) 0, rgba(14, 159, 110, 0.026) 1px, transparent 1px, transparent 12px);
+}
+body[data-active-service="swep"] .swep-day-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 8px;
+}
+body[data-active-service="swep"] .swep-day-choice {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 11px;
+    border: 1px solid rgba(14,159,110,.2);
+    border-radius: 10px;
+    background: rgba(14,159,110,.045);
+    cursor: pointer;
+}
+body[data-active-service="swep"] .swep-day-choice input { accent-color: #0e9f6e; }
+body[data-active-service="swep"] .swep-day-choice strong,
+body[data-active-service="swep"] .swep-day-choice small { display: block; }
+body[data-active-service="swep"] .swep-day-choice small { margin-top: 2px; color: var(--text-muted, #748078); font-size: 11px; }
+body[data-active-service="swep"] .swep-equipment-inline { margin-block: 18px; }
+body[data-active-service="swep"] .swep-equipment-inline .kv-card-body { display: grid; gap: 16px; }
+@media (max-width: 640px) {
+    body[data-active-service="swep"] .swep-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

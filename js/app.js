@@ -3399,12 +3399,18 @@
                     label: "SWEP",
                     accent: "swep",
                     items: [
-                        { view: "swep-records", label: "Program and Activity", icon: ICONS.wrench, accent: "swep" },
-                        { view: "swep-attendance", label: "Attendance Tracker", icon: ICONS.calendar, accent: "swep" },
-                        { view: "swep-equipment", label: "Equipment Register", icon: ICONS.toolbox || ICONS.wrench, accent: "swep" },
-                        { view: "swep-evidence", label: "Evidence", icon: ICONS.image, accent: "swep" },
+                        { view: "swep-records", label: "Program and Activities", icon: ICONS.wrench, accent: "swep" },
+                        { view: "swep-evidence", label: "Evidence and Equipment", icon: ICONS.image, accent: "swep" },
                         { view: "swep-reports", label: "Reports", icon: ICONS.file, accent: "swep" },
                         { view: "swep-reminders", label: "Reminders", icon: ICONS.bell, accent: "swep" },
+                    ],
+                });
+                activeGroups.push({
+                    id: "intelligence",
+                    label: "Intelligence",
+                    accent: "ai",
+                    items: [
+                        { view: "swep-ai", label: "KOLEVO AI", icon: ICONS.sparkles, accent: "ai" },
                     ],
                 });
             } else if (primary === "projects") {
@@ -4766,14 +4772,15 @@
                     const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
                     const swepRecords = getSwepUnifiedRecords();
                     const totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup)) || 24);
-                    const now = Date.now();
                     let currentWeek = 1;
-                    let placementLabel = "Set placement dates in Settings to calculate your weeks.";
+                    for (let candidate = 1; candidate <= totalWeeks; candidate++) {
+                        const recorded = swepRecords.find(function(group) { return Number(String(group.week).match(/\d+/)?.[0]) === candidate; });
+                        if (!recorded || recorded.status !== "Completed") { currentWeek = candidate; break; }
+                        currentWeek = Math.min(totalWeeks, candidate + 1);
+                    }
+                    let placementLabel = "Set placement dates in Settings to calculate your placement range.";
                     if (setup.startDate) {
-                        const start = Date.parse(setup.startDate);
-                        currentWeek = Math.max(1, Math.min(totalWeeks, Math.floor((now - start) / (7 * 86400000)) + 1));
-                        if (now < start) currentWeek = 1;
-                        placementLabel = setup.endDate ? ("Week " + currentWeek + " of " + totalWeeks + " · " + formatDate(setup.startDate) + " – " + formatDate(setup.endDate)) : ("Week " + currentWeek + " · Started " + formatDate(setup.startDate));
+                        placementLabel = setup.endDate ? ("Next record: Week " + currentWeek + " of " + totalWeeks + " · " + formatDate(setup.startDate) + " – " + formatDate(setup.endDate)) : ("Next record: Week " + currentWeek + " · Started " + formatDate(setup.startDate));
                     }
                     const weekMap = {};
                     swepRecords.forEach(function(group) {
@@ -4784,9 +4791,6 @@
                     const inProgressWeeks = swepRecords.filter(function(g) { return g.status === "In progress"; }).length;
                     const swepAttendance = Array.isArray(state.data.swep.attendance) ? state.data.swep.attendance : [];
                     const swepAttended = swepAttendance.filter(function(a) { return a.status === "attended"; }).length;
-                    const swepMissed = swepAttendance.filter(function(a) { return a.status === "missed"; }).length;
-                    const swepAttendanceTotal = swepAttended + swepMissed;
-                    const swepAttendancePct = swepAttendanceTotal ? Math.round((swepAttended / swepAttendanceTotal) * 100) : 0;
                     const swepEquipmentCount = Array.isArray(state.data.swep.equipment) ? state.data.swep.equipment.length : 0;
                     const progressPct = totalWeeks ? Math.min(100, Math.round((completedWeeks / totalWeeks) * 100)) : 0;
                     const weekCells = [];
@@ -4800,10 +4804,10 @@
                     const dashOffset = circumference * (1 - progressPct / 100);
                     main.innerHTML = '<div class="view-stage dash-stage swep-dashboard-stage">' +
                         '<header class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-ring-wrap"><div class="swep-progress-ring"><svg viewBox="0 0 48 48" role="img" aria-label="' + progressPct + '% placement completion"><circle class="swep-ring-track" cx="24" cy="24" r="20"></circle><circle class="swep-ring-value" cx="24" cy="24" r="20" style="stroke-dasharray:125.66;stroke-dashoffset:' + dashOffset.toFixed(2) + '"></circle></svg><strong>' + progressPct + '%</strong></div><span>Overall progress</span></div></header>' +
-                        '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span><span class="dash-metric-sub">' + inProgressWeeks + ' week(s) in progress</span></div><div class="dash-metric"><span class="dash-metric-label">Program and Activity</span><span class="dash-metric-value">' + swepRecords.length + '</span><span class="dash-metric-sub">Weekly records saved</span></div><div class="dash-metric"><span class="dash-metric-label">Attendance rate</span><span class="dash-metric-value">' + swepAttendancePct + '%</span><span class="dash-metric-sub">' + swepAttended + ' attended · ' + swepMissed + ' missed</span></div><div class="dash-metric"><span class="dash-metric-label">Equipment</span><span class="dash-metric-value">' + swepEquipmentCount + '</span><span class="dash-metric-sub">Tools registered</span></div><span class="dash-metric-value">' + ((state.data.swep.evidence || []).length) + '</span><span class="dash-metric-sub">Files and photos</span></div></section>' +
+                        '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span><span class="dash-metric-sub">' + inProgressWeeks + ' week(s) in progress</span></div><div class="dash-metric"><span class="dash-metric-label">Program and Activities</span><span class="dash-metric-value">' + swepRecords.length + '</span><span class="dash-metric-sub">Weekly records saved</span></div><div class="dash-metric"><span class="dash-metric-label">Days attended</span><span class="dash-metric-value">' + swepAttended + '</span><span class="dash-metric-sub">Marked from completed weekly records</span></div><div class="dash-metric"><span class="dash-metric-label">Equipment</span><span class="dash-metric-value">' + swepEquipmentCount + '</span><span class="dash-metric-sub">Tools registered</span></div></section>' +
                         '<section class="kv-card swep-placement-progress"><div class="kv-card-head"><div><h2 class="kv-card-title">Placement weeks</h2><p class="kv-card-meta">' + esc(placementLabel) + '</p></div><span class="dash-pct-readout">' + completedWeeks + ' / ' + totalWeeks + '</span></div><div class="kv-card-body"><div class="dash-track" role="progressbar" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="SWEP placement completion"><div class="dash-track-fill swep-dash-track-fill" style="width:' + progressPct + '%"></div></div><div class="dash-week-matrix">' + weekCells.join('') + '</div><div class="dash-week-legend"><span><i class="dash-legend-dot is-done"></i>Completed</span><span><i class="dash-legend-dot is-draft"></i>In progress</span><span><i class="dash-legend-dot"></i>Not recorded</span><span><i class="dash-legend-dot is-current"></i>Current week</span></div></div></section>' +
-                        '<section class="swep-dashboard-shortcuts"><button class="swep-shortcut-card swep-shortcut-card--ai" type="button" data-go="swep-ai"><span class="swep-shortcut-icon">' + ICONS.sparkles + '</span><span><strong>Ask KOLEVO AI</strong><small>Get help with practical records and technical concepts.</small></span><span class="swep-shortcut-arrow">' + ICONS.arrowRight + '</span></button><button class="swep-shortcut-card" type="button" data-go="swep-attendance"><span class="swep-shortcut-icon">' + ICONS.calendar + '</span><span><strong>Attendance Tracker</strong><small>Track days attended and missed.</small></span><span class="swep-shortcut-arrow">' + ICONS.arrowRight + '</span></button><button class="swep-shortcut-card" type="button" data-go="swep-equipment"><span class="swep-shortcut-icon">' + (ICONS.toolbox || ICONS.wrench) + '</span><span><strong>Equipment Register</strong><small>Keep a record of tools and safety practices.</small></span><span class="swep-shortcut-arrow">' + ICONS.arrowRight + '</span></button></section>' +
-                        '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Recent Program and Activity</h2><button class="inline-action" type="button" data-go="swep-records">View records</button></div>' + (swepRecords.length ? '<div class="dash-activity-list">' + swepRecords.slice(-5).reverse().map(function(g) { return '<button type="button" class="dash-activity-row" data-go="swep-records"><div class="dash-activity-copy"><p class="dash-activity-title">' + esc(g.week) + '</p><p class="dash-activity-meta">' + esc(g.status) + ' · ' + g.entries.length + ' record(s)</p></div><span class="dash-activity-arrow">' + ICONS.arrowRight + '</span></button>'; }).join('') + '</div>' : '<div class="kv-card-body"><p class="kv-muted-line">No weekly records yet. Add your first Program and Activity entry.</p><button class="btn btn-primary btn-sm" type="button" data-go="swep-records">Open Program and Activity</button></div>') + '</section></div>';
+                        '<section class="swep-dashboard-shortcuts"><button class="swep-shortcut-card swep-shortcut-card--ai" type="button" data-go="swep-ai"><span class="swep-shortcut-icon">' + ICONS.sparkles + '</span><span><strong>Open KOLEVO AI</strong><small>Get help with practical records and technical concepts.</small></span><span class="swep-shortcut-arrow">' + ICONS.arrowRight + '</span></button><button class="swep-shortcut-card" type="button" data-go="swep-evidence"><span class="swep-shortcut-icon">' + ICONS.toolbox + '</span><span><strong>Evidence and Equipment</strong><small>Store files, tools and safety records together.</small></span><span class="swep-shortcut-arrow">' + ICONS.arrowRight + '</span></button></section>' +
+                        '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Recent Program and Activities</h2><button class="inline-action" type="button" data-go="swep-records">View records</button></div>' + (swepRecords.length ? '<div class="dash-activity-list">' + swepRecords.slice(-5).reverse().map(function(g) { return '<button type="button" class="dash-activity-row" data-go="swep-records"><div class="dash-activity-copy"><p class="dash-activity-title">' + esc(g.week) + '</p><p class="dash-activity-meta">' + esc(g.status) + ' · ' + g.entries.length + ' record(s)</p></div><span class="dash-activity-arrow">' + ICONS.arrowRight + '</span></button>'; }).join('') + '</div>' : '<div class="kv-card-body"><p class="kv-muted-line">No weekly records yet. Add your first Program and Activities entry.</p><button class="btn btn-primary btn-sm" type="button" data-go="swep-records">Open Program and Activities</button></div>') + '</section></div>';
                     main.querySelectorAll('[data-go]').forEach(function(b) { b.addEventListener('click', function() { navigate(b.getAttribute('data-go')); }); });
                     main.querySelectorAll('[data-swep-week]').forEach(function(b) { b.addEventListener('click', function() { navigate('swep-records'); }); });
                 } else {
@@ -5341,7 +5345,7 @@
 
             if (!aiState.conversationsLoaded) {
                 loadAiConversations().then(function() {
-                    if (currentView === "siwes-ai") renderKolevoAI();
+                    if ((currentView === "siwes-ai" || currentView === "swep-ai")) renderKolevoAI();
                 });
             }
 
@@ -5940,8 +5944,8 @@
                 aiState.streamStatus = "";
                 aiState.abortController = null;
                 if (aiState.persistence === "supabase" && aiState.conversationId) {
-                    loadAiConversations().then(function() { if (currentView === "siwes-ai") renderKolevoAI(); });
-                } else if (currentView === "siwes-ai") {
+                    loadAiConversations().then(function() { if ((currentView === "siwes-ai" || currentView === "swep-ai")) renderKolevoAI(); });
+                } else if ((currentView === "siwes-ai" || currentView === "swep-ai")) {
                     renderKolevoAI();
                 }
             }
@@ -6040,9 +6044,9 @@
                 '<div class="view-stage">' +
                 (isSiwes ?
                     '<div class="module-header module-header--blue"><div><span class="module-eyebrow">' + esc(SERVICE_META[key].label) + '</span><h1 class="view-title">' + esc(label) + ' Overview</h1><p class="view-subtitle">Track logbook progress, daily activity records, evidence, and upcoming SIWES actions.</p></div><div class="module-actions"><button class="btn btn-pdf btn-sm" type="button" id="ov-download-pdf">Download PDF</button></div></div>' :
-                    '<section class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(overviewFirstName) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-hero-actions"><button class="btn btn-primary" type="button" data-go="swep-records">' + ICONS.book + '<span>Program and Activity</span></button><button class="btn btn-secondary" type="button" id="ov-download-pdf">Download PDF</button></div></section>') +
+                    '<section class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(overviewFirstName) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-hero-actions"><button class="btn btn-primary" type="button" data-go="swep-records">' + ICONS.book + '<span>Program and Activities</span></button><button class="btn btn-secondary" type="button" id="ov-download-pdf">Download PDF</button></div></section>') +
                 '<div class="kpi-grid">' +
-                '<div class="kpi-card ' + (isSiwes ? "kpi-card--blue" : "kpi-card--mint") + '"><span class="kpi-label">' + (isSiwes ? "Logged weeks" : "Program and Activity") + '</span><span class="kpi-value tabular">' + primaryCount + '</span><span class="kpi-meta">' + donePrimary + " completed (" + pct + "%)</span></div>" +
+                '<div class="kpi-card ' + (isSiwes ? "kpi-card--blue" : "kpi-card--mint") + '"><span class="kpi-label">' + (isSiwes ? "Logged weeks" : "Program and Activities") + '</span><span class="kpi-value tabular">' + primaryCount + '</span><span class="kpi-meta">' + donePrimary + " completed (" + pct + "%)</span></div>" +
                 '<div class="kpi-card"><span class="kpi-label">' + (isSiwes ? "Daily records" : "Voice notes") + '</span><span class="kpi-value tabular">' + secondaryCount + '</span><span class="kpi-meta">Saved entries</span></div>' +
                 '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>' +
                 '<div class="kpi-card"><span class="kpi-label">Open reminders</span><span class="kpi-value tabular">' + openReminders + '</span><span class="kpi-meta">Upcoming tasks</span></div>' +
@@ -6059,12 +6063,12 @@
                     '<div class="entry-list" style="border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);">' + recentWeeks.map(function(w) {
                         return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + (isSiwes ? ("Week " + w.week + " · " + esc(w.dateRange)) : esc(w.week + " · " + w.title)) + '</p><p class="field-hint">' + esc(w.status || "Draft") + '</p></div></div>';
                     }).join("") + "</div>" :
-                    '<p class="field-hint">' + (isSiwes ? "No weekly logbook entries yet. Start your first week from Logbook." : "No Program and Activity records yet. Add your first weekly record.") + "</p>") +
+                    '<p class="field-hint">' + (isSiwes ? "No weekly logbook entries yet. Start your first week from Logbook." : "No Program and Activities records yet. Add your first weekly record.") + "</p>") +
                 "</div></div>" +
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + esc(label) + ' actions</h2></div>' +
                 '<div class="panel-body" style="display: grid; gap: 0.65rem;">' +
-                '<button class="btn ' + (isSiwes ? "btn-accent" : "btn-primary") + '" ' + (isSiwes ? "" : 'style="background: var(--mint-600);" ') + 'type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-records") + '">' + (isSiwes ? "Add Quick Daily Record" : "Add Program and Activity") + "</button>" +
-                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Weekly Logbook" : "Open Program and Activity") + "</button>" +
+                '<button class="btn ' + (isSiwes ? "btn-accent" : "btn-primary") + '" ' + (isSiwes ? "" : 'style="background: var(--mint-600);" ') + 'type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-records") + '">' + (isSiwes ? "Add Quick Daily Record" : "Add Program and Activities") + "</button>" +
+                '<button class="btn btn-secondary" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open Weekly Logbook" : "Open Program and Activities") + "</button>" +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-evidence">Manage Evidence</button>' +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-reports">Open Report Builder</button>' +
                 '<button class="btn btn-secondary" type="button" data-go="' + key + '-reminders">View Reminders</button>' +
@@ -6072,7 +6076,7 @@
                 '<div class="panel"><div class="panel-head"><h2 class="panel-title">Recent ' + esc(label) + ' records</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-daily" : "swep-records") + '">View all</button></div>' +
                 (recentRecords.length ?
                     '<div class="entry-list">' + recentRecords.map(function(r) {
-                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(isSiwes ? r.title : (r.week + " · " + r.title)) + '</p><p class="field-hint">' + esc(isSiwes ? formatDate(r.date) : "Program and Activity") + " · " + esc(r.status || "Saved") + '</p></div></div>';
+                        return '<div class="entry-row"><div class="entry-main"><p class="entry-title">' + esc(isSiwes ? r.title : (r.week + " · " + r.title)) + '</p><p class="field-hint">' + esc(isSiwes ? formatDate(r.date) : "Program and Activities") + " · " + esc(r.status || "Saved") + '</p></div></div>';
                     }).join("") + "</div>" :
                     '<div class="panel-body"><p class="field-hint">No ' + esc(label) + ' entries recorded yet. Use ' + (isSiwes ? "Quick Daily Record" : "Activities") + ' above to add your first entry.</p></div>') +
                 "</div></div>";
@@ -8365,10 +8369,14 @@
             const programmeRecords = Array.isArray(swep.programmeRecords) ? swep.programmeRecords : [];
             const activities = Array.isArray(swep.activities) ? swep.activities : [];
             const mappedProgramme = programmeRecords.map(function(item) {
-                return { source: "programme", ref: item, id: item.id, week: item.week || "Unassigned week", date: item.date || "", title: item.station || "Program and Activity", instructor: item.supervisor || item.instructor || "", status: String(item.activitiesPerformed || item.summary || "").trim() ? "Completed" : "In progress", activity: item.activitiesPerformed || item.summary || "", understanding: item.understanding || item.lessons || "" };
+                const legacyProgram = item.station && !["Program and Activity", "Program and Activities"].includes(item.station) ? item.station : "";
+                const combinedActivity = [legacyProgram, item.activitiesPerformed || item.summary || ""].filter(Boolean).join("\n");
+                return { source: "programme", ref: item, id: item.id, week: item.week || "Unassigned week", date: item.date || "", title: "Program and Activities", instructor: item.supervisor || item.instructor || "", status: String(combinedActivity).trim() ? "Completed" : "In progress", activity: combinedActivity, understanding: item.understanding || item.lessons || "" };
             });
             const mappedActivities = activities.map(function(item) {
-                return { source: "activity", ref: item, id: item.id, week: item.week || (item.date ? "Week of " + formatDate(item.date) : "Unassigned week"), date: item.date || "", title: item.title || "Practical activity", instructor: item.supervisor || item.instructor || "", status: String(item.notes || "").trim() ? "Completed" : "In progress", activity: item.notes || "", understanding: item.understanding || "" };
+                const legacyProgram = item.title && item.title !== "Practical activity" && item.title !== "Program and Activities" ? item.title : "";
+                const combinedActivity = [legacyProgram, item.notes || ""].filter(Boolean).join("\n");
+                return { source: "activity", ref: item, id: item.id, week: item.week || (item.weekNumber ? "Week " + item.weekNumber : "Unassigned week"), date: item.date || "", title: "Program and Activities", instructor: item.supervisor || item.instructor || "", status: String(combinedActivity).trim() ? "Completed" : "In progress", activity: combinedActivity, understanding: item.understanding || "" };
             });
             return mappedProgramme.concat(mappedActivities).sort(function(a, b) {
                 return String(b.date || b.week).localeCompare(String(a.date || a.week));
@@ -8377,14 +8385,32 @@
 
         function getSwepUnifiedRecords() {
             const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
+            const entries = getSwepUnifiedEntries();
+            const totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup)) || 24);
+            const usedWeeks = new Set();
+            const legacyHighWeeks = new Set();
+            entries.forEach(function(entry) {
+                const match = String(entry.week || "").match(/\d+/);
+                if (!match) return;
+                const number = Number(match[0]);
+                if (number >= 1 && number <= totalWeeks) usedWeeks.add(number);
+                else if (number > totalWeeks) legacyHighWeeks.add(number);
+            });
+            const legacyWeekMap = {};
+            Array.from(legacyHighWeeks).sort(function(a, b) { return a - b; }).forEach(function(oldWeek) {
+                let next = 1;
+                while (usedWeeks.has(next) && next <= totalWeeks) next++;
+                if (next <= totalWeeks) { legacyWeekMap[oldWeek] = next; usedWeeks.add(next); }
+            });
             const grouped = {};
-            getSwepUnifiedEntries().forEach(function(entry) {
+            entries.forEach(function(entry) {
                 let week = String(entry.week || "").trim();
-                if (entry.source === "activity" && entry.date && setup.startDate) {
-                    const elapsed = Math.max(0, Date.parse(entry.date) - Date.parse(setup.startDate));
-                    if (Number.isFinite(elapsed)) week = "Week " + (Math.floor(elapsed / (7 * 86400000)) + 1);
+                const match = week.match(/\d+/);
+                if (match && Number(match[0]) > totalWeeks && legacyWeekMap[Number(match[0])]) {
+                    week = "Week " + legacyWeekMap[Number(match[0])];
                 }
                 week = week || "Unassigned week";
+                entry.week = week;
                 if (!grouped[week]) grouped[week] = { id: "week-" + week.toLowerCase().replace(/[^a-z0-9]+/g, "-"), week: week, entries: [] };
                 grouped[week].entries.push(entry);
             });
@@ -8400,59 +8426,93 @@
             const existing = item ? item.ref : null;
             const currentActivity = item ? item.activity : "";
             const currentUnderstanding = item ? item.understanding : "";
-            const currentTitle = item ? item.title : "";
-            const swepSetup = (state.serviceSetup && state.serviceSetup.swep) || {};
-            const placementWeek = swepSetup.startDate ? Math.max(1, Math.floor((Date.now() - Date.parse(swepSetup.startDate)) / (7 * 86400000)) + 1) : 1;
-            const currentWeek = item ? item.week : "Week " + placementWeek;
             const currentInstructor = item ? item.instructor : "";
+            const swepSetup = (state.serviceSetup && state.serviceSetup.swep) || {};
+            const totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(swepSetup)) || 24);
+            const existingGroups = getSwepUnifiedRecords();
+            const nextWeek = (function() {
+                for (let n = 1; n <= totalWeeks; n++) {
+                    const group = existingGroups.find(function(g) { return Number(String(g.week).match(/\d+/)?.[0]) === n; });
+                    if (!group || group.status !== "Completed") return n;
+                }
+                return totalWeeks;
+            })();
+            const currentWeek = item ? Math.max(1, Number(String(item.week).match(/\d+/)?.[0]) || nextWeek) : nextWeek;
+            const workingDays = normalizeDays(swepSetup.workingDays).length ? normalizeDays(swepSetup.workingDays) : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const weekStart = swepSetup.startDate ? getMondayIso(addDaysIso(swepSetup.startDate, (currentWeek - 1) * 7)) : getMondayIso(todayIso());
             const wrap = document.createElement("div");
+            function attendanceDatesForWeek(weekNum) {
+                const monday = swepSetup.startDate ? getMondayIso(addDaysIso(swepSetup.startDate, (weekNum - 1) * 7)) : getMondayIso(todayIso());
+                return workingDays.map(function(day) {
+                    const dayIndex = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(day);
+                    return addDaysIso(monday, Math.max(0, dayIndex));
+                }).filter(function(date) { return (!swepSetup.startDate || date >= swepSetup.startDate) && (!swepSetup.endDate || date <= swepSetup.endDate); });
+            }
+            function dayOptions(weekNum, selected) {
+                const start = swepSetup.startDate ? getMondayIso(addDaysIso(swepSetup.startDate, (weekNum - 1) * 7)) : getMondayIso(todayIso());
+                return workingDays.map(function(day) {
+                    const offset = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(day);
+                    const date = addDaysIso(start, offset < 0 ? 0 : offset);
+                    if ((swepSetup.startDate && date < swepSetup.startDate) || (swepSetup.endDate && date > swepSetup.endDate)) return '';
+                    return '<label class="swep-day-choice"><input type="checkbox" name="su-attendance-day" value="' + esc(date) + '"' + (selected.indexOf(date) >= 0 ? ' checked' : '') + ' /><span><strong>' + esc(day) + '</strong><small>' + esc(formatDate(date)) + '</small></span></label>';
+                }).join("");
+            }
+            const savedAttendance = (state.data.swep && Array.isArray(state.data.swep.attendance) ? state.data.swep.attendance : [])
+                .filter(function(a) { return Number(a.weekNumber) === currentWeek && a.status === "attended"; }).map(function(a) { return a.date; });
+            const selectedAttendance = savedAttendance.length ? savedAttendance : attendanceDatesForWeek(currentWeek);
             wrap.innerHTML =
                 '<form class="modal-form" id="swep-unified-form">' +
-                '<div class="field"><label class="field-label" for="su-title">Program / practical area</label><input class="input" id="su-title" type="text" value="' + esc(currentTitle) + '" placeholder="e.g. Electrical installation" required /></div>' +
+                '<div class="field"><label class="field-label" for="su-week">Training week</label><select class="input" id="su-week">' + Array.from({length: totalWeeks}, function(_, i) { const n = i + 1; return '<option value="' + n + '"' + (n === currentWeek ? ' selected' : '') + '>Week ' + n + '</option>'; }).join("") + '</select><span class="field-hint">Choose the week you are recording. KOLEVO suggests the next incomplete week automatically.</span></div>' +
+                '<div class="field"><label class="field-label" for="su-activity">Program and Activities</label><textarea class="textarea" id="su-activity" rows="4" placeholder="Describe the practical programme and activities performed this week...">' + esc(currentActivity) + '</textarea></div>' +
                 '<div class="field"><label class="field-label" for="su-instructor">Instructor name</label><input class="input" id="su-instructor" type="text" value="' + esc(currentInstructor) + '" /></div>' +
-                '<div class="field"><label class="field-label" for="su-activity">Program and Activity</label><input class="input" id="su-activity" type="text" value="' + esc(currentActivity) + '" placeholder="Briefly record the practical activity performed..." /><div class="swep-week-voice-wrap"><span class="field-label">Voice note for this week</span><div id="su-week-voice-recorder"></div></div></div>' +
+                '<div class="field"><span class="field-label">Days attended</span><p class="field-hint">Select the working days you attended. Saving a completed weekly record marks these days as attended.</p><div class="swep-day-grid" id="su-attendance-days">' + dayOptions(currentWeek, selectedAttendance) + '</div></div>' +
                 '<div class="field"><label class="field-label" for="su-understanding">What I understood / learned</label><textarea class="textarea" id="su-understanding" rows="4" placeholder="Record the knowledge, skills, and lessons gained...">' + esc(currentUnderstanding) + '</textarea></div>' +
+                '<div class="field"><div class="swep-week-voice-wrap"><span class="field-label">Voice note for this week</span><div id="su-week-voice-recorder"></div></div></div>' +
                 '<div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;"><button class="btn btn-ai-subtle btn-sm" type="button" id="su-refine-ai">' + ICONS.sparkles + ' Refine with KOLEVO AI</button><button class="btn btn-primary" type="submit">Save record</button></div></form>';
-            const modal = openModal({ title: item ? "Edit Program and Activity" : "New Program and Activity", content: wrap });
+            const modal = openModal({ title: item ? "Edit Program and Activities" : "New Program and Activities", content: wrap });
+            const weekSelect = wrap.querySelector("#su-week");
             const activityField = wrap.querySelector("#su-activity");
             const understandingField = wrap.querySelector("#su-understanding");
-            mountVoiceRecorder(wrap.querySelector("#su-week-voice-recorder"), "swep", { weekNumber: Number(String(currentWeek).match(/\d+/)?.[0]) || placementWeek, title: "Record a voice note for this week", onSaved: function() { toast("Weekly voice note saved.", "success"); } });
+            function refreshDays() {
+                const n = Number(weekSelect.value) || 1;
+                const existingDates = (state.data.swep && Array.isArray(state.data.swep.attendance) ? state.data.swep.attendance : [])
+                    .filter(function(a) { return Number(a.weekNumber) === n && a.status === "attended"; }).map(function(a) { return a.date; });
+                const selected = existingDates.length ? existingDates : attendanceDatesForWeek(n);
+                wrap.querySelector("#su-attendance-days").innerHTML = dayOptions(n, selected);
+                mountVoiceRecorder(wrap.querySelector("#su-week-voice-recorder"), "swep", { weekNumber: n, title: "Record a voice note for this week", onSaved: function() { toast("Weekly voice note saved.", "success"); } });
+            }
+            weekSelect.addEventListener("change", refreshDays);
+            mountVoiceRecorder(wrap.querySelector("#su-week-voice-recorder"), "swep", { weekNumber: currentWeek, title: "Record a voice note for this week", onSaved: function() { toast("Weekly voice note saved.", "success"); } });
             wrap.querySelector("#su-refine-ai").addEventListener("click", function() {
                 const draft = activityField.value.trim();
                 const lessons = understandingField.value.trim();
-                openAiDrawer({
-                    mode: "logbook",
-                    title: "SWEP record assistant",
-                    contextLabel: "SWEP Program and Activity record context attached",
-                    prefill: "Refine the following SWEP practical training record into a clear, accurate, first-person logbook entry. Preserve the actual facts and do not invent activities, tools, measurements, or outcomes. Return only the refined record.\n\nProgram and Activity:\n" + draft + (lessons ? "\n\nWhat I understood / learned:\n" + lessons : ""),
-                    onApply: function(text) { activityField.value = String(text || "").trim(); }
-                });
+                openAiDrawer({ mode: "logbook", title: "SWEP record assistant", contextLabel: "SWEP Program and Activities context attached", prefill: "Refine the following SWEP practical training record into a clear, accurate, first-person logbook entry. Preserve the actual facts and do not invent activities, tools, measurements, or outcomes. Return only the refined record.\n\nProgram and Activities:\n" + draft + (lessons ? "\n\nWhat I understood / learned:\n" + lessons : ""), onApply: function(text) { activityField.value = String(text || "").trim(); } });
             });
             wrap.querySelector("#swep-unified-form").addEventListener("submit", function(e) {
                 e.preventDefault();
-                const week = item ? String(item.week || currentWeek) : "Week " + placementWeek;
-                const title = wrap.querySelector("#su-title").value.trim();
+                const week = "Week " + (Number(weekSelect.value) || currentWeek);
+                const weekNumber = Number(weekSelect.value) || currentWeek;
                 const instructor = wrap.querySelector("#su-instructor").value.trim();
                 const activity = activityField.value.trim();
                 const understanding = understandingField.value.trim();
+                const attendedDates = Array.from(wrap.querySelectorAll('input[name="su-attendance-day"]:checked')).map(function(x) { return x.value; });
                 const status = activity ? "Completed" : "In progress";
+                const swep = state.data.swep || (state.data.swep = {});
+                swep.attendance = Array.isArray(swep.attendance) ? swep.attendance : [];
                 if (item && item.source === "activity") {
-                    Object.assign(existing, { week: week, title: title, instructor: instructor, supervisor: instructor, status: status, notes: activity, understanding: understanding });
+                    Object.assign(existing, { week: week, title: "Program and Activities", instructor: instructor, supervisor: instructor, status: status, notes: activity, understanding: understanding });
                 } else {
-                    const payload = {
-                        id: existing ? existing.id : uid("sp"),
-                        station: title,
-                        week: week,
-                        supervisor: instructor,
-                        instructor: instructor,
-                        status: status,
-                        summary: activity,
-                        activitiesPerformed: activity,
-                        understanding: understanding,
-                        updatedAt: new Date().toISOString()
-                    };
+                    const payload = { id: existing ? existing.id : uid("sp"), station: "Program and Activities", week: week, weekNumber: weekNumber, supervisor: instructor, instructor: instructor, status: status, summary: activity, activitiesPerformed: activity, understanding: understanding, updatedAt: new Date().toISOString() };
                     if (existing) Object.assign(existing, payload);
                     else state.data.swep.programmeRecords.push(payload);
+                }
+                if (activity) {
+                    swep.attendance = swep.attendance.filter(function(a) { return Number(a.weekNumber) !== weekNumber; });
+                    attendedDates.forEach(function(date) {
+                        const found = swep.attendance.find(function(a) { return a.date === date; });
+                        const attendance = { id: found ? found.id : uid("att"), date: date, status: "attended", weekNumber: weekNumber, source: "logbook", updatedAt: new Date().toISOString() };
+                        if (found) Object.assign(found, attendance); else swep.attendance.push(attendance);
+                    });
                 }
                 modal.close();
                 saveAndRefresh();
@@ -8460,14 +8520,14 @@
         }
 
         function renderSwepRecords() {
-            setCrumb("SWEP", "Program and Activity");
+            setCrumb("SWEP", "Program and Activities");
             setQuickAction("Add weekly record", function() { openSwepUnifiedRecordModal(); });
             const rows = getSwepUnifiedRecords();
             const cards = rows.map(function(group, index) {
                 const entryMarkup = group.entries.map(function(r) {
                     const recordId = esc(r.id || "");
                     return '<article class="swep-record-entry"><div class="swep-record-entry-head"><strong>' + esc(r.title) + '</strong><span>' + (String(r.activity || '').trim() ? 'Completed' : 'In progress') + (r.instructor ? ' · Instructor: ' + esc(r.instructor) : '') + '</span></div>' +
-                        '<div class="swep-record-section"><span class="field-label">Program and Activity</span><p>' + esc(r.activity || "No activity details recorded yet.") + '</p></div>' +
+                        '<div class="swep-record-section"><span class="field-label">Program and Activities</span><p>' + esc(r.activity || "No activity details recorded yet.") + '</p></div>' +
                         (r.understanding ? '<div class="swep-record-section"><span class="field-label">What I understood / learned</span><p>' + esc(r.understanding) + '</p></div>' : '') +
                         '<div class="swep-record-actions"><button class="btn btn-secondary btn-sm" type="button" data-edit-swep-record="' + recordId + '">Edit record</button><button class="btn btn-ai-subtle btn-sm" type="button" data-ask-swep-ai="' + recordId + '">' + ICONS.sparkles + ' Ask KOLEVO AI</button></div></article>';
                 }).join("");
@@ -8476,9 +8536,9 @@
                     '<div class="swep-week-body">' + entryMarkup + '</div></details>';
             }).join("");
             main.innerHTML =
-                '<div class="view-stage swep-workspace-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Program and Activity</h1><p class="view-subtitle">Record your practical work, activities performed, instructor guidance, and what you learned each week.</p></div></div>' +
+                '<div class="view-stage swep-workspace-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Program and Activities</h1><p class="view-subtitle">Record your practical work, activities performed, instructor guidance, and what you learned each week.</p></div></div>' +
                 '<div class="swep-record-toolbar"><div><h2 class="panel-title">Weekly records</h2><p class="field-hint">Select a week to open and edit its practical training record.</p></div><button class="btn btn-primary btn-sm" type="button" id="swep-add-record">' + ICONS.plus + ' Add weekly record</button></div>' +
-                (rows.length ? '<div class="swep-week-record-list">' + cards + '</div>' : renderEmpty("No Program and Activity records yet", "Add your first weekly practical training record.", "Add weekly record", "empty-swep-record")) + '</div>';
+                (rows.length ? '<div class="swep-week-record-list">' + cards + '</div>' : renderEmpty("No Program and Activities records yet", "Add your first weekly practical training record.", "Add weekly record", "empty-swep-record")) + '</div>';
             const addBtn = document.getElementById("swep-add-record");
             const emptyBtn = document.getElementById("empty-swep-record");
             if (addBtn) addBtn.addEventListener("click", function() { openSwepUnifiedRecordModal(); });
@@ -8502,94 +8562,6 @@
         function openSwepActivityModal() { openSwepUnifiedRecordModal(); }
         function renderSwepActivities() { renderSwepRecords(); }
 
-
-        function renderSwepAttendance() {
-            setCrumb("SWEP", "Attendance Tracker");
-            setQuickAction(null, null);
-            const swep = state.data.swep || (state.data.swep = {});
-            const entries = Array.isArray(swep.attendance) ? swep.attendance.slice() : [];
-            const attended = entries.filter(function(x) { return x.status === "attended"; }).length;
-            const missed = entries.filter(function(x) { return x.status === "missed"; }).length;
-            const total = attended + missed;
-            const pct = total ? Math.round((attended / total) * 100) : 0;
-            const sorted = entries.sort(function(a,b) { return String(b.date).localeCompare(String(a.date)); });
-            main.innerHTML =
-                '<div class="view-stage swep-workspace-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Practical Attendance Tracker</h1><p class="view-subtitle">Keep an accurate record of the placement days you attended and missed.</p></div></div>' +
-                '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Attendance rate</span><span class="dash-metric-value">' + pct + '%</span><span class="dash-metric-sub">Based on recorded days</span></div><div class="dash-metric"><span class="dash-metric-label">Days attended</span><span class="dash-metric-value">' + attended + '</span><span class="dash-metric-sub">Present at placement</span></div><div class="dash-metric"><span class="dash-metric-label">Days missed</span><span class="dash-metric-value">' + missed + '</span><span class="dash-metric-sub">Absent from placement</span></div></section>' +
-                '<section class="kv-card swep-attendance-form-card"><div class="kv-card-head"><h2 class="kv-card-title">Record attendance</h2></div><div class="kv-card-body"><form id="swep-attendance-form" class="swep-inline-form"><label class="field"><span class="field-label">Placement date</span><input class="input" id="swep-att-date" type="date" required /></label><label class="field"><span class="field-label">Attendance status</span><select class="input" id="swep-att-status"><option value="attended">Attended</option><option value="missed">Missed</option></select></label><button class="btn btn-primary" type="submit">Save attendance</button></form></div></section>' +
-                '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Attendance history</h2><span class="dash-pct-readout">' + entries.length + ' day(s) recorded</span></div>' +
-                (sorted.length ? '<div class="swep-simple-list">' + sorted.map(function(item) { return '<div class="swep-simple-row"><div><strong>' + esc(formatDate(item.date)) + '</strong><small>' + (item.status === "attended" ? "Present" : "Absent") + '</small></div><span class="swep-status-pill ' + (item.status === "attended" ? "is-attended" : "is-missed") + '">' + (item.status === "attended" ? "Attended" : "Missed") + '</span><button class="inline-action inline-action--danger" type="button" data-remove-attendance="' + esc(item.id) + '">Remove</button></div>'; }).join('') + '</div>' : '<div class="kv-card-body"><p class="kv-muted-line">No attendance has been recorded yet.</p></div>') + '</section></div>';
-            const dateInput = document.getElementById("swep-att-date");
-            if (dateInput) dateInput.value = new Date().toISOString().slice(0,10);
-            const form = document.getElementById("swep-attendance-form");
-            if (form) form.addEventListener("submit", function(e) {
-                e.preventDefault();
-                const date = document.getElementById("swep-att-date").value;
-                const status = document.getElementById("swep-att-status").value;
-                if (!date) return;
-                const found = entries.find(function(x) { return x.date === date; });
-                if (found) found.status = status;
-                else entries.push({ id: uid("att"), date: date, status: status, createdAt: new Date().toISOString() });
-                swep.attendance = entries;
-                saveAndRefresh();
-            });
-            main.querySelectorAll("[data-remove-attendance]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    swep.attendance = entries.filter(function(x) { return String(x.id) !== btn.getAttribute("data-remove-attendance"); });
-                    saveAndRefresh();
-                });
-            });
-        }
-
-        function renderSwepEquipment() {
-            setCrumb("SWEP", "Equipment Register");
-            setQuickAction(null, null);
-            const swep = state.data.swep || (state.data.swep = {});
-            const items = Array.isArray(swep.equipment) ? swep.equipment : (swep.equipment = []);
-            let editingEquipmentId = null;
-            main.innerHTML =
-                '<div class="view-stage swep-workspace-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Equipment and Tools Register</h1><p class="view-subtitle">Document the equipment used during practical training and the safety precautions observed.</p></div></div>' +
-                '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Add equipment or tool</h2></div><div class="kv-card-body"><form id="swep-equipment-form" class="swep-equipment-form"><label class="field"><span class="field-label">Tool or equipment name</span><input class="input" id="swep-eq-name" required maxlength="120" placeholder="e.g. Digital multimeter" /></label><label class="field"><span class="field-label">Purpose</span><input class="input" id="swep-eq-purpose" required maxlength="240" placeholder="What is it used for?" /></label><label class="field"><span class="field-label">How it was used</span><textarea class="textarea" id="swep-eq-how" rows="3" placeholder="Describe how you used or observed it..."></textarea></label><label class="field"><span class="field-label">Safety precautions</span><textarea class="textarea" id="swep-eq-safety" rows="3" placeholder="List the safety steps followed..."></textarea></label><button class="btn btn-primary" type="submit">Save equipment</button></form></div></section>' +
-                '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Registered equipment</h2><span class="dash-pct-readout">' + items.length + ' item(s)</span></div>' +
-                (items.length ? '<div class="swep-equipment-grid">' + items.map(function(item) { return '<article class="swep-equipment-card"><div class="swep-equipment-card-head"><strong>' + esc(item.name) + '</strong><div class="swep-equipment-actions"><button class="inline-action" type="button" data-edit-equipment="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-remove-equipment="' + esc(item.id) + '">Delete</button></div></div><div><span class="field-label">Purpose</span><p>' + esc(item.purpose || "Not recorded") + '</p></div><div><span class="field-label">How it was used</span><p>' + esc(item.how || "Not recorded") + '</p></div><div><span class="field-label">Safety precautions</span><p>' + esc(item.safety || "Not recorded") + '</p></div></article>'; }).join('') + '</div>' : '<div class="kv-card-body"><p class="kv-muted-line">No tools or equipment have been added yet.</p></div>') + '</section></div>';
-            const form = document.getElementById("swep-equipment-form");
-            if (form) form.addEventListener("submit", function(e) {
-                e.preventDefault();
-                const name = document.getElementById("swep-eq-name").value.trim();
-                const purpose = document.getElementById("swep-eq-purpose").value.trim();
-                if (!name || !purpose) return;
-                const payload = { name: name, purpose: purpose, how: document.getElementById("swep-eq-how").value.trim(), safety: document.getElementById("swep-eq-safety").value.trim(), updatedAt: new Date().toISOString() };
-                if (editingEquipmentId) {
-                    const target = items.find(function(x) { return String(x.id) === editingEquipmentId; });
-                    if (target) Object.assign(target, payload);
-                } else {
-                    items.unshift(Object.assign({ id: uid("eq"), createdAt: new Date().toISOString() }, payload));
-                }
-                swep.equipment = items;
-                saveAndRefresh();
-            });
-            main.querySelectorAll("[data-edit-equipment]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    const item = items.find(function(x) { return String(x.id) === btn.getAttribute("data-edit-equipment"); });
-                    if (!item) return;
-                    editingEquipmentId = String(item.id);
-                    document.getElementById("swep-eq-name").value = item.name || "";
-                    document.getElementById("swep-eq-purpose").value = item.purpose || "";
-                    document.getElementById("swep-eq-how").value = item.how || "";
-                    document.getElementById("swep-eq-safety").value = item.safety || "";
-                    const submit = document.querySelector("#swep-equipment-form button[type=submit]");
-                    if (submit) submit.textContent = "Update equipment";
-                    document.getElementById("swep-eq-name").focus();
-                    window.scrollTo({top: 0, behavior: "smooth"});
-                });
-            });
-            main.querySelectorAll("[data-remove-equipment]").forEach(function(btn) {
-                btn.addEventListener("click", function() {
-                    swep.equipment = items.filter(function(x) { return String(x.id) !== btn.getAttribute("data-remove-equipment"); });
-                    saveAndRefresh();
-                });
-            });
-        }
 
         function getEvidenceWeeksSorted() {
             return ((state.data && state.data.siwes && state.data.siwes.logbook) || [])
@@ -9015,6 +8987,7 @@
 
             if (!state.data[key]) state.data[key] = {};
             const allItems = Array.isArray(state.data[key].evidence) ? state.data[key].evidence : [];
+            const swepEquipment = key === "swep" ? (Array.isArray(state.data.swep.equipment) ? state.data.swep.equipment : (state.data.swep.equipment = [])) : [];
             const weeks = isSiwesEv ? getEvidenceWeeksSorted() : [];
 
             if (evidenceFilter === "unlinked") evidenceFilter = "all";
@@ -9088,7 +9061,7 @@
                 '<header class="ev-header">' +
                 '<div class="ev-header-copy">' +
                 '<span class="dash-eyebrow">' + esc(isSiwesEv ? "Workspace" : SERVICE_META[key].short) + "</span>" +
-                '<h1 class="ev-title-main">' + esc(isSiwesEv ? "Evidence Library" : "Evidence") + "</h1>" +
+                '<h1 class="ev-title-main">' + esc(isSiwesEv ? "Evidence Library" : (key === "swep" ? "Evidence and Equipment" : "Evidence")) + "</h1>" +
                 '<p class="ev-subtitle">' + (authUser && !state.isSample ?
                     "Store photographs, signed forms, and supporting files securely in your private KOLEVO storage." :
                     "Store photographs, signed forms, and supporting files locally in this browser.") + "</p>" +
@@ -9108,6 +9081,7 @@
                 "</div>" +
                 '<div class="upload-feedback ev-drop-progress" id="ev-batch-progress" hidden></div>' +
                 "</div>" +
+                (key === "swep" ? '<section class="kv-card swep-equipment-inline"><div class="kv-card-head"><div><h2 class="kv-card-title">Equipment and Tools</h2><p class="kv-card-meta">Record the tools used during practical training and the safety precautions observed.</p></div><span class="dash-pct-readout">' + swepEquipment.length + ' saved</span></div><div class="kv-card-body"><form id="swep-equipment-inline-form" class="swep-equipment-form"><label class="field"><span class="field-label">Tool or equipment name</span><input class="input" id="swep-eq-name" required maxlength="120" placeholder="e.g. Digital multimeter" /></label><label class="field"><span class="field-label">Purpose</span><input class="input" id="swep-eq-purpose" required maxlength="240" placeholder="What is it used for?" /></label><label class="field"><span class="field-label">How it was used</span><textarea class="textarea" id="swep-eq-how" rows="2" placeholder="Describe how you used or observed it..."></textarea></label><label class="field"><span class="field-label">Safety precautions</span><textarea class="textarea" id="swep-eq-safety" rows="2" placeholder="List the safety steps followed..."></textarea></label><button class="btn btn-primary btn-sm" type="submit">Save equipment</button></form>' + (swepEquipment.length ? '<div class="swep-equipment-grid">' + swepEquipment.map(function(item) { return '<article class="swep-equipment-card"><div class="swep-equipment-card-head"><strong>' + esc(item.name) + '</strong><div class="swep-equipment-actions"><button class="inline-action" type="button" data-edit-equipment="' + esc(item.id) + '">Edit</button><button class="inline-action inline-action--danger" type="button" data-remove-equipment="' + esc(item.id) + '">Delete</button></div></div><div><span class="field-label">Purpose</span><p>' + esc(item.purpose || 'Not recorded') + '</p></div><div><span class="field-label">How it was used</span><p>' + esc(item.how || 'Not recorded') + '</p></div><div><span class="field-label">Safety precautions</span><p>' + esc(item.safety || 'Not recorded') + '</p></div></article>'; }).join('') + '</div>' : '<p class="kv-muted-line">No equipment has been recorded yet.</p>') + '</div></section>' : '') +
                 '<div class="kv-inline-banner" id="ev-status-banner" role="status" aria-live="polite" hidden></div>' +
                 '<div class="ev-toolbar">' +
                 '<div class="ev-search-wrap">' +
@@ -9149,6 +9123,44 @@
                 statusBanner.hidden = false;
                 statusBanner.textContent = msg;
                 statusBanner.className = "kv-inline-banner" + (mode ? " kv-inline-banner--" + mode : "");
+            }
+
+            if (key === "swep") {
+                let editingEquipmentId = null;
+                const equipmentForm = document.getElementById("swep-equipment-inline-form");
+                if (equipmentForm) equipmentForm.addEventListener("submit", function(e) {
+                    e.preventDefault();
+                    const name = document.getElementById("swep-eq-name").value.trim();
+                    const purpose = document.getElementById("swep-eq-purpose").value.trim();
+                    if (!name || !purpose) return;
+                    const payload = {name: name, purpose: purpose, how: document.getElementById("swep-eq-how").value.trim(), safety: document.getElementById("swep-eq-safety").value.trim(), updatedAt: new Date().toISOString()};
+                    if (editingEquipmentId) {
+                        const target = swepEquipment.find(function(x) { return String(x.id) === editingEquipmentId; });
+                        if (target) Object.assign(target, payload);
+                    } else swepEquipment.unshift(Object.assign({id: uid("eq"), createdAt: new Date().toISOString()}, payload));
+                    state.data.swep.equipment = swepEquipment;
+                    saveAndRefresh();
+                });
+                main.querySelectorAll("[data-edit-equipment]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        const item = swepEquipment.find(function(x) { return String(x.id) === btn.getAttribute("data-edit-equipment"); });
+                        if (!item) return;
+                        editingEquipmentId = String(item.id);
+                        document.getElementById("swep-eq-name").value = item.name || "";
+                        document.getElementById("swep-eq-purpose").value = item.purpose || "";
+                        document.getElementById("swep-eq-how").value = item.how || "";
+                        document.getElementById("swep-eq-safety").value = item.safety || "";
+                        const submit = equipmentForm.querySelector("button[type=submit]");
+                        if (submit) submit.textContent = "Update equipment";
+                        document.getElementById("swep-eq-name").focus();
+                    });
+                });
+                main.querySelectorAll("[data-remove-equipment]").forEach(function(btn) {
+                    btn.addEventListener("click", function() {
+                        state.data.swep.equipment = swepEquipment.filter(function(x) { return String(x.id) !== btn.getAttribute("data-remove-equipment"); });
+                        saveAndRefresh();
+                    });
+                });
             }
 
             const camBtn = document.getElementById("ev-cam-btn");
@@ -11315,10 +11327,10 @@
                 } else {
                     // SWEP: unified Program and Activity section. Legacy programme and activity
                     // entries are combined for display/export without deleting their source records.
-                    addSection("2", "Program and Activity Records");
+                    addSection("2", "Program and Activities Records");
                     const swepEntries = getSwepUnifiedRecords();
                     if (!swepEntries.length) {
-                        addParagraph("No Program and Activity records have been saved yet.", { italic: true, color: MUTED });
+                        addParagraph("No Program and Activities records have been saved yet.", { italic: true, color: MUTED });
                     } else {
                         addTable(
                             ["Week", "Program / Practical Area", "Instructor", "Activities and Understanding", "Status"],
@@ -12639,9 +12651,8 @@
                 case "swep-records":
                     return renderSwepRecords();
                 case "swep-attendance":
-                    return renderSwepAttendance();
                 case "swep-equipment":
-                    return renderSwepEquipment();
+                    return renderEvidence("swep");
                 case "swep-ai":
                     aiState.mode = "general";
                     return renderKolevoAI();
