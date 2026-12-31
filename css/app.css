@@ -8690,8 +8690,8 @@ button:disabled,
     margin-bottom: 1.25rem;
     color: #fff;
     border-radius: 18px;
-    background: linear-gradient(118deg, #2457f5 0%, #1a43cc 58%, #1536a8 100%);
-    box-shadow: 0 14px 34px rgba(36, 87, 245, 0.18);
+    background: linear-gradient(118deg, #15966b 0%, #087f5b 58%, #056047 100%);
+    box-shadow: 0 14px 34px rgba(8, 127, 91, 0.20);
 }
 .swep-dashboard-hero .dash-eyebrow,
 .swep-dashboard-hero .dash-title,
@@ -8700,19 +8700,19 @@ button:disabled,
 .swep-dashboard-hero .dash-subtitle { opacity: .86; }
 .swep-dashboard-hero-copy { min-width: 0; flex: 1 1 300px; }
 .swep-dashboard-hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.swep-dashboard-hero .btn-primary { background: #fff; border-color: #fff; color: #1a43cc; }
+.swep-dashboard-hero .btn-primary { background: #fff; border-color: #fff; color: #087f5b; }
 .swep-dashboard-hero .btn-secondary { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); color: #fff; }
 .swep-record-toolbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:1.25rem 0 .85rem; }
 .swep-week-record-list { display:grid; gap:.75rem; }
 .swep-week-record { overflow:hidden; border:1px solid var(--border-hairline); border-radius:var(--radius-md); background:var(--bg-surface); }
 .swep-week-summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.1rem; cursor:pointer; list-style:none; }
 .swep-week-summary::-webkit-details-marker { display:none; }
-.swep-week-summary::after { content:"＋"; color:var(--mint-700); font-size:1.15rem; font-weight:700; }
+.swep-week-summary::after { content:"＋"; color:#087f5b; font-size:1.25rem; font-weight:700; }
 .swep-week-record[open] .swep-week-summary::after { content:"−"; }
 .swep-week-summary-main { display:grid; gap:.3rem; min-width:0; }
 .swep-week-summary-main strong { color:var(--ink-indigo); font-size:.96rem; }
 .swep-week-summary-main span { color:var(--ink-muted); font-size:.82rem; }
-.swep-expand-label { color:var(--mint-700); font-size:.78rem; font-weight:700; }
+.swep-expand-label { display:none !important; }
 .swep-week-body { display:grid; gap:1rem; padding:0 1.1rem 1.1rem; border-top:1px solid var(--border-hairline); }
 .swep-record-section { display:grid; gap:.35rem; padding-top:.85rem; }
 .swep-record-section p { margin:0; color:var(--ink-body); line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -8723,7 +8723,6 @@ button:disabled,
     .swep-dashboard-hero-actions .btn { flex:1 1 auto; }
     .swep-record-toolbar { align-items:flex-start; flex-direction:column; }
     .swep-record-toolbar .btn { width:100%; }
-    .swep-expand-label { display:none; }
 }
 .swep-record-entry { display:grid; gap:.55rem; padding:.9rem 0; border-bottom:1px solid var(--border-hairline); }
 .swep-record-entry:first-child { padding-top:.9rem; }
@@ -8731,3 +8730,46 @@ button:disabled,
 .swep-record-entry-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem .8rem; }
 .swep-record-entry-head strong { color:var(--ink-indigo); }
 .swep-record-entry-head span { color:var(--ink-muted); font-size:.8rem; }
+
+/* SWEP is consistently green; dashboard progress mirrors the SIWES circular indicator. */
+.swep-dashboard-stage .dash-metric-value,
+.swep-dashboard-stage .dash-pct-readout { color: #087f5b; }
+.swep-dashboard-stage .dash-track-fill,
+.swep-dashboard-stage .swep-dash-track-fill { background: linear-gradient(90deg, #15966b, #087f5b); }
+.swep-dashboard-stage .dash-week-cell.is-done,
+.swep-dashboard-stage .dash-legend-dot.is-done { background: #15966b; border-color: #15966b; }
+.swep-dashboard-stage .dash-week-cell.is-draft,
+.swep-dashboard-stage .dash-legend-dot.is-draft { background: #b7ead6; border-color: #15966b; color: #075b42; }
+.swep-dashboard-stage .dash-week-cell.is-current { outline-color: #087f5b; }
+.swep-dashboard-ring-wrap { display:flex; flex-direction:column; align-items:center; gap:.4rem; min-width:112px; color:#fff; font-size:.78rem; font-weight:650; }
+.swep-progress-ring { width:82px; height:82px; position:relative; display:grid; place-items:center; }
+.swep-progress-ring svg { width:100%; height:100%; overflow:visible; transform:rotate(-90deg); }
+.swep-ring-track { fill:none; stroke:rgba(255,255,255,.22); stroke-width:4; }
+.swep-ring-value { fill:none; stroke:#fff; stroke-width:4; stroke-linecap:round; transition:stroke-dashoffset .65s ease; }
+.swep-progress-ring strong { position:absolute; color:#fff; font-size:1.05rem; font-weight:800; }
+.swep-week-voice-wrap { margin-top:.75rem; padding:.75rem; border:1px solid var(--border-hairline); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.swep-week-voice-wrap .field-label { display:block; margin-bottom:.45rem; }
+.swep-week-voice-wrap .recorder-bar { padding:0; border:0; background:transparent; }
+.swep-week-voice-wrap .recorder-info { min-width:0; }
+.swep-week-voice-wrap .recorder-title { display:none; }
+.swep-week-voice-wrap .recorder-status { font-size:.78rem; }
+.swep-week-voice-wrap .recorder-controls { gap:.4rem; }
+.swep-week-voice-wrap .recorder-timer { font-variant-numeric:tabular-nums; }
+@media (max-width:640px) {
+  .swep-dashboard-hero { align-items:center; }
+  .swep-dashboard-ring-wrap { flex-direction:row; min-width:0; }
+  .swep-progress-ring { width:64px; height:64px; }
+  .swep-dash-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* Service-level accent enforcement: SWEP uses green across every workspace screen. */
+body[data-active-service="swep"] .btn-primary,
+body[data-active-service="swep"] .btn-accent { background: #0e9f6e; border-color: #0e9f6e; color: #fff; }
+body[data-active-service="swep"] .btn-primary:hover,
+body[data-active-service="swep"] .btn-accent:hover { background: #0a7b55; border-color: #0a7b55; }
+body[data-active-service="swep"] .inline-action,
+body[data-active-service="swep"] .field-hint a { color: #0a7b55; }
+body[data-active-service="swep"] .module-header--mint { border-color: rgba(14,159,110,.22); }
+body[data-active-service="swep"] .swep-week-summary::after { color: #0a7b55; }
+body[data-active-service="swep"] .swep-week-record[open] { border-color: rgba(14,159,110,.35); }
+body[data-active-service="swep"] .swep-week-voice-wrap { border-color: rgba(14,159,110,.25); }

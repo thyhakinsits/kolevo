@@ -3397,7 +3397,6 @@
                     label: "SWEP",
                     accent: "swep",
                     items: [
-                        { view: "swep-overview", label: "Overview", icon: ICONS.grid, accent: "swep" },
                         { view: "swep-records", label: "Program and Activity", icon: ICONS.wrench, accent: "swep" },
                         { view: "swep-evidence", label: "Evidence", icon: ICONS.image, accent: "swep" },
                         { view: "swep-reports", label: "Reports", icon: ICONS.file, accent: "swep" },
@@ -4754,31 +4753,53 @@
            ---------------------------------------------------------------------- */
         function renderDashboard() {
             const primary = getPrimaryServiceKey(state.services) || "siwes";
+            document.body.setAttribute("data-active-service", primary);
             if (primary !== "siwes") {
-                setCrumb(null, "Dashboard");
-                setQuickAction(null, null);
-                const firstNameOther = (state.account.fullName || "Student").trim().split(/\s+/)[0];
-                const phaseNote = primary === "swep" ?
-                    "Your practical training workspace at a glance." :
-                    "Project Collaboration is planned for an upcoming phase of KOLEVO. You can preview your local workspace below.";
-                let cardHtml = "";
+                setCrumb(primary === "swep" ? "SWEP" : null, "Dashboard");
+                setQuickAction(primary === "swep" ? "Add weekly record" : null, primary === "swep" ? function() { openSwepUnifiedRecordModal(); } : null);
+                const firstNameOther = (state.account.fullName || "Student").trim().split(/\s+/)[0] || "Student";
                 if (primary === "swep") {
-                    cardHtml =
-                        '<section class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">' + esc(phaseNote) + '</p></div><div class="swep-dashboard-hero-actions"><button class="btn btn-primary" type="button" data-go="swep-records">' + ICONS.book + '<span>Program and Activity</span></button><button class="btn btn-secondary" type="button" data-go="swep-overview">Open SWEP</button></div></section>' +
-                        '<div class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Your SWEP records</h2><button class="inline-action" type="button" data-go="swep-records">View records</button></div><div class="kv-card-body"><p class="kv-muted-line">' + state.data.swep.programmeRecords.length + " programme record(s) · " + state.data.swep.activities.length + " activity record(s).</p></div></div>";
+                    const setup = (state.serviceSetup && state.serviceSetup.swep) || {};
+                    const swepRecords = getSwepUnifiedRecords();
+                    const totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(setup)) || 24);
+                    const now = Date.now();
+                    let currentWeek = 1;
+                    let placementLabel = "Set placement dates in Settings to calculate your weeks.";
+                    if (setup.startDate) {
+                        const start = Date.parse(setup.startDate);
+                        currentWeek = Math.max(1, Math.min(totalWeeks, Math.floor((now - start) / (7 * 86400000)) + 1));
+                        if (now < start) currentWeek = 1;
+                        placementLabel = setup.endDate ? ("Week " + currentWeek + " of " + totalWeeks + " · " + formatDate(setup.startDate) + " – " + formatDate(setup.endDate)) : ("Week " + currentWeek + " · Started " + formatDate(setup.startDate));
+                    }
+                    const weekMap = {};
+                    swepRecords.forEach(function(group) {
+                        const n = Number(String(group.week).match(/\d+/)?.[0]);
+                        if (n) weekMap[n] = group;
+                    });
+                    const completedWeeks = swepRecords.filter(function(g) { return g.status === "Completed"; }).length;
+                    const inProgressWeeks = swepRecords.filter(function(g) { return g.status === "In progress"; }).length;
+                    const progressPct = totalWeeks ? Math.min(100, Math.round((completedWeeks / totalWeeks) * 100)) : 0;
+                    const weekCells = [];
+                    for (let wn = 1; wn <= totalWeeks; wn++) {
+                        const group = weekMap[wn];
+                        const status = group ? group.status : "Not recorded";
+                        const cls = (status === "Completed" ? " is-done" : status === "In progress" ? " is-draft" : "") + (wn === currentWeek ? " is-current" : "");
+                        weekCells.push('<button type="button" class="dash-week-cell swep-week-cell' + cls + '" data-swep-week="' + wn + '" title="Week ' + wn + ': ' + status + '" aria-label="Week ' + wn + ': ' + status + '">W' + wn + '</button>');
+                    }
+                    const circumference = 125.66;
+                    const dashOffset = circumference * (1 - progressPct / 100);
+                    main.innerHTML = '<div class="view-stage dash-stage swep-dashboard-stage">' +
+                        '<header class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-ring-wrap"><div class="swep-progress-ring"><svg viewBox="0 0 48 48" role="img" aria-label="' + progressPct + '% placement completion"><circle class="swep-ring-track" cx="24" cy="24" r="20"></circle><circle class="swep-ring-value" cx="24" cy="24" r="20" style="stroke-dasharray:125.66;stroke-dashoffset:' + dashOffset.toFixed(2) + '"></circle></svg><strong>' + progressPct + '%</strong></div><span>Overall progress</span></div></header>' +
+                        '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span><span class="dash-metric-sub">' + inProgressWeeks + ' week(s) in progress</span></div><div class="dash-metric"><span class="dash-metric-label">Program and Activity</span><span class="dash-metric-value">' + swepRecords.length + '</span><span class="dash-metric-sub">Weekly records saved</span></div><div class="dash-metric"><span class="dash-metric-label">Voice notes</span><span class="dash-metric-value">' + ((state.data.swep.voiceNotes || []).length) + '</span><span class="dash-metric-sub">Saved recordings</span></div><div class="dash-metric"><span class="dash-metric-label">Evidence</span><span class="dash-metric-value">' + ((state.data.swep.evidence || []).length) + '</span><span class="dash-metric-sub">Files and photos</span></div></section>' +
+                        '<section class="kv-card swep-placement-progress"><div class="kv-card-head"><div><h2 class="kv-card-title">Placement weeks</h2><p class="kv-card-meta">' + esc(placementLabel) + '</p></div><span class="dash-pct-readout">' + completedWeeks + ' / ' + totalWeeks + '</span></div><div class="kv-card-body"><div class="dash-track" role="progressbar" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="SWEP placement completion"><div class="dash-track-fill swep-dash-track-fill" style="width:' + progressPct + '%"></div></div><div class="dash-week-matrix">' + weekCells.join('') + '</div><div class="dash-week-legend"><span><i class="dash-legend-dot is-done"></i>Completed</span><span><i class="dash-legend-dot is-draft"></i>In progress</span><span><i class="dash-legend-dot"></i>Not recorded</span><span><i class="dash-legend-dot is-current"></i>Current week</span></div></div></section>' +
+                        '<section class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Recent Program and Activity</h2><button class="inline-action" type="button" data-go="swep-records">View records</button></div>' + (swepRecords.length ? '<div class="dash-activity-list">' + swepRecords.slice(-5).reverse().map(function(g) { return '<button type="button" class="dash-activity-row" data-go="swep-records"><div class="dash-activity-copy"><p class="dash-activity-title">' + esc(g.week) + '</p><p class="dash-activity-meta">' + esc(g.status) + ' · ' + g.entries.length + ' record(s)</p></div><span class="dash-activity-arrow">' + ICONS.arrowRight + '</span></button>'; }).join('') + '</div>' : '<div class="kv-card-body"><p class="kv-muted-line">No weekly records yet. Add your first Program and Activity entry.</p><button class="btn btn-primary btn-sm" type="button" data-go="swep-records">Open Program and Activity</button></div>') + '</section></div>';
+                    main.querySelectorAll('[data-go]').forEach(function(b) { b.addEventListener('click', function() { navigate(b.getAttribute('data-go')); }); });
+                    main.querySelectorAll('[data-swep-week]').forEach(function(b) { b.addEventListener('click', function() { navigate('swep-records'); }); });
                 } else {
                     const openTasks = state.data.projects.tasks.filter(function(t) { return t.status !== "Done"; }).length;
-                    cardHtml =
-                        '<div class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Project Collaboration Preview</h2><button class="btn btn-primary btn-sm" type="button" data-go="projects-overview">Open Projects</button></div>' +
-                        '<div class="kv-card-body"><p class="kv-muted-line">' + esc(phaseNote) + '</p><p class="kv-muted-line" style="margin-top:0.5rem;">' + state.data.projects.items.length + " project(s) · " + openTasks + " open task(s).</p></div></div>";
+                    main.innerHTML = '<div class="view-stage"><header class="dash-hero"><div><p class="dash-eyebrow">Student Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">' + esc(state.academic.institution || "Institution not set") + (state.academic.department ? " · " + esc(state.academic.department) : "") + '</p></div></header><div class="kv-card"><div class="kv-card-head"><h2 class="kv-card-title">Project Collaboration Preview</h2><button class="btn btn-primary btn-sm" type="button" data-go="projects-overview">Open Projects</button></div><div class="kv-card-body"><p class="kv-muted-line">Project Collaboration is planned for an upcoming phase of KOLEVO.</p><p class="kv-muted-line" style="margin-top:.5rem;">' + state.data.projects.items.length + ' project(s) · ' + openTasks + ' open task(s).</p></div></div></div>';
+                    main.querySelectorAll('[data-go]').forEach(function(b) { b.addEventListener('click', function() { navigate(b.getAttribute('data-go')); }); });
                 }
-                main.innerHTML =
-                    '<div class="view-stage">' +
-                    (primary === "swep" ? "" : '<header class="dash-hero"><div><p class="dash-eyebrow">Student Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">' + esc(state.academic.institution || "Institution not set") + (state.academic.department ? " · " + esc(state.academic.department) : "") + '</p></div></header>') +
-                    cardHtml + "</div>";
-                main.querySelectorAll("[data-go]").forEach(function(b) {
-                    b.addEventListener("click", function() { navigate(b.getAttribute("data-go")); });
-                });
                 return;
             }
 
@@ -8333,10 +8354,10 @@
             const programmeRecords = Array.isArray(swep.programmeRecords) ? swep.programmeRecords : [];
             const activities = Array.isArray(swep.activities) ? swep.activities : [];
             const mappedProgramme = programmeRecords.map(function(item) {
-                return { source: "programme", ref: item, id: item.id, week: item.week || "Unassigned week", date: item.date || "", title: item.station || "Program and Activity", instructor: item.supervisor || item.instructor || "", status: item.status || "In progress", activity: item.activitiesPerformed || item.summary || "", understanding: item.understanding || item.lessons || "" };
+                return { source: "programme", ref: item, id: item.id, week: item.week || "Unassigned week", date: item.date || "", title: item.station || "Program and Activity", instructor: item.supervisor || item.instructor || "", status: String(item.activitiesPerformed || item.summary || "").trim() ? "Completed" : "In progress", activity: item.activitiesPerformed || item.summary || "", understanding: item.understanding || item.lessons || "" };
             });
             const mappedActivities = activities.map(function(item) {
-                return { source: "activity", ref: item, id: item.id, week: item.week || (item.date ? "Week of " + formatDate(item.date) : "Unassigned week"), date: item.date || "", title: item.title || "Practical activity", instructor: item.supervisor || item.instructor || "", status: item.status || "Completed", activity: item.notes || "", understanding: item.understanding || "" };
+                return { source: "activity", ref: item, id: item.id, week: item.week || (item.date ? "Week of " + formatDate(item.date) : "Unassigned week"), date: item.date || "", title: item.title || "Practical activity", instructor: item.supervisor || item.instructor || "", status: String(item.notes || "").trim() ? "Completed" : "In progress", activity: item.notes || "", understanding: item.understanding || "" };
             });
             return mappedProgramme.concat(mappedActivities).sort(function(a, b) {
                 return String(b.date || b.week).localeCompare(String(a.date || a.week));
@@ -8358,7 +8379,7 @@
             });
             return Object.keys(grouped).map(function(key) {
                 const group = grouped[key];
-                group.status = group.entries.length && group.entries.every(function(entry) { return entry.status === "Completed"; }) ? "Completed" : "In progress";
+                group.status = group.entries.length && group.entries.every(function(entry) { return String(entry.activity || "").trim().length > 0; }) ? "Completed" : "In progress";
                 group.title = group.entries.length + (group.entries.length === 1 ? " record" : " records");
                 return group;
             }).sort(function(a, b) { return String(a.week).localeCompare(String(b.week), undefined, { numeric: true }); });
@@ -8369,20 +8390,22 @@
             const currentActivity = item ? item.activity : "";
             const currentUnderstanding = item ? item.understanding : "";
             const currentTitle = item ? item.title : "";
-            const currentWeek = item ? item.week : "Week 1";
+            const swepSetup = (state.serviceSetup && state.serviceSetup.swep) || {};
+            const placementWeek = swepSetup.startDate ? Math.max(1, Math.floor((Date.now() - Date.parse(swepSetup.startDate)) / (7 * 86400000)) + 1) : 1;
+            const currentWeek = item ? item.week : "Week " + placementWeek;
             const currentInstructor = item ? item.instructor : "";
-            const currentStatus = item ? item.status : "In progress";
             const wrap = document.createElement("div");
             wrap.innerHTML =
                 '<form class="modal-form" id="swep-unified-form">' +
                 '<div class="form-grid-2"><div class="field"><label class="field-label" for="su-week">Week</label><input class="input" id="su-week" type="text" value="' + esc(currentWeek) + '" placeholder="Week 1" required /></div><div class="field"><label class="field-label" for="su-title">Program / practical area</label><input class="input" id="su-title" type="text" value="' + esc(currentTitle) + '" placeholder="e.g. Electrical installation" required /></div></div>' +
-                '<div class="form-grid-2"><div class="field"><label class="field-label" for="su-instructor">Instructor name</label><input class="input" id="su-instructor" type="text" value="' + esc(currentInstructor) + '" /></div><div class="field"><label class="field-label" for="su-status">Status</label><select class="select" id="su-status"><option value="In progress"' + (currentStatus === "In progress" ? " selected" : "") + '>In progress</option><option value="Completed"' + (currentStatus === "Completed" ? " selected" : "") + '>Completed</option></select></div></div>' +
-                '<div class="field"><label class="field-label" for="su-activity">Program and Activity</label><textarea class="textarea" id="su-activity" rows="6" required placeholder="Describe the practical work performed, tools or equipment used, and the process followed...">' + esc(currentActivity) + '</textarea></div>' +
+                '<div class="field"><label class="field-label" for="su-instructor">Instructor name</label><input class="input" id="su-instructor" type="text" value="' + esc(currentInstructor) + '" /></div>' +
+                '<div class="field"><label class="field-label" for="su-activity">Program and Activity</label><textarea class="textarea" id="su-activity" rows="6" placeholder="Describe the practical work performed, tools or equipment used, and the process followed...">' + esc(currentActivity) + '</textarea><div class="swep-week-voice-wrap"><span class="field-label">Voice note for this week</span><div id="su-week-voice-recorder"></div></div></div>' +
                 '<div class="field"><label class="field-label" for="su-understanding">What I understood / learned</label><textarea class="textarea" id="su-understanding" rows="4" placeholder="Record the knowledge, skills, and lessons gained...">' + esc(currentUnderstanding) + '</textarea></div>' +
                 '<div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;"><button class="btn btn-ai-subtle btn-sm" type="button" id="su-refine-ai">' + ICONS.sparkles + ' Refine with KOLEVO AI</button><button class="btn btn-primary" type="submit">Save record</button></div></form>';
             const modal = openModal({ title: item ? "Edit Program and Activity" : "New Program and Activity", content: wrap });
             const activityField = wrap.querySelector("#su-activity");
             const understandingField = wrap.querySelector("#su-understanding");
+            mountVoiceRecorder(wrap.querySelector("#su-week-voice-recorder"), "swep", { weekNumber: Number(String(currentWeek).match(/\d+/)?.[0]) || placementWeek, title: "Record a voice note for this week", onSaved: function() { toast("Weekly voice note saved.", "success"); } });
             wrap.querySelector("#su-refine-ai").addEventListener("click", function() {
                 const draft = activityField.value.trim();
                 const lessons = understandingField.value.trim();
@@ -8399,9 +8422,9 @@
                 const week = wrap.querySelector("#su-week").value.trim();
                 const title = wrap.querySelector("#su-title").value.trim();
                 const instructor = wrap.querySelector("#su-instructor").value.trim();
-                const status = wrap.querySelector("#su-status").value;
                 const activity = activityField.value.trim();
                 const understanding = understandingField.value.trim();
+                const status = activity ? "Completed" : "In progress";
                 if (item && item.source === "activity") {
                     Object.assign(existing, { week: week, title: title, instructor: instructor, supervisor: instructor, status: status, notes: activity, understanding: understanding });
                 } else {
@@ -8432,20 +8455,19 @@
             const cards = rows.map(function(group, index) {
                 const entryMarkup = group.entries.map(function(r) {
                     const recordId = esc(r.id || "");
-                    return '<article class="swep-record-entry"><div class="swep-record-entry-head"><strong>' + esc(r.title) + '</strong><span>' + esc(r.status) + (r.instructor ? ' · Instructor: ' + esc(r.instructor) : '') + '</span></div>' +
+                    return '<article class="swep-record-entry"><div class="swep-record-entry-head"><strong>' + esc(r.title) + '</strong><span>' + (String(r.activity || '').trim() ? 'Completed' : 'In progress') + (r.instructor ? ' · Instructor: ' + esc(r.instructor) : '') + '</span></div>' +
                         '<div class="swep-record-section"><span class="field-label">Program and Activity</span><p>' + esc(r.activity || "No activity details recorded yet.") + '</p></div>' +
                         (r.understanding ? '<div class="swep-record-section"><span class="field-label">What I understood / learned</span><p>' + esc(r.understanding) + '</p></div>' : '') +
                         '<div class="swep-record-actions"><button class="btn btn-secondary btn-sm" type="button" data-edit-swep-record="' + recordId + '">Edit record</button><button class="btn btn-ai-subtle btn-sm" type="button" data-ask-swep-ai="' + recordId + '">' + ICONS.sparkles + ' Ask KOLEVO AI</button></div></article>';
                 }).join("");
                 return '<details class="swep-week-record"' + (index === 0 ? ' open' : '') + '>' +
-                    '<summary class="swep-week-summary"><span class="swep-week-summary-main"><strong>' + esc(group.week) + '</strong><span>' + group.entries.length + ' record(s) · ' + esc(group.status) + '</span></span><span class="swep-expand-label">Expand</span></summary>' +
+                    '<summary class="swep-week-summary"><span class="swep-week-summary-main"><strong>' + esc(group.week) + '</strong><span>' + group.entries.length + ' record(s) · ' + esc(group.status) + '</span></span></summary>' +
                     '<div class="swep-week-body">' + entryMarkup + '</div></details>';
             }).join("");
             main.innerHTML =
-                '<div class="view-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Program and Activity</h1><p class="view-subtitle">Record your practical work, activities performed, instructor guidance, and what you learned each week.</p></div></div>' +
-                '<div class="swep-record-toolbar"><div><h2 class="panel-title">Weekly records</h2><p class="field-hint">Expand a week to review or edit its practical training record.</p></div><button class="btn btn-primary btn-sm" type="button" id="swep-add-record">' + ICONS.plus + ' Add weekly record</button></div>' +
-                (rows.length ? '<div class="swep-week-record-list">' + cards + '</div>' : renderEmpty("No Program and Activity records yet", "Add your first weekly practical training record.", "Add weekly record", "empty-swep-record")) +
-                '<div class="panel" style="margin-top:1.25rem;"><div class="panel-head"><h2 class="panel-title">SWEP voice notes</h2><span class="field-hint">' + (state.data.swep.voiceNotes || []).length + ' saved locally</span></div><div class="panel-body"><div id="swep-act-recorder"></div><div class="audio-list" id="swep-act-audio-list">' + (state.data.swep.voiceNotes || []).map(function(v) { return renderAudioCardMarkup(v); }).join("") + '</div></div></div></div>';
+                '<div class="view-stage swep-workspace-stage"><div class="module-header module-header--mint"><div><span class="module-eyebrow">SWEP</span><h1 class="view-title">Program and Activity</h1><p class="view-subtitle">Record your practical work, activities performed, instructor guidance, and what you learned each week.</p></div></div>' +
+                '<div class="swep-record-toolbar"><div><h2 class="panel-title">Weekly records</h2><p class="field-hint">Select a week to open and edit its practical training record.</p></div><button class="btn btn-primary btn-sm" type="button" id="swep-add-record">' + ICONS.plus + ' Add weekly record</button></div>' +
+                (rows.length ? '<div class="swep-week-record-list">' + cards + '</div>' : renderEmpty("No Program and Activity records yet", "Add your first weekly practical training record.", "Add weekly record", "empty-swep-record")) + '</div>';
             const addBtn = document.getElementById("swep-add-record");
             const emptyBtn = document.getElementById("empty-swep-record");
             if (addBtn) addBtn.addEventListener("click", function() { openSwepUnifiedRecordModal(); });
@@ -8463,9 +8485,6 @@
                     openAiDrawer({ mode: "logbook", title: "Ask KOLEVO AI about this week", contextLabel: "SWEP Program and Activity context attached", prefill: "Help me review this SWEP record and suggest improvements without inventing facts.\n\nWeek: " + item.week + "\nProgram: " + item.title + "\nActivities: " + item.activity + "\nWhat I learned: " + item.understanding });
                 });
             });
-            mountVoiceRecorder(document.getElementById("swep-act-recorder"), "swep", { defaultPrefix: "SWEP practical training note", onSaved: function() { renderSwepRecords(); } });
-            const voiceList = document.getElementById("swep-act-audio-list");
-            if (voiceList) bindAudioCards(voiceList, "swep", { onChanged: renderSwepRecords });
         }
 
         function openSwepRecordModal(existing) { openSwepUnifiedRecordModal(existing ? { source: "programme", ref: existing, id: existing.id, week: existing.week, title: existing.station, instructor: existing.supervisor, status: existing.status, activity: existing.summary, understanding: existing.understanding } : null); }
@@ -12492,6 +12511,7 @@
         }
 
         function renderView() {
+            document.body.setAttribute("data-active-service", getPrimaryServiceKey(state.services) || "siwes");
             switch (currentView) {
                 case "dashboard":
                     return renderDashboard();
@@ -12515,7 +12535,7 @@
                 case "siwes-reminders":
                     return renderDashboard();
                 case "swep-overview":
-                    return renderServiceOverview("swep");
+                    return renderDashboard();
                 case "swep-records":
                     return renderSwepRecords();
                 case "swep-activities":
