@@ -13,7 +13,7 @@ import {
 } from './email.ts';
 
 const ALLOWED_SERVICES = new Set(['siwes', 'swep', 'projects']);
-const DEFAULT_AI_MODEL = 'gemini-helium';
+const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_AI_MODES = new Set([
   'general',
   'logbook',
@@ -27,7 +27,7 @@ const ALLOWED_AI_MODES = new Set([
 ]);
 const AI_RATE_LIMIT_MAX = 25;
 const AI_RATE_LIMIT_WINDOW_MS = 60_000;
-const AI_STREAM_TIMEOUT_MS = 65_000;
+const AI_STREAM_TIMEOUT_MS = 45_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
   'user_id, full_name, avatar_url, institution, department, level, matric_id, service_type, service_data, created_at, updated_at';
@@ -459,6 +459,130 @@ function extractGeminiError(err: unknown): {status: number; code: string; messag
 function writeSseEvent(res: Response, event: string, data: unknown): void {
   if (res.writableEnded || res.destroyed) return;
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+
+type CompatibleAiProvider = {
+  name: 'groq' | 'cloudflare';
+  url: string;
+  key: string;
+  model: string;
+};
+
+function getCompatibleAiProviders(): CompatibleAiProvider[] {
+  const providers: CompatibleAiProvider[] = [];
+  const groqKey = readEnv('GROQ_API_KEY');
+  if (groqKey) {
+    providers.push({
+      name: 'groq',
+      url: 'https://api.groq.com/openai/v1/chat/completions',
+      key: groqKey,
+      model: readEnv('GROQ_MODEL') || 'openai/gpt-oss-20b',
+    });
+  }
+  const cloudflareKey = readEnv('CLOUDFLARE_API_TOKEN');
+  const cloudflareAccount = readEnv('CLOUDFLARE_ACCOUNT_ID');
+  if (cloudflareKey && cloudflareAccount) {
+    providers.push({
+      name: 'cloudflare',
+      url: `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccount}/ai/v1/chat/completions`,
+      key: cloudflareKey,
+      model: readEnv('CLOUDFLARE_AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it',
+    });
+  }
+  return providers;
+}
+
+function providerErrorStatus(error: unknown): number {
+  if (!error || typeof error !== 'object') return 0;
+  const e = error as {status?: number; statusCode?: number};
+  return Number(e.status || e.statusCode || 0);
+}
+
+function isProviderFallbackError(error: unknown): boolean {
+  const status = providerErrorStatus(error);
+  // A bad key should not be retried on that provider, but another configured
+  // provider may still serve the request. Only malformed/unsupported requests
+  // are treated as non-fallback errors.
+  if (!status) return true;
+  return status !== 400;
+}
+
+async function streamCompatibleAiProvider(
+  provider: CompatibleAiProvider,
+  messages: Array<{role: 'system' | 'user' | 'assistant'; content: string}>,
+  signal: AbortSignal,
+  onDelta: (text: string) => void,
+): Promise<string> {
+  const response = await fetch(provider.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${provider.key}`,
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      messages,
+      stream: true,
+      ...(provider.name === 'groq' ? {max_completion_tokens: 4096} : {max_tokens: 4096}),
+      ...(provider.name === 'cloudflare' ? {options: {rejectIfBusy: true}} : {}),
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    const body = (await response.text()).slice(0, 1200);
+    const error = new Error(`Provider ${provider.name} returned HTTP ${response.status}: ${body}`) as Error & {status?: number};
+    error.status = response.status;
+    throw error;
+  }
+  if (!response.body) throw new Error(`Provider ${provider.name} returned no response stream.`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let output = '';
+  const consume = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{delta?: {content?: string | Array<{text?: string}>}; message?: {content?: string}}>;
+        response?: string;
+        error?: {message?: string};
+      };
+      if (parsed.error?.message) throw new Error(parsed.error.message);
+      const content = parsed.choices?.[0]?.delta?.content;
+      const delta = typeof content === 'string'
+        ? content
+        : Array.isArray(content) ? content.map((part) => part.text || '').join('') : '';
+      const text = delta || (typeof parsed.response === 'string' ? parsed.response : '');
+      if (text) {
+        output += text;
+        onDelta(text);
+      }
+    } catch (error) {
+      if (error instanceof SyntaxError) return;
+      throw error;
+    }
+  };
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+      for (const line of lines) consume(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consume(buffer);
+  } finally {
+    try { reader.releaseLock(); } catch { /* ignore */ }
+  }
+  if (!output.trim()) throw new Error(`Provider ${provider.name} returned an empty response.`);
+  return output;
 }
 
 function looksLikePrivateSecret(value: string): boolean {
@@ -1080,22 +1204,29 @@ export function createApiApp(): express.Express {
   });
 
   // ------------------------------------------------------------------------
-  // 4. KOLEVO AI Endpoints (Server-side Gemini API + SSE Streaming)
+  // 4. KOLEVO AI Endpoints (Multi-provider gateway + SSE streaming)
   // ------------------------------------------------------------------------
   // Safe server-side health/config check (never reveals any key material or metadata)
   app.get('/api/ai/health', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json(getGeminiConfigStatus());
+    const gemini = getGeminiConfigStatus();
+    const providers = [
+      ...(readEnv('GROQ_API_KEY') ? ['groq'] : []),
+      ...(gemini.configured ? ['gemini'] : []),
+      ...(readEnv('CLOUDFLARE_API_TOKEN') && readEnv('CLOUDFLARE_ACCOUNT_ID') ? ['cloudflare'] : []),
+    ];
+    res.status(200).json({ok: true, configured: providers.length > 0, providerCount: providers.length});
   });
 
   app.get('/api/ai/status', requireSupabaseSession, (_req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const cfg = getGeminiConfigStatus();
-    res.status(200).json({
-      configured: cfg.configured,
-      status: cfg.status,
-      model: cfg.model,
-    });
+    const providers = [
+      ...(readEnv('GROQ_API_KEY') ? ['groq'] : []),
+      ...(cfg.configured ? ['gemini'] : []),
+      ...(readEnv('CLOUDFLARE_API_TOKEN') && readEnv('CLOUDFLARE_ACCOUNT_ID') ? ['cloudflare'] : []),
+    ];
+    res.status(200).json({configured: providers.length > 0, status: providers.length ? 'configured' : 'missing', providerCount: providers.length});
   });
 
   app.get('/api/ai/conversations', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
@@ -1236,19 +1367,8 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    const requestStartedAt = Date.now();
     const ai = getGeminiClient();
-    if (!ai) {
-      const keyState = getGeminiKeyStatus();
-      res.status(503).json({
-        code: 'GEMINI_NOT_CONFIGURED',
-        error:
-          keyState === 'placeholder'
-            ? 'KOLEVO AI is not configured yet. Replace the placeholder GEMINI_API_KEY value in your server environment variables.'
-            : 'KOLEVO AI is not configured yet. Add GEMINI_API_KEY in your server environment variables.',
-      });
-      return;
-    }
-
     const body = isPlainObject(req.body) ? req.body : {};
     const rawMode = cleanText(body.mode, 40).toLowerCase();
     const mode = ALLOWED_AI_MODES.has(rawMode) ? rawMode : 'general';
@@ -1277,18 +1397,42 @@ export function createApiApp(): express.Express {
         'Previous conversation context:\n' + transcript + '\n\nLatest student message:\n' + prompt;
     }
 
-    const activeModel = getAiModel();
     const researchDepth = body.researchDepth === 'deep' ? 'deep' : 'standard';
     const requestedWebSearch = typeof body.webSearch === 'boolean' ? body.webSearch : undefined;
     const useGoogleSearch =
       requestedWebSearch !== undefined
         ? requestedWebSearch
-        : mode === 'research' || mode === 'general';
+        : mode === 'research';
     const useUrlContext = mode !== 'diagram_suggest' && hasHttpUrl(prompt);
+    const compatibleProviders = getCompatibleAiProviders();
+    const geminiAvailable = Boolean(ai);
+    const providerOrder: Array<CompatibleAiProvider | {name: 'gemini'; model: string}> = [];
+    const geminiProvider = geminiAvailable ? {name: 'gemini' as const, model: getAiModel()} : null;
+    const groqProvider = compatibleProviders.find((provider) => provider.name === 'groq') || null;
+    const cloudflareProvider = compatibleProviders.find((provider) => provider.name === 'cloudflare') || null;
+    if (useGoogleSearch || useUrlContext) {
+      if (geminiProvider) providerOrder.push(geminiProvider);
+      if (groqProvider) providerOrder.push(groqProvider);
+      if (cloudflareProvider) providerOrder.push(cloudflareProvider);
+    } else {
+      if (groqProvider) providerOrder.push(groqProvider);
+      if (geminiProvider) providerOrder.push(geminiProvider);
+      if (cloudflareProvider) providerOrder.push(cloudflareProvider);
+    }
+    if (!providerOrder.length) {
+      const missing = getGeminiKeyStatus() === 'placeholder'
+        ? 'Replace the placeholder GEMINI_API_KEY or add GROQ_API_KEY in Vercel Environment Variables.'
+        : 'Add GROQ_API_KEY or GEMINI_API_KEY in Vercel Environment Variables. Cloudflare can be enabled with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.';
+      res.status(503).json({code: 'AI_NOT_CONFIGURED', error: `KOLEVO AI is not configured. ${missing}`});
+      return;
+    }
+    const activeModel = providerOrder[0].model;
+    let selectedProvider = providerOrder[0].name;
+    const geminiGroundingAvailable = geminiAvailable;
     const systemInstruction = buildAiSystemInstruction(mode, workspaceJson, {
-      webSearch: useGoogleSearch,
+      webSearch: useGoogleSearch && geminiGroundingAvailable,
       depth: researchDepth,
-      hasUrls: useUrlContext,
+      hasUrls: useUrlContext && geminiGroundingAvailable,
     });
 
     // Prepare SSE stream (no-transform prevents proxy compression/buffering)
@@ -1380,11 +1524,11 @@ export function createApiApp(): express.Express {
     }
 
     writeSseEvent(res, 'meta', {
-      model: activeModel,
+      model: 'KOLEVO AI',
       mode,
       conversationId,
       persisted,
-      grounded: useGoogleSearch,
+      grounded: (useGoogleSearch || useUrlContext) && providerOrder[0].name === 'gemini',
       urlContext: useUrlContext,
       depth: researchDepth,
     });
@@ -1394,8 +1538,8 @@ export function createApiApp(): express.Express {
 
     try {
       const tools: Array<{type: string}> = [];
-      if (useGoogleSearch) tools.push({type: 'google_search'});
-      if (useUrlContext) tools.push({type: 'url_context'});
+      if (useGoogleSearch && geminiAvailable) tools.push({type: 'google_search'});
+      if (useUrlContext && geminiAvailable) tools.push({type: 'url_context'});
 
       const requestConfig: Record<string, unknown> = {
         model: activeModel,
@@ -1422,37 +1566,83 @@ export function createApiApp(): express.Express {
         requestConfig.generation_config = {thinking_level: 'high'};
       }
 
-      const stream = await ai.interactions.create(
-        requestConfig as never,
-        {signal: upstreamAbort.signal} as never,
-      );
-
-      for await (const event of stream as unknown as AsyncIterable<Record<string, unknown>>) {
-        if (clientAborted) break;
-        if (!event || typeof event !== 'object') continue;
-
-        collectSourcesFromObject(event, sourceMap);
-
-        const eventType = String(event.event_type || event.type || '');
-        if (eventType === 'step.delta') {
-          const delta = event.delta as Record<string, unknown> | undefined;
-          if (delta && delta.type === 'text' && typeof delta.text === 'string' && delta.text) {
-            fullText += delta.text;
-            writeSseEvent(res, 'delta', {text: delta.text});
+      let providerSucceeded = false;
+      let lastProviderError: unknown = null;
+      for (let providerIndex = 0; providerIndex < providerOrder.length; providerIndex += 1) {
+        const provider = providerOrder[providerIndex];
+        if (clientAborted || upstreamAbort.signal.aborted) break;
+        try {
+          if (provider.name === 'gemini') {
+            if (!ai) throw new Error('Gemini is not configured.');
+            const geminiRequestConfig = {...requestConfig, model: provider.model};
+            const stream = await ai.interactions.create(
+              geminiRequestConfig as never,
+              {signal: upstreamAbort.signal} as never,
+            );
+            for await (const event of stream as unknown as AsyncIterable<Record<string, unknown>>) {
+              if (clientAborted) break;
+              if (!event || typeof event !== 'object') continue;
+              collectSourcesFromObject(event, sourceMap);
+              const eventType = String(event.event_type || event.type || '');
+              if (eventType === 'step.delta') {
+                const delta = event.delta as Record<string, unknown> | undefined;
+                if (delta && delta.type === 'text' && typeof delta.text === 'string' && delta.text) {
+                  fullText += delta.text;
+                  writeSseEvent(res, 'delta', {text: delta.text});
+                }
+              } else if (eventType === 'error') {
+                const errObj = (event.error || {}) as {code?: number | string; status?: number; message?: string};
+                const streamErr = new Error(redactSecrets(String(errObj.message || 'Provider stream error'))) as Error & {code?: number | string; status?: number};
+                if (errObj.code !== undefined) streamErr.code = errObj.code;
+                if (errObj.status !== undefined) streamErr.status = errObj.status;
+                throw streamErr;
+              }
+            }
+          } else {
+            const compatible = provider as CompatibleAiProvider;
+            const compatibleSystemInstruction = (useGoogleSearch || useUrlContext)
+              ? `${systemInstruction}\n\nLive web search and URL-reading tools are unavailable on this fallback provider. Do not claim to have searched the web or verified current sources; clearly distinguish established knowledge from anything you cannot verify.`
+              : systemInstruction;
+            const messages = [
+              {role: 'system' as const, content: compatibleSystemInstruction},
+              {role: 'user' as const, content: inputPayload},
+            ];
+            await streamCompatibleAiProvider(compatible, messages, upstreamAbort.signal, (delta) => {
+              if (!clientAborted) {
+                fullText += delta;
+                writeSseEvent(res, 'delta', {text: delta});
+              }
+            });
           }
-        } else if (eventType === 'error') {
-          const errObj = (event.error || {}) as {
-            code?: number | string;
-            status?: number;
-            message?: string;
-          };
-          const streamErr = new Error(
-            redactSecrets(String(errObj.message || 'Provider stream error')),
-          ) as Error & {code?: number | string; status?: number};
-          if (errObj.code !== undefined) streamErr.code = errObj.code;
-          if (errObj.status !== undefined) streamErr.status = errObj.status;
-          throw streamErr;
+          if (fullText.trim()) {
+            providerSucceeded = true;
+            selectedProvider = provider.name;
+            if (providerIndex > 0) {
+              writeSseEvent(res, 'status', {phase: 'provider_switched', message: `KOLEVO AI continued using an alternative provider.`});
+            }
+            break;
+          }
+          throw new Error(`Provider ${provider.name} returned no usable text.`);
+        } catch (providerError) {
+          lastProviderError = providerError;
+          if (clientAborted || upstreamAbort.signal.aborted) break;
+          // Once a token has been sent to the browser, do not switch providers:
+          // doing so would duplicate or contradict already displayed text.
+          if (fullText.trim()) throw providerError;
+          const retryable = isProviderFallbackError(providerError);
+          const hasNext = providerIndex < providerOrder.length - 1;
+          if (!retryable || !hasNext) throw providerError;
+          fullText = '';
+          sourceMap.clear();
+          writeSseEvent(res, 'status', {
+            phase: 'provider_switching',
+            message: 'The current AI service is busy. Switching to another available service...',
+          });
+          // Continue to the next configured provider without exposing provider credentials.
         }
+      }
+      if (!providerSucceeded && !clientAborted) {
+        throw lastProviderError || new Error('No AI provider completed this request.');
       }
 
       if (clientAborted) {
@@ -1493,6 +1683,14 @@ export function createApiApp(): express.Express {
         }
       }
 
+      console.info('[KOLEVO_AI_USAGE]', JSON.stringify({
+        user: createHash('sha256').update(authUser.id).digest('hex').slice(0, 12),
+        provider: selectedProvider,
+        fallbackUsed: selectedProvider !== providerOrder[0].name,
+        mode,
+        durationMs: Date.now() - requestStartedAt,
+        completed: true,
+      }));
       writeSseEvent(res, 'done', {
         conversationId,
         persisted,
@@ -1500,6 +1698,14 @@ export function createApiApp(): express.Express {
       });
     } catch (err) {
       if (!clientAborted) {
+        console.warn('[KOLEVO_AI_USAGE]', JSON.stringify({
+          user: createHash('sha256').update(authUser.id).digest('hex').slice(0, 12),
+          provider: selectedProvider,
+          mode,
+          durationMs: Date.now() - requestStartedAt,
+          completed: false,
+          status: providerErrorStatus(err) || (timedOut ? 504 : 502),
+        }));
         if (timedOut) {
           writeSseEvent(res, 'error', {
             status: 504,
@@ -1508,10 +1714,16 @@ export function createApiApp(): express.Express {
           });
         } else {
           const mapped = extractGeminiError(err);
+          const status = providerErrorStatus(err) || mapped.status;
+          const safeMessage = status === 429
+            ? 'KOLEVO AI providers are currently at their free usage limits. Please wait briefly and try again.'
+            : status >= 500 || status === 0
+              ? 'KOLEVO AI is temporarily unavailable across its configured providers. Please try again shortly.'
+              : mapped.message;
           writeSseEvent(res, 'error', {
-            status: mapped.status,
-            code: mapped.code,
-            error: mapped.message,
+            status: status === 0 ? 503 : status,
+            code: status === 429 ? 'AI_PROVIDER_QUOTA' : 'AI_PROVIDER_ERROR',
+            error: safeMessage,
           });
         }
       }
