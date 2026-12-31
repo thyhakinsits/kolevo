@@ -1,21 +1,3 @@
 # KOLEVO
 
 KOLEVO academic workspace application.
-
-## Run locally
-
-1. Install dependencies with `npm install`.
-2. Configure the required Vercel/Supabase/Gemini environment variables in your local environment.
-3. Run `npm run dev`.
-
-## This update
-
-- Added the SIWES-style blue welcome dashboard treatment to the SWEP dashboard.
-- Consolidated SWEP programme and practical activity records into expandable weekly **Program and Activity** records.
-- Kept legacy SWEP programme/activity records in their original data collections and presents them together; no destructive data migration is required.
-- Added editing and contextual KOLEVO AI refinement/questions for SWEP records.
-- Simplified SWEP Evidence controls: one **Open camera** action and the existing drag-and-drop / Browse files area; removed the duplicate Upload file control.
-- Added an explicit registration note and server-side protection against changing an existing account to another service. A different service requires a different email address; the same full name is allowed.
-- Combined SWEP Program and Activity entries in the SWEP report export.
-
-No Supabase SQL migration is required for these changes. The existing profile and workspace schema is retained.
