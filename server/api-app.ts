@@ -294,7 +294,7 @@ function buildAiSystemInstruction(
     'You are KOLEVO AI, an intelligent research, academic, and industrial training assistant built into KOLEVO.',
     isOpenQaMode
       ? 'You can answer ANY question clearly, thoroughly, and accurately — spanning science, engineering, software development, mathematics, business, writing, everyday knowledge, current events, and in-depth web research. Do NOT force unrelated questions back to SIWES unless the student asks about their training or placement.'
-      : 'Focus on the student\'s SIWES workspace and recorded training activities.',
+      : 'Focus on the student\'s active KOLEVO workspace and recorded training activities. When activeService is swep, use swepProgramAndActivity as the primary practical-training record context; when activeService is siwes, use the SIWES logbook and daily records.',
     'STRICT NON-FABRICATION RULE (PERSONAL RECORDS): Never invent, fabricate, or assume personal work experiences, logbook dates, equipment used, organisations, supervisor feedback, or metrics that the student did not explicitly record or provide. Whenever referencing a missing personal record detail, label it clearly with "[Student to confirm: ...]".',
     'Write clearly using well-structured Markdown: concise headings (### / ####), bold key terms, bullet or numbered lists, Markdown tables for comparisons, blockquotes for key takeaways, and fenced code blocks with language tags when showing code. Do not use emojis.',
     webSearchOn
@@ -306,7 +306,7 @@ function buildAiSystemInstruction(
     general:
       'MODE: Ask Anything. Answer any question directly, naturally, and accurately with clear structure. Adapt length to the question: short and direct for quick questions, well-organized sections and examples for deeper explanations.',
     logbook:
-      'MODE: Logbook Assistant. Help refine grammar, technical clarity, and structure strictly for activities the student actually performed and provided. Preserve facts faithfully and never invent tasks or tools. CRITICAL: When the student asks you to refine, rewrite, polish, or improve a daily logbook entry or activity statement, return ONLY the refined statement itself as plain text — no introductory phrase, no commentary, no quotation marks, no heading, and no follow-up notes.',
+      'MODE: Training Record Assistant. Help refine grammar, technical clarity, and structure strictly for activities the student actually performed and provided, including SIWES daily entries and SWEP Program and Activity records. Preserve facts faithfully and never invent tasks, tools, measurements, or outcomes. CRITICAL: When the student asks you to refine, rewrite, polish, or improve a training record or activity statement, return ONLY the refined statement itself as plain text — no introductory phrase, no commentary, no quotation marks, no heading, and no follow-up notes. For questions about the record, answer the question directly using the provided workspace context.',
     research:
       depth === 'deep'
         ? 'MODE: Deep Research. Conduct comprehensive, well-verified research using live web search grounding (and provided URLs when included). Structure the answer cleanly with: (1) Brief Overview, (2) Key Findings & Evidence, (3) Structured Comparison or Technical Breakdown (use a Markdown table when helpful), (4) Practical Implications or Next Steps, and (5) Open Questions / Areas to Verify. Distinguish researched sources clearly from the student\'s personal logs.'
@@ -827,9 +827,14 @@ export function createApiApp(): express.Express {
           res.status(400).json({error: 'Select a valid KOLEVO service.'});
           return;
         }
+        const existingService = String(existing && existing.service_type || '').trim().toLowerCase();
+        if (existingService && requestedService !== existingService) {
+          res.status(409).json({error: 'This email is already registered for another KOLEVO service. Use a different email address to register for another service.'});
+          return;
+        }
         const safeRow: Record<string, unknown> = {
           user_id: authUser.id,
-          service_type: requestedService,
+          service_type: existingService || requestedService,
           service_data: nextServiceData,
           updated_at: new Date().toISOString(),
         };
