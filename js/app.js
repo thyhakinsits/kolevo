@@ -1425,7 +1425,7 @@
 
         const params = new URLSearchParams(window.location.search);
         const preselect = params.get("service");
-        const initialService = preselect && SERVICE_META[preselect] ? preselect : "";
+        const initialService = preselect && SERVICE_META[preselect] && preselect !== "projects" ? preselect : "";
 
         let registeredEmail = "";
         let authenticatedMode = false;
@@ -1523,8 +1523,23 @@
             }
         }
 
+        function isRegistrationServiceAvailable(service) {
+            return service === "siwes" || service === "swep";
+        }
+
+        // Project Collaboration is visible as Coming soon, but registration is not open yet.
+        if (draft.selectedService === "projects") {
+            draft.selectedService = "";
+            draft.serviceSelected = false;
+        }
+
         function syncServiceSelectionUI() {
+            if (draft.selectedService === "projects") {
+                draft.selectedService = "";
+                draft.serviceSelected = false;
+            }
             serviceRadios.forEach(function(radio) {
+                if (radio.value === "projects") radio.disabled = true;
                 radio.checked = radio.value === draft.selectedService;
             });
             serviceCards.forEach(function(card) {
@@ -1535,7 +1550,10 @@
 
         serviceRadios.forEach(function(radio) {
             radio.addEventListener("change", function() {
-                if (!radio.checked) return;
+                if (!radio.checked || !isRegistrationServiceAvailable(radio.value)) {
+                    radio.checked = false;
+                    return;
+                }
                 draft.selectedService = radio.value;
                 draft.serviceSelected = true;
                 syncServiceSelectionUI();
@@ -1945,10 +1963,10 @@
                 }
             }
             if (step === 2) {
-                if (!draft.selectedService || !SERVICE_META[draft.selectedService]) {
+                if (!draft.selectedService || !isRegistrationServiceAvailable(draft.selectedService) || !SERVICE_META[draft.selectedService]) {
                     const sErr = document.getElementById("services-error");
                     if (sErr) {
-                        sErr.textContent = "Please select one service to continue.";
+                        sErr.textContent = "Please select SIWES or SWEP. Project Collaboration is coming soon.";
                         sErr.hidden = false;
                     }
                     ok = false;
@@ -2319,11 +2337,11 @@
 
         finishBtn.addEventListener("click", async function() {
             clearErrors();
-            if (!draft.selectedService || !SERVICE_META[draft.selectedService]) {
+            if (!draft.selectedService || !isRegistrationServiceAvailable(draft.selectedService) || !SERVICE_META[draft.selectedService]) {
                 goToStep(2);
                 const sErr = document.getElementById("services-error");
                 if (sErr) {
-                    sErr.textContent = "Please select one service before completing setup.";
+                    sErr.textContent = "Please select SIWES or SWEP. Project Collaboration is coming soon.";
                     sErr.hidden = false;
                 }
                 return;
@@ -5164,9 +5182,9 @@
                         if (!recorded || recorded.status !== "Completed") { currentWeek = candidate; break; }
                         currentWeek = Math.min(totalWeeks, candidate + 1);
                     }
-                    let placementLabel = "Set placement dates in Settings to calculate your placement range.";
+                    let placementLabel = "Placement dates not set";
                     if (setup.startDate) {
-                        placementLabel = setup.endDate ? ("Next record: Week " + currentWeek + " of " + totalWeeks + " · " + formatDate(setup.startDate) + " – " + formatDate(setup.endDate)) : ("Next record: Week " + currentWeek + " · Started " + formatDate(setup.startDate));
+                        placementLabel = setup.endDate ? (formatDate(setup.startDate) + " – " + formatDate(setup.endDate)) : ("Started " + formatDate(setup.startDate));
                     }
                     const weekMap = {};
                     swepRecords.forEach(function(group) {
@@ -8847,7 +8865,22 @@
             const configuredWorkingDays = normalizeDays(swepSetup.workingDays);
             const workingDays = (configuredWorkingDays.length ? configuredWorkingDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]).slice();
             const dayOffsets = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-            const monday = getMondayIso(addDaysIso(swepSetup.startDate || todayIso(), (assignedWeekNumber - 1) * 7));
+            const placementWeekAnchor = swepSetup.startDate || todayIso();
+            const monday = getMondayIso(addDaysIso(placementWeekAnchor, (assignedWeekNumber - 1) * 7));
+            const dayOffsetsForRange = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
+            const weekDates = workingDays.map(function(day) { return addDaysIso(monday, dayOffsetsForRange[day]); }).filter(function(date) {
+                return date && (!swepSetup.startDate || date >= swepSetup.startDate) && (!swepSetup.endDate || date <= swepSetup.endDate);
+            });
+            const weekDateLabel = (function() {
+                if (!weekDates.length) return "";
+                const first = new Date(weekDates[0] + "T00:00:00");
+                const last = new Date(weekDates[weekDates.length - 1] + "T00:00:00");
+                const sameMonth = first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
+                const dayFmt = { day: "numeric" };
+                const firstLabel = first.toLocaleDateString("en-GB", sameMonth ? dayFmt : { day: "numeric", month: "short" });
+                const lastLabel = last.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+                return sameMonth ? firstLabel + "–" + lastLabel + " " + last.toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : firstLabel + " – " + lastLabel + " " + last.getFullYear();
+            })();
             const dailyActivities = {};
             if (item && item.dailyActivities && typeof item.dailyActivities === "object") {
                 Object.keys(item.dailyActivities).forEach(function(dayKey) {
@@ -8864,7 +8897,7 @@
             const statusMarkup = '<span class="swep-form-status ' + (initialComplete ? 'is-complete' : 'is-progress') + '" id="su-auto-status"><i aria-hidden="true"></i>' + (initialComplete ? 'Completed' : 'In progress') + '</span>';
             wrap.innerHTML =
                 '<form class="modal-form swep-week-form" id="swep-unified-form">' +
-                '<div class="swep-week-form-top"><strong>Week ' + assignedWeekNumber + '</strong>' + statusMarkup + '</div>' +
+                '<div class="swep-week-form-top"><div class="swep-week-heading"><strong>Week ' + assignedWeekNumber + '</strong>' + (weekDateLabel ? '<span class="swep-week-date-range">' + esc(weekDateLabel) + '</span>' : '') + '</div>' + statusMarkup + '</div>' +
                 '<div class="form-grid-2 swep-location-instructor">' +
                 '<div class="field"><label class="field-label" for="su-location">Training location / type</label><input class="input" id="su-location" type="text" value="' + esc(currentLocation) + '" /></div>' +
                 '<div class="field"><label class="field-label" for="su-instructor">Instructor name</label><input class="input" id="su-instructor" type="text" value="' + esc(currentInstructor) + '" /></div>' +
@@ -8877,7 +8910,7 @@
                 '</div>' +
                 '<div class="field"><span class="field-label">Voice Note</span><div class="swep-week-voice-wrap" id="su-week-voice-recorder"></div></div>' +
                 '</div>' +
-                '<div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;"><button class="btn btn-ai-subtle btn-sm" type="button" id="su-refine-ai">' + ICONS.sparkles + ' Refine with KOLEVO AI</button><button class="btn btn-primary" type="submit">Save record</button></div></form>';
+                '<div class="modal-footer"><button class="btn btn-primary" type="submit">Save record</button></div></form>';
             const modal = openModal({ title: item ? "Edit Week " + assignedWeekNumber + " Record" : "New Week " + assignedWeekNumber + " Record", content: wrap, wide: true });
             const dayFields = Array.from(wrap.querySelectorAll(".su-daily-activity"));
             const equipmentField = wrap.querySelector("#su-equipment");
@@ -8899,12 +8932,6 @@
             }
             dayFields.forEach(function(field) { field.addEventListener("input", updateAutoStatus); });
             mountVoiceRecorder(wrap.querySelector("#su-week-voice-recorder"), "swep", { weekNumber: assignedWeekNumber, title: "Record a voice note for this week", onSaved: function() { toast("Weekly voice note saved.", "success"); } });
-            wrap.querySelector("#su-refine-ai").addEventListener("click", function() {
-                const draft = dayFields.map(function(field) { return field.getAttribute("data-swep-day") + ": " + field.value.trim(); }).filter(function(line) { return !line.endsWith(": "); }).join("\n");
-                const equip = equipmentField.value.trim();
-                const lessons = understandingField.value.trim();
-                openAiDrawer({ mode: "logbook", title: "SWEP record assistant", contextLabel: "SWEP Program and Activities context attached", prefill: "Refine the following SWEP practical training notes into clear, accurate first-person daily entries. Preserve the actual facts and do not invent activities, tools, measurements, or outcomes. Return the entries under their original day headings.\n\n" + draft + (equip ? "\n\nEquipment and Tools:\n" + equip : "") + (lessons ? "\n\nWhat I Learned:\n" + lessons : ""), onApply: function(text) { if (dayFields[0]) dayFields[0].value = String(text || "").trim(); updateAutoStatus(); } });
-            });
             wrap.querySelector("#swep-unified-form").addEventListener("submit", function(e) {
                 e.preventDefault();
                 const daily = collectDailyActivities();

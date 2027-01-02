@@ -9648,3 +9648,59 @@ body[data-active-service="swep"] details:not([open]) > .swep-week-summary .swep-
 .swep-week-form { width: 100%; max-width: 780px; margin-inline: auto; }
 .swep-week-form .swep-daily-activities .input { max-width: 100%; }
 .swep-week-form .modal-footer { width: 100%; }
+
+/* SWEP weekly record: compact padded fields and consistent two-column placement details. */
+.swep-week-form {
+  width: 100%;
+  max-width: 740px;
+  margin-inline: auto;
+  padding: .35rem .45rem .2rem;
+  gap: 1.05rem;
+}
+.swep-week-heading { display:flex; flex-direction:column; align-items:flex-start; gap:.18rem; min-width:0; }
+.swep-week-date-range { color:var(--ink-muted); font-size:.82rem; font-weight:550; line-height:1.35; }
+.swep-week-form .swep-location-instructor {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.85rem;
+  align-items:start;
+}
+.swep-week-form .field { min-width:0; padding-inline:.12rem; }
+.swep-week-form .input.su-daily-activity,
+.swep-week-form #su-location,
+.swep-week-form #su-instructor,
+.swep-week-form #su-equipment,
+.swep-week-form #su-understanding {
+  display:block;
+  width:calc(100% - .35rem);
+  max-width:100%;
+  min-width:0;
+  margin-inline:.175rem;
+  padding:.72rem .85rem;
+  min-height:46px;
+  font-size:16px;
+  line-height:1.4;
+  border-radius:10px;
+}
+.swep-week-form .swep-daily-activities { gap:.9rem; }
+.swep-week-form .swep-daily-field { max-width:100%; }
+.swep-week-form .swep-tools-voice-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.swep-week-form .swep-week-left-fields { min-width:0; }
+.swep-week-form .modal-footer { justify-content:flex-end; }
+@media (max-width:640px) {
+  .swep-week-form { max-width:100%; padding:.35rem .3rem .2rem; gap:.95rem; }
+  .swep-week-form .swep-location-instructor { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+  .swep-week-form .swep-tools-voice-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.65rem; }
+  .swep-week-form .field-label { font-size:.78rem; line-height:1.3; }
+  .swep-week-form .input.su-daily-activity,
+  .swep-week-form #su-location,
+  .swep-week-form #su-instructor,
+  .swep-week-form #su-equipment,
+  .swep-week-form #su-understanding { width:calc(100% - .25rem); margin-inline:.125rem; padding:.68rem .65rem; }
+  .swep-week-form .modal-footer { display:flex; justify-content:stretch; }
+  .swep-week-form .modal-footer .btn { width:100%; flex:1 1 100%; }
+}
+@media (max-width:380px) {
+  .swep-week-form .swep-location-instructor,
+  .swep-week-form .swep-tools-voice-grid { grid-template-columns:minmax(0,1fr); }
+}

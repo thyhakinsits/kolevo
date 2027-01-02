@@ -2347,3 +2347,28 @@ ol {
 }
 
 
+
+/* Registration availability state */
+.service-option--coming-soon {
+  opacity: .72;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.service-option--coming-soon:hover {
+  transform: none;
+  box-shadow: none;
+}
+.service-coming-soon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: .45rem;
+  padding: .16rem .48rem;
+  border-radius: 999px;
+  background: #fff1f2;
+  color: #b42318;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
