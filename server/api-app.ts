@@ -12,11 +12,10 @@ const PENDING_DELETION_MESSAGE =
 // Model routing (server-only, easily overridden via environment variables):
 // - Primary default (normal chat, coding, math, writing, academic Q&A): gemini-3.5-flash-lite (~0.4-0.9s TTFB benchmarked).
 // - Automatic fallback (if primary hits a transient 5xx/404 before output): gemini-3.1-flash-lite (~0.7s TTFB benchmarked).
-// - Selective deep research (only when researchDepth === 'deep'): gemini-helium with medium thinking.
+// - All requests use the normal Flash-Lite route with minimal thinking; web search remains available when requested.
 // Quotas and pricing follow your Google AI Studio API tier; not unlimited free usage.
 const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_FALLBACK_AI_MODEL = 'gemini-3.1-flash-lite';
-const DEFAULT_DEEP_AI_MODEL = 'gemini-helium';
 const ALLOWED_AI_MODES = new Set([
   'general',
   'logbook',
@@ -31,7 +30,6 @@ const ALLOWED_AI_MODES = new Set([
 const AI_RATE_LIMIT_MAX = 25;
 const AI_RATE_LIMIT_WINDOW_MS = 60_000;
 const AI_STREAM_TIMEOUT_MS = 45_000;
-const AI_DEEP_STREAM_TIMEOUT_MS = 120_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
   'user_id, full_name, avatar_url, institution, department, level, matric_id, service_type, service_data, created_at, updated_at';
@@ -127,12 +125,19 @@ const MIME_TO_EXT: Record<string, string> = {
 
 function getAiModel(): string {
   const override = readEnv('GEMINI_MODEL');
-  return override || DEFAULT_AI_MODEL;
+  // Keep normal KOLEVO chat on a fast Flash-Lite model. A stale Vercel value
+  // pointing at a reasoning/deep model must not silently put every request
+  // into a long-thinking route.
+  if (override && !/^gemini-(?:helium|4-(?:neon|carbon|argon|hydrogen))$/i.test(override)) {
+    return override;
+  }
+  return DEFAULT_AI_MODEL;
 }
 
 function getDeepAiModel(): string {
-  const override = readEnv('GEMINI_DEEP_MODEL');
-  return override || DEFAULT_DEEP_AI_MODEL;
+  // KOLEVO currently uses one responsive Gemini route for every task.
+  // Keep the legacy environment variable harmless for older deployments.
+  return getAiModel();
 }
 
 function getSupportWhatsappNumber(): string {
@@ -1592,7 +1597,10 @@ export function createApiApp(): express.Express {
         'Previous conversation context:\n' + transcript + '\n\nLatest student message:\n' + prompt;
     }
 
-    const researchDepth = body.researchDepth === 'deep' ? 'deep' : 'standard';
+    // Use normal, fast Gemini for all requests. Research/search tools remain
+    // available, but a client-side or stale setting cannot invoke a slow
+    // deep-reasoning model.
+    const researchDepth = 'standard';
     const requestedWebSearch = typeof body.webSearch === 'boolean' ? body.webSearch : undefined;
     const useGoogleSearch =
       requestedWebSearch !== undefined
@@ -1759,14 +1767,9 @@ export function createApiApp(): express.Express {
           ...requestConfig,
           model: candidateModel,
         };
-        const candidateSupportsThinking =
-          candidateModel === 'gemini-helium' ||
-          candidateModel === 'gemini-4-neon' ||
-          candidateModel === 'gemini-4-hydrogen' ||
-          candidateModel === 'gemini-4-carbon';
-        if (candidateSupportsThinking) {
-          // Use medium thinking selectively for deep mode so responses stay responsive
-          candidateConfig.generation_config = {thinking_level: 'medium'};
+        // Flash-Lite supports minimal thinking; explicitly keep latency low.
+        if (/^gemini-(?:3\.5|3\.1)-flash-lite$/i.test(candidateModel)) {
+          candidateConfig.generation_config = {thinking_level: 'minimal'};
         } else {
           delete candidateConfig.generation_config;
         }
@@ -1803,12 +1806,17 @@ export function createApiApp(): express.Express {
         } catch (attemptErr) {
           lastErr = attemptErr;
           const errStatus = providerErrorStatus(attemptErr);
-          // Try the configured alternate model once on a provider quota response.
-          // Remove optional grounding tools on retry so a Search-specific quota does not block a normal answer.
+          // Retry once with the alternate standard Gemini model for quota,
+          // missing-model, transient network, and provider availability errors.
+          // Drop optional grounding tools so a Search-specific quota cannot
+          // prevent a normal text response.
           if (clientAborted || timedOut || fullText.trim() || i === attemptModels.length - 1) {
             break;
           }
-          if (errStatus === 429 && i < attemptModels.length - 1) {
+          const retryable =
+            errStatus === 0 || errStatus === 404 || errStatus === 408 ||
+            errStatus === 429 || errStatus >= 500;
+          if (retryable) {
             requestConfig.tools = undefined;
             continue;
           }

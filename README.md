@@ -4,7 +4,7 @@ KOLEVO academic workspace application.
 
 ## AI configuration
 
-KOLEVO AI uses Gemini Flash Lite as its single AI provider. Configure `GEMINI_API_KEY` in the Vercel server environment. `GEMINI_MODEL` may be used to override the default model. AI availability and request throughput are subject to the Google AI API quota for the selected project and model; a free-tier quota is not unlimited.
+KOLEVO AI uses the normal Gemini Flash-Lite route for all requests, with minimal thinking for low latency and one standard-model fallback. Configure `GEMINI_API_KEY` in the Vercel server environment. `GEMINI_MODEL` may be used to select another standard Gemini model; deep-reasoning model IDs are ignored. `GEMINI_DEEP_MODEL` is retained only for compatibility and is not used. AI availability and request throughput are subject to the Google AI API quota for the selected project and model; a free-tier quota is not unlimited.
 
 ## SWEP workspace
 

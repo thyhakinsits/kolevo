@@ -5074,7 +5074,7 @@
                     const applyBtn = typeof cfg.onApply === "function" && m.text.trim() ?
                         '<div class="ai-msg-actions"><button class="btn btn-secondary btn-sm" type="button" data-aid-apply="' + idx + '">Use this draft</button></div>' :
                         "";
-                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Thinking...") + "</div>" + sourcesHtml + applyBtn + "</div>";
+                    return '<div class="ai-msg ai-msg--assistant"><span class="ai-msg-role">KOLEVO AI</span><div class="ai-msg-body">' + renderSafeMarkdown(m.text || "Generating response...") + "</div>" + sourcesHtml + applyBtn + "</div>";
                 }).join("");
                 msgWrap.innerHTML = intro + body;
                 msgWrap.scrollTop = msgWrap.scrollHeight;
@@ -5794,7 +5794,7 @@
                 '<div class="ai-thinking" aria-label="KOLEVO AI is working on your response">' +
                 '<div class="ai-typing" aria-hidden="true"><span></span><span></span><span></span></div>' +
                 '<span class="ai-thinking-label" id="ai-thinking-label">' +
-                esc(aiState.streamStatus || (aiState.webSearch ? "Searching web sources and drafting response..." : "Thinking...")) +
+                esc(aiState.streamStatus || (aiState.webSearch ? "Searching web sources and drafting response..." : "Generating response...")) +
                 "</span></div>";
 
             const messagesHtml = aiState.messages.length ?

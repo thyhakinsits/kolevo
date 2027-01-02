@@ -9677,9 +9677,10 @@ body[data-active-service="swep"] details:not([open]) > .swep-week-summary .swep-
   min-width:0;
   margin-inline:.175rem;
   padding:.72rem .85rem;
-  min-height:46px;
-  font-size:16px;
-  line-height:1.4;
+  min-height:40px;
+  height:40px;
+  font-size:15px;
+  line-height:1.35;
   border-radius:10px;
 }
 .swep-week-form .swep-daily-activities { gap:.9rem; }
@@ -9696,7 +9697,7 @@ body[data-active-service="swep"] details:not([open]) > .swep-week-summary .swep-
   .swep-week-form #su-location,
   .swep-week-form #su-instructor,
   .swep-week-form #su-equipment,
-  .swep-week-form #su-understanding { width:calc(100% - .25rem); margin-inline:.125rem; padding:.68rem .65rem; }
+  .swep-week-form #su-understanding { width:calc(100% - .25rem); height:40px; min-height:40px; margin-inline:.125rem; padding:.55rem .65rem; }
   .swep-week-form .modal-footer { display:flex; justify-content:stretch; }
   .swep-week-form .modal-footer .btn { width:100%; flex:1 1 100%; }
 }
