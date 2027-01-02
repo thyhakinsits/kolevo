@@ -2372,3 +2372,16 @@ ol {
   vertical-align: middle;
   white-space: nowrap;
 }
+
+/* Responsive email verification dialog */
+.email-verification-dialog { width: 100%; min-width: 0; }
+.email-verification-copy { margin: 0 0 1.15rem; color: var(--ink-body); line-height: 1.6; overflow-wrap: anywhere; }
+.email-verification-dialog .field { margin: 0; }
+.email-verification-dialog .input { width: 100%; min-width: 0; min-height: 48px; box-sizing: border-box; font-size: 1.15rem; letter-spacing: .28em; text-align: center; }
+.email-verification-dialog .field-error { margin: .6rem 0 0; }
+.email-verification-resend { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: 1rem; color: var(--ink-muted); font-size: .875rem; }
+@media (max-width: 520px) {
+  .modal-backdrop { padding: .75rem; }
+  .modal-panel { width: 100%; max-width: 100%; box-sizing: border-box; padding: 1.1rem; border-radius: 1rem; }
+  .email-verification-dialog .input { min-height: 46px; }
+}
