@@ -55,26 +55,6 @@
     let activeGoogleContext = null;
     let googleSignInBusy = false;
     let currentSession = null;
-    const AUTH_REMEMBER_KEY = "kolevo_auth_remember_v1";
-    function shouldRememberAuth() {
-        try { return localStorage.getItem(AUTH_REMEMBER_KEY) !== "no"; } catch (_err) { return true; }
-    }
-    function setRememberMe(remember) {
-        try {
-            localStorage.setItem(AUTH_REMEMBER_KEY, remember ? "yes" : "no");
-            const key = "sb-kpctxpzigznukqrfjizq-auth-token";
-            const localValue = localStorage.getItem(key);
-            const sessionValue = sessionStorage.getItem(key);
-            if (remember) {
-                if (sessionValue && !localValue) localStorage.setItem(key, sessionValue);
-                sessionStorage.removeItem(key);
-            } else {
-                if (localValue && !sessionValue) sessionStorage.setItem(key, localValue);
-                localStorage.removeItem(key);
-            }
-        } catch (_err) { /* storage may be unavailable */ }
-    }
-    function getRememberMe() { return shouldRememberAuth(); }
     let authSubscription = null;
     let recoveryDetected = false;
     let lastInitError = null;
@@ -270,8 +250,8 @@
         if (!err) return "Authentication failed. Please try again.";
         const raw = String(err.message || err.error_description || err.error || "").trim();
         if (!raw) return "Authentication failed. Please try again.";
-        if (/awaiting account deletion/i.test(raw)) {
-            return "Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.";
+        if (/awaiting account deletion|currently being processed/i.test(raw)) {
+            return "Your account deletion request is currently being processed. Please contact KOLEVO support if you need assistance.";
         }
         if (/invalid login credentials/i.test(raw)) {
             return "Incorrect email or password. If you previously deleted this account, create a new account.";
@@ -386,7 +366,8 @@
        Same-Origin Public Config Hydration (fetches ONLY publishable keys)
        ------------------------------------------------------------------------ */
     async function hydratePublicConfigFromServer(forceRetry) {
-        if (!forceRetry && isSupabaseConfigured() && isGoogleConfigured()) return;
+        const hasSupportMeta = typeof runtimeConfig.SUPPORT_EMAIL === "string" && runtimeConfig.SUPPORT_EMAIL.trim();
+        if (!forceRetry && isSupabaseConfigured() && isGoogleConfigured() && hasSupportMeta) return;
         try {
             const res = await fetch("/api/config", {
                 method: "GET",
@@ -413,6 +394,16 @@
                     runtimeConfig.GOOGLE_CLIENT_ID = clientId;
                     runtimeConfig.googleClientId = clientId;
                 }
+            }
+            if (typeof data.supportEmail === "string" && data.supportEmail.trim()) {
+                runtimeConfig.SUPPORT_EMAIL = data.supportEmail.trim();
+            }
+            if (typeof data.supportWhatsappNumber === "string" && data.supportWhatsappNumber.trim()) {
+                let digits = data.supportWhatsappNumber.replace(/\D/g, "");
+                if (digits.length === 11 && digits.startsWith("0")) digits = "234" + digits.slice(1);
+                runtimeConfig.SUPPORT_WHATSAPP_NUMBER = digits || "2348155887584";
+            } else if (!runtimeConfig.SUPPORT_WHATSAPP_NUMBER) {
+                runtimeConfig.SUPPORT_WHATSAPP_NUMBER = "2348155887584";
             }
         } catch (_err) {
             // Static-only hosting without /api/config leaves existing values intact cleanly.
@@ -486,22 +477,13 @@
                             flowType: "pkce",
                             storage: {
                                 getItem: function(key) {
-                                    try {
-                                        const preferred = shouldRememberAuth() ? localStorage : sessionStorage;
-                                        const fallback = shouldRememberAuth() ? sessionStorage : localStorage;
-                                        return preferred.getItem(key) || fallback.getItem(key);
-                                    } catch (_err) { return null; }
+                                    try { return localStorage.getItem(key); } catch (_err) { return null; }
                                 },
                                 setItem: function(key, value) {
-                                    try {
-                                        const preferred = shouldRememberAuth() ? localStorage : sessionStorage;
-                                        const fallback = shouldRememberAuth() ? sessionStorage : localStorage;
-                                        preferred.setItem(key, value);
-                                        fallback.removeItem(key);
-                                    } catch (_err) { /* storage may be unavailable */ }
+                                    try { localStorage.setItem(key, value); } catch (_err) { /* storage may be unavailable */ }
                                 },
                                 removeItem: function(key) {
-                                    try { localStorage.removeItem(key); sessionStorage.removeItem(key); } catch (_err) { /* ignore */ }
+                                    try { localStorage.removeItem(key); } catch (_err) { /* ignore */ }
                                 },
                             },
                         },
@@ -697,6 +679,24 @@
             }
             return { configured: true, authenticated: false, status: status };
         }
+        try {
+            await assertAccountNotPendingDeletion();
+        } catch (err) {
+            if (err && err.code === "account_deletion_pending") {
+                if (opts.redirect !== false) {
+                    window.location.replace(withQueryParam(loginUrl, "deletion", "pending"));
+                }
+                return {
+                    configured: true,
+                    authenticated: false,
+                    pendingDeletion: true,
+                    referenceCode: err.referenceCode || "",
+                    error: err.message,
+                    status: status,
+                };
+            }
+            // Non-blocking on transient network issues; server routes still enforce 403 ACCOUNT_DELETION_PENDING.
+        }
         return { configured: true, authenticated: true, user: getCurrentUser(), status: status };
     }
 
@@ -711,14 +711,23 @@
             cache: "no-store",
         });
         const result = await response.json().catch(function() { return {}; });
+        if (response.status === 403 && result && result.code === "ACCOUNT_DELETION_PENDING") {
+            try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_err) { /* clear local session below */ }
+            currentSession = null;
+            const pendingError = new Error(result.error || "Your account deletion request is currently being processed. Please contact KOLEVO support if you need assistance.");
+            pendingError.code = "account_deletion_pending";
+            pendingError.referenceCode = result.referenceCode || "";
+            throw pendingError;
+        }
         if (!response.ok) {
             throw new Error(result.error || "Could not verify your account status. Please try again.");
         }
         if (result.pending) {
             try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_err) { /* clear local session below */ }
             currentSession = null;
-            const pendingError = new Error("Awaiting account deletion. Your request is being reviewed. You cannot sign in again until KOLEVO confirms that your account has been deleted.");
+            const pendingError = new Error(result.message || "Your account deletion request is currently being processed. Please contact KOLEVO support if you need assistance.");
             pendingError.code = "account_deletion_pending";
+            pendingError.referenceCode = result.referenceCode || "";
             throw pendingError;
         }
     }
@@ -895,6 +904,7 @@
             client_id: clientId,
             callback: handleGoogleCredentialResponse,
             nonce: pair.hashedNonce,
+            auto_select: false,
             cancel_on_tap_outside: true,
             ux_mode: "popup",
             context: ctx.context || "signin",
@@ -1342,13 +1352,54 @@
 
 
 
+    async function getAccountDeletionStatus() {
+        const token = await getSessionToken();
+        if (!token) return { pending: false, supportEmail: runtimeConfig.SUPPORT_EMAIL || "poakinosho@gmail.com", supportWhatsappNumber: runtimeConfig.SUPPORT_WHATSAPP_NUMBER || "" };
+        const res = await fetch("./api/account/deletion-status", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+            cache: "no-store",
+        });
+        const data = await res.json().catch(function() { return {}; });
+        if (!res.ok) {
+            throw new Error((data && data.error) || "Could not check account deletion status.");
+        }
+        return data;
+    }
+
+    async function requestAccountDeletion(options) {
+        const token = await getSessionToken();
+        if (!token) throw new Error("Sign in required before submitting a deletion request.");
+        const opts = options && typeof options === "object" ? options : {};
+        const channel = String(opts.channel || "email").toLowerCase() === "whatsapp" ? "whatsapp" : "email";
+        const reason = String(opts.reason || "").trim().slice(0, 600);
+        const res = await fetch("./api/account/deletion-request", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: "Bearer " + token,
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ channel: channel, reason: reason }),
+        });
+        const data = await res.json().catch(function() { return {}; });
+        if (!res.ok) {
+            const err = new Error((data && data.error) || "Could not submit account deletion request.");
+            if (data && data.code) err.code = data.code;
+            throw err;
+        }
+        return data;
+    }
+
+    async function deleteAccount() {
+        throw new Error("Immediate account deletion is disabled. Submit a deletion request from Settings so support can verify and process it.");
+    }
+
     // Expose clean Supabase Auth interface on window.KOLEVO_AUTH
     window.KOLEVO_AUTH = {
         config: runtimeConfig,
         init: init,
         getConfigStatus: getConfigStatus,
-        setRememberMe: setRememberMe,
-        getRememberMe: getRememberMe,
         isSupabaseConfigured: isSupabaseConfigured,
         isGoogleConfigured: isGoogleConfigured,
         getGoogleClientId: getGoogleClientId,
@@ -1376,6 +1427,9 @@
         signOut: signOut,
         fetchProfile: fetchProfile,
         syncProfile: syncProfile,
+        getAccountDeletionStatus: getAccountDeletionStatus,
+        requestAccountDeletion: requestAccountDeletion,
+        deleteAccount: deleteAccount,
         formatAuthError: formatAuthError,
         sanitizeImageUrl: sanitizeImageUrl,
     };
@@ -1383,3 +1437,4 @@
     // Prevent unused lint warning for authSubscription lifecycle hook
     void authSubscription;
 })();
+

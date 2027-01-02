@@ -4,9 +4,12 @@
 -- Fresh Database Setup:
 --   Run this script in the Supabase SQL Editor for a new KOLEVO project.
 --
--- Existing Database Migration (from legacy Clerk schema):
---   DO NOT drop public.profiles! Instead, run the non-destructive migration script at:
---   supabase/migrations/20261226_migrate_clerk_to_supabase_auth.sql
+-- Existing Database Migrations (run in order — DO NOT execute automatically):
+--   1. supabase/migrations/20261226_migrate_clerk_to_supabase_auth.sql
+--   2. supabase/migrations/20261227_add_ai_and_workspace_tables.sql
+--   3. supabase/migrations/20261228_storage_files_and_email_logs.sql
+--   4. supabase/migrations/20261230_single_service_profile_and_remove_ai_history.sql
+--   5. supabase/migrations/20270102_account_deletion_requests_and_workspace_alignment.sql
 
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -22,16 +25,13 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Always enforce Row Level Security on user-owned tables
 alter table public.profiles enable row level security;
 alter table public.profiles force row level security;
 
--- Block anonymous (unauthenticated) access completely
 revoke all on public.profiles from anon;
 revoke all on public.profiles from public;
 grant select, insert, update on public.profiles to authenticated;
 
--- Users can read only their own profile (matched via Supabase Auth user ID)
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own"
   on public.profiles
@@ -39,7 +39,6 @@ create policy "profiles_select_own"
   to authenticated
   using (user_id = (select auth.uid()));
 
--- Users can create only their own student profile
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"
   on public.profiles
@@ -47,7 +46,6 @@ create policy "profiles_insert_own"
   to authenticated
   with check (user_id = (select auth.uid()));
 
--- Users can update only their own student profile
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles
@@ -57,7 +55,6 @@ create policy "profiles_update_own"
   with check (user_id = (select auth.uid()));
 
 -- Auto-create a student profile when a new Supabase Auth user signs up.
--- Preserves any existing profile fields if already present.
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -106,7 +103,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_auth_user();
 
--- Each profile stores one service type and its service-specific JSON data.
+-- Each account stores workspace records keyed by (user_id, service).
 create table if not exists public.user_workspaces (
   user_id uuid not null references auth.users (id) on delete cascade,
   service text not null default 'siwes' check (service in ('siwes', 'swep', 'projects')),
@@ -129,7 +126,48 @@ drop policy if exists "user_workspaces_update_own" on public.user_workspaces;
 create policy "user_workspaces_update_own" on public.user_workspaces for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
--- File Metadata, Saved Technical Diagrams, Email Log & Private Storage Buckets
+-- Account Deletion Requests (reviewed workflow — accounts are NOT deleted immediately)
+-- ---------------------------------------------------------------------------
+create table if not exists public.account_deletion_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  user_email text,
+  full_name text,
+  service_type text check (service_type in ('siwes', 'swep', 'projects')),
+  channel text not null check (channel in ('whatsapp', 'email', 'in_app')),
+  reason text,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'completed')),
+  reference_code text not null unique,
+  requested_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by text,
+  resolution_note text,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists account_deletion_requests_user_status_idx
+  on public.account_deletion_requests (user_id, status, requested_at desc);
+
+create unique index if not exists account_deletion_requests_one_pending_idx
+  on public.account_deletion_requests (user_id)
+  where status = 'pending';
+
+alter table public.account_deletion_requests enable row level security;
+alter table public.account_deletion_requests force row level security;
+revoke all on public.account_deletion_requests from anon;
+revoke all on public.account_deletion_requests from public;
+revoke insert, update, delete on public.account_deletion_requests from authenticated;
+grant select on public.account_deletion_requests to authenticated;
+
+drop policy if exists "account_deletion_requests_select_own" on public.account_deletion_requests;
+create policy "account_deletion_requests_select_own"
+  on public.account_deletion_requests
+  for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+-- ---------------------------------------------------------------------------
+-- File Metadata, Saved Technical Diagrams & Private Storage Buckets
 -- ---------------------------------------------------------------------------
 create table if not exists public.workspace_files (
   id uuid primary key default gen_random_uuid(),
@@ -210,8 +248,6 @@ create policy "saved_diagrams_update_own" on public.saved_diagrams for update to
 drop policy if exists "saved_diagrams_delete_own" on public.saved_diagrams;
 create policy "saved_diagrams_delete_own" on public.saved_diagrams for delete to authenticated using (user_id = (select auth.uid()));
 
--- Transactional email delivery is handled by the application provider.
--- No email notification log table is required for the current product scope.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('kolevo-avatars', 'kolevo-avatars', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/gif']),

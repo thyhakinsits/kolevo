@@ -1,60 +1,77 @@
 <!doctype html>
 <html lang="en">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KOLEVO | Your SIWES Workspace</title>
-    <meta name="description" content="KOLEVO helps students manage SIWES industrial training with structured logbooks, evidence, placement records, AI assistance, and report preparation." />
+    <title>KOLEVO | One workspace for SIWES, SWEP, and Project Collaboration</title>
+    <meta
+      name="description"
+      content="KOLEVO helps university students organize SIWES industrial training, SWEP practical work, and Project Collaboration in one calm, modular workspace."
+    />
     <meta property="og:title" content="KOLEVO" />
-    <meta property="og:description" content="A focused academic workspace for SIWES logbooks, evidence, placement records, AI assistance, and reports." />
+    <meta
+      property="og:description"
+      content="A modern academic productivity workspace for SIWES industrial training, SWEP practical logs, and Project Collaboration."
+    />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#2457f5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KOLEVO" />
     <link rel="manifest" href="./manifest.webmanifest" />
-
     <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/favicon-192x192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png" />
     <link rel="shortcut icon" href="./assets/brand/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/brand/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="./css/style.css" />
     <script src="./js/main.js" defer></script>
-</head>
-
-<body>
+  </head>
+  <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
 
     <!-- Top Navigation (Preserved 3-Zone Alignment) -->
     <header class="site-header">
-        <div class="container site-header-inner">
-            <a class="brand" href="./index.html" aria-label="KOLEVO home">
-                <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <div class="container site-header-inner">
+        <a class="brand" href="./index.html" aria-label="KOLEVO home">
+          <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <rect width="32" height="32" rx="9" fill="#181B3A" />
             <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
             <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
             <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
-          </svg> KOLEVO
-            </a>
+          </svg>
+          KOLEVO
+        </a>
 
-            <nav class="site-nav" aria-label="Primary navigation">
-                <a class="nav-link" href="#experience">Experience</a>
-                <a class="nav-link" href="#workflows">Workflows</a>
-                <a class="nav-link" href="#faq">FAQ</a>
-                <a class="nav-link" href="./login.html">Log in</a>
-            </nav>
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="#experience">Experience</a>
+          <a class="nav-link" href="#workflows">Workflows</a>
+          <a class="nav-link" href="#faq">FAQ</a>
+          <a class="nav-link" href="./login.html">Log in</a>
+        </nav>
 
-            <div class="header-actions">
-                <a class="btn btn-primary btn-sm" href="./register.html">Get started</a>
-            </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" id="pwa-install-btn" type="button" hidden>Install app</button>
+          <a class="btn btn-primary btn-sm" href="./register.html">Get started</a>
+        </div>
 
-            <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-nav" aria-expanded="false">
+        <button
+          class="menu-toggle"
+          id="menu-toggle"
+          type="button"
+          aria-label="Open navigation menu"
+          aria-controls="mobile-nav"
+          aria-expanded="false"
+        >
           <span class="menu-toggle-label" data-menu-label>Menu</span>
           <svg data-icon="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -66,55 +83,55 @@
             <line x1="18" y1="6" x2="6" y2="18"></line>
           </svg>
         </button>
-        </div>
+      </div>
     </header>
 
     <!-- Mobile Navigation Drawer -->
     <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
-        <div class="mobile-nav-links">
-            <a class="mobile-nav-link" href="#experience">Experience</a>
-            <a class="mobile-nav-link" href="#workflows">Workflows</a>
-            <a class="mobile-nav-link" href="#faq">FAQ</a>
-            <a class="mobile-nav-link" href="./login.html">Log in</a>
-        </div>
-        <a class="btn btn-primary mobile-nav-cta" href="./register.html">Get started</a>
+      <div class="mobile-nav-links">
+        <a class="mobile-nav-link" href="#experience">Experience</a>
+        <a class="mobile-nav-link" href="#workflows">Workflows</a>
+        <a class="mobile-nav-link" href="#faq">FAQ</a>
+        <a class="mobile-nav-link" href="./login.html">Log in</a>
+      </div>
+      <a class="btn btn-primary mobile-nav-cta" href="./register.html">Get started</a>
     </nav>
 
     <main id="main-content">
-        <!-- Section 1: Hero (Preserved Typography & Layout, Art-Directed Visual, 2 Clear Actions) -->
-        <section class="hero" aria-labelledby="hero-heading">
-            <div class="container hero-grid">
-                <div class="hero-copy">
-                    <h1 class="hero-title" id="hero-heading">
-                        Your Academic Journey, <span class="hero-title-accent">Organised</span> in One Workspace.
-                    </h1>
-                    <p class="hero-lead">
-                        Keep your SIWES placement organised with a structured logbook, evidence library, placement calendar, and AI assistance for your academic report.
-                    </p>
-                    <div class="hero-actions">
-                        <a class="btn btn-accent btn-lg" href="./register.html">
+      <!-- Section 1: Hero (Preserved Typography & Layout, Art-Directed Visual, 2 Clear Actions) -->
+      <section class="hero" aria-labelledby="hero-heading">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <h1 class="hero-title" id="hero-heading">
+              Your Academic Journey, <span class="hero-title-accent">Organised</span> in One Workspace.
+            </h1>
+            <p class="hero-lead">
+              Manage industrial training, SWEP practicals, and project collaboration together with structured logs, evidence, and ready-to-submit reports.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-accent btn-lg" href="./register.html">
                 Start Your Workspace
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                   <polyline points="12 5 19 12 12 19"></polyline>
                 </svg>
               </a>
-                        <a class="btn btn-secondary btn-lg hero-explore-btn" href="#workflows">
+              <a class="btn btn-secondary btn-lg hero-explore-btn" href="#workflows">
                 Explore Workflows
               </a>
-                    </div>
-                    <div class="hero-meta meta-line">
-                        <span>Modular setup</span>
-                        <span class="meta-sep" aria-hidden="true">·</span>
-                        <span>One dedicated SIWES workspace per account</span>
-                        <span class="meta-sep" aria-hidden="true">·</span>
-                        <span>Mobile and desktop ready</span>
-                    </div>
-                </div>
+            </div>
+            <div class="hero-meta meta-line">
+              <span>Modular setup</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>One dedicated workspace per account</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Mobile and desktop ready</span>
+            </div>
+          </div>
 
-                <div class="hero-visual">
-                    <div class="hero-frame">
-                        <svg class="hero-svg" viewBox="0 0 560 420" fill="none" role="img" aria-label="Illustration of the KOLEVO academic workspace showing a weekly logbook, working schedule, voice note recorder, evidence capture, and training progress">
+          <div class="hero-visual">
+            <div class="hero-frame">
+              <svg class="hero-svg" viewBox="0 0 560 420" fill="none" role="img" aria-label="Illustration of the KOLEVO academic workspace showing a weekly logbook, Mon-Fri schedule, voice note recorder, progress ring, and project collaboration tasks">
                 <!-- Soft ambient shapes behind workspace cards -->
                 <circle cx="468" cy="96" r="88" fill="#2457F5" fill-opacity="0.07" />
                 <circle cx="102" cy="340" r="82" fill="#0E9F6E" fill-opacity="0.08" />
@@ -213,10 +230,10 @@
                 <rect x="466" y="152" width="40" height="5" rx="2" fill="#5D6382" fill-opacity="0.5" />
                 <rect x="466" y="166" width="46" height="5" rx="2" fill="#0E9F6E" fill-opacity="0.8" />
 
-                <!-- Floating Evidence Library Card (Bottom Right) -->
+                <!-- Floating Project Collaboration Card (Bottom Right) -->
                 <rect x="318" y="294" width="218" height="102" rx="12" fill="#181B3A" />
-                <text x="338" y="320" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Evidence Library</text>
-                <text x="338" y="336" font-family="DM Sans, sans-serif" font-size="9" fill="#C8CBE0">Photos linked to daily logs</text>
+                <text x="338" y="320" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Project Collaboration</text>
+                <text x="338" y="336" font-family="DM Sans, sans-serif" font-size="9" fill="#C8CBE0">7 of 10 milestones completed</text>
                 <!-- Avatar Stack -->
                 <circle cx="349" cy="366" r="13" fill="#6D42F5" stroke="#181B3A" stroke-width="2" />
                 <text x="349" y="369.5" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="8.5" font-weight="700" fill="#FFFFFF">AB</text>
@@ -235,211 +252,229 @@
                 <text x="88" y="372" font-family="DM Sans, sans-serif" font-size="10" font-weight="700" fill="#181B3A">Evidence &amp; Reports Ready</text>
                 <text x="88" y="385" font-family="DM Sans, sans-serif" font-size="8.5" fill="#5D6382">Photos, notes &amp; chapters synced</text>
               </svg>
-                    </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Institutions Logo Marquee Band -->
+      <section class="marquee-section" aria-labelledby="marquee-heading">
+        <div class="container">
+          <h2 class="marquee-heading" id="marquee-heading">Trusted by 100+ Students</h2>
+        </div>
+        <div class="marquee-viewport">
+          <div class="marquee-track">
+            <div class="marquee-group">
+              <div class="marquee-logo-item" title="University of Ibadan">
+                <img class="marquee-logo-img" src="./assets/images/logos/ui.png" alt="University of Ibadan logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Ibadan</span>
+              </div>
+              <div class="marquee-logo-item marquee-logo-item--wide" title="Ladoke Akintola University of Technology (LAUTECH)">
+                <img class="marquee-logo-img marquee-logo-img--wide" src="./assets/images/logos/lautech.png" alt="Ladoke Akintola University of Technology (LAUTECH) logo" loading="eager" decoding="async" />
+              </div>
+              <div class="marquee-logo-item" title="University of Lagos">
+                <img class="marquee-logo-img" src="./assets/images/logos/unilag.png" alt="University of Lagos logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Lagos</span>
+              </div>
+              <div class="marquee-logo-item" title="Obafemi Awolowo University">
+                <img class="marquee-logo-img" src="./assets/images/logos/oau.png" alt="Obafemi Awolowo University logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Obafemi Awolowo University</span>
+              </div>
+              <div class="marquee-logo-item" title="Lead City University">
+                <img class="marquee-logo-img" src="./assets/images/logos/lcu.png" alt="Lead City University logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Lead City University</span>
+              </div>
+              <div class="marquee-logo-item" title="The Polytechnic Ibadan">
+                <img class="marquee-logo-img" src="./assets/images/logos/polyibadan.png" alt="The Polytechnic Ibadan logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">The Polytechnic Ibadan</span>
+              </div>
+              <div class="marquee-logo-item" title="Federal University of Technology, Akure">
+                <img class="marquee-logo-img" src="./assets/images/logos/futa.png" alt="Federal University of Technology, Akure logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">FUTA, Akure</span>
+              </div>
+              <div class="marquee-logo-item" title="University of Ilorin">
+                <img class="marquee-logo-img" src="./assets/images/logos/unilorin.png" alt="University of Ilorin logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Ilorin</span>
+              </div>
+              <div class="marquee-logo-item" title="Lagos State University">
+                <img class="marquee-logo-img" src="./assets/images/logos/lasu.png" alt="Lagos State University logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Lagos State University</span>
+              </div>
+              <div class="marquee-logo-item" title="SQI College of ICT">
+                <img class="marquee-logo-img" src="./assets/images/logos/sqi.png" alt="SQI College of ICT logo" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">SQI College of ICT</span>
+              </div>
+            </div>
+            <div class="marquee-group" aria-hidden="true">
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/ui.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Ibadan</span>
+              </div>
+              <div class="marquee-logo-item marquee-logo-item--wide">
+                <img class="marquee-logo-img marquee-logo-img--wide" src="./assets/images/logos/lautech.png" alt="" loading="eager" decoding="async" />
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/unilag.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Lagos</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/oau.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Obafemi Awolowo University</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/lcu.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Lead City University</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/polyibadan.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">The Polytechnic Ibadan</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/futa.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">FUTA, Akure</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/unilorin.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">University of Ilorin</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/lasu.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">Lagos State University</span>
+              </div>
+              <div class="marquee-logo-item">
+                <img class="marquee-logo-img" src="./assets/images/logos/sqi.png" alt="" loading="eager" decoding="async" />
+                <span class="marquee-logo-name">SQI College of ICT</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: KOLEVO Value & Product Experience (New Purpose, Sharp Editorial Hierarchy) -->
+      <section class="section section-alt" id="experience" aria-labelledby="experience-heading">
+        <div class="container">
+          <div class="value-split">
+            <div data-reveal>
+              <span class="section-kicker section-kicker--violet">Why KOLEVO feels different</span>
+              <h2 class="section-title" id="experience-heading">
+                Built for how students actually finish demanding terms.
+              </h2>
+              <p class="section-lead">
+                Most academic stress comes from scattered notebooks, missing dates, and messy group chats. KOLEVO replaces that friction with one calm interface that adapts strictly to what you register for.
+              </p>
+
+              <div class="value-pillars">
+                <div class="value-pillar">
+                  <span class="value-pillar-idx">01</span>
+                  <div>
+                    <h3 class="value-pillar-title">Zero clutter from unused programmes</h3>
+                    <p class="value-pillar-desc">
+                      If you only take SIWES, your sidebar shows SIWES. When Project Collaboration starts next term, turn it on without switching apps.
+                    </p>
+                  </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- Institutions Logo Marquee Band -->
-        <section class="marquee-section" aria-labelledby="marquee-heading">
-            <div class="container">
-                <h2 class="marquee-heading" id="marquee-heading">Trusted by 100+ Students</h2>
-            </div>
-            <div class="marquee-viewport">
-                <div class="marquee-track">
-                    <div class="marquee-group">
-                        <div class="marquee-logo-item" title="University of Ibadan">
-                            <img class="marquee-logo-img" src="./assets/images/logos/ui.png" alt="University of Ibadan logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Ibadan</span>
-                        </div>
-                        <div class="marquee-logo-item marquee-logo-item--wide" title="Ladoke Akintola University of Technology (LAUTECH)">
-                            <img class="marquee-logo-img marquee-logo-img--wide" src="./assets/images/logos/lautech.png" alt="Ladoke Akintola University of Technology (LAUTECH) logo" loading="eager" decoding="async" />
-                        </div>
-                        <div class="marquee-logo-item" title="University of Lagos">
-                            <img class="marquee-logo-img" src="./assets/images/logos/unilag.png" alt="University of Lagos logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Lagos</span>
-                        </div>
-                        <div class="marquee-logo-item" title="Obafemi Awolowo University">
-                            <img class="marquee-logo-img" src="./assets/images/logos/oau.png" alt="Obafemi Awolowo University logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Obafemi Awolowo University</span>
-                        </div>
-                        <div class="marquee-logo-item" title="Lead City University">
-                            <img class="marquee-logo-img" src="./assets/images/logos/lcu.png" alt="Lead City University logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Lead City University</span>
-                        </div>
-                        <div class="marquee-logo-item" title="The Polytechnic Ibadan">
-                            <img class="marquee-logo-img" src="./assets/images/logos/polyibadan.png" alt="The Polytechnic Ibadan logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">The Polytechnic Ibadan</span>
-                        </div>
-                        <div class="marquee-logo-item" title="Federal University of Technology, Akure">
-                            <img class="marquee-logo-img" src="./assets/images/logos/futa.png" alt="Federal University of Technology, Akure logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">FUTA, Akure</span>
-                        </div>
-                        <div class="marquee-logo-item" title="University of Ilorin">
-                            <img class="marquee-logo-img" src="./assets/images/logos/unilorin.png" alt="University of Ilorin logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Ilorin</span>
-                        </div>
-                        <div class="marquee-logo-item" title="Lagos State University">
-                            <img class="marquee-logo-img" src="./assets/images/logos/lasu.png" alt="Lagos State University logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Lagos State University</span>
-                        </div>
-                        <div class="marquee-logo-item" title="SQI College of ICT">
-                            <img class="marquee-logo-img" src="./assets/images/logos/sqi.png" alt="SQI College of ICT logo" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">SQI College of ICT</span>
-                        </div>
-                    </div>
-                    <div class="marquee-group" aria-hidden="true">
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/ui.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Ibadan</span>
-                        </div>
-                        <div class="marquee-logo-item marquee-logo-item--wide">
-                            <img class="marquee-logo-img marquee-logo-img--wide" src="./assets/images/logos/lautech.png" alt="" loading="eager" decoding="async" />
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/unilag.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Lagos</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/oau.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Obafemi Awolowo University</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/lcu.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Lead City University</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/polyibadan.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">The Polytechnic Ibadan</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/futa.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">FUTA, Akure</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/unilorin.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">University of Ilorin</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/lasu.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">Lagos State University</span>
-                        </div>
-                        <div class="marquee-logo-item">
-                            <img class="marquee-logo-img" src="./assets/images/logos/sqi.png" alt="" loading="eager" decoding="async" />
-                            <span class="marquee-logo-name">SQI College of ICT</span>
-                        </div>
-                    </div>
+                <div class="value-pillar">
+                  <span class="value-pillar-idx">02</span>
+                  <div>
+                    <h3 class="value-pillar-title">Capture evidence in real time</h3>
+                    <p class="value-pillar-desc">
+                      Save daily notes, voice memos, site photos, and workshop records while details are fresh instead of rebuilding everything before submission.
+                    </p>
+                  </div>
                 </div>
+                <div class="value-pillar">
+                  <span class="value-pillar-idx">03</span>
+                  <div>
+                    <h3 class="value-pillar-title">Clear readiness before supervisor review</h3>
+                    <p class="value-pillar-desc">
+                      Spot incomplete days, pending team tasks, and unfinished report chapters immediately through crisp visual indicators.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
-        </section>
 
-        <!-- Section 2: KOLEVO Value & Product Experience (New Purpose, Sharp Editorial Hierarchy) -->
-        <section class="section section-alt" id="experience" aria-labelledby="experience-heading">
-            <div class="container">
-                <div class="value-split">
-                    <div data-reveal>
-                        <span class="section-kicker section-kicker--violet">Why KOLEVO feels different</span>
-                        <h2 class="section-title" id="experience-heading">
-                            Built for how students actually finish demanding terms.
-                        </h2>
-                        <p class="section-lead">
-                            Most academic stress comes from scattered notebooks, missing dates, and messy group chats. KOLEVO replaces that friction with one calm interface that adapts strictly to what you register for.
-                        </p>
-
-                        <div class="value-pillars">
-                            <div class="value-pillar">
-                                <span class="value-pillar-idx">01</span>
-                                <div>
-                                    <h3 class="value-pillar-title">Zero clutter from unused programmes</h3>
-                                    <p class="value-pillar-desc">
-                                        KOLEVO is currently focused on SIWES. SWEP and Project Collaboration will be introduced in later development phases.
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="value-pillar">
-                                <span class="value-pillar-idx">02</span>
-                                <div>
-                                    <h3 class="value-pillar-title">Capture evidence in real time</h3>
-                                    <p class="value-pillar-desc">
-                                        Save daily notes, voice memos, site photos, and workshop records while details are fresh instead of rebuilding everything before submission.
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="value-pillar">
-                                <span class="value-pillar-idx">03</span>
-                                <div>
-                                    <h3 class="value-pillar-title">Clear readiness before supervisor review</h3>
-                                    <p class="value-pillar-desc">
-                                        Track incomplete logbook days, placement milestones, evidence, and report readiness from one clear dashboard.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Interactive Live Dashboard Experience Preview -->
-                    <div class="preview-shell" data-reveal>
-                        <div class="preview-toolbar">
-                            <span class="preview-caption">Product preview · Interactive sample view</span>
-                            <div class="segmented" role="group" aria-label="Switch preview workflow">
-                                <button class="seg-btn is-active" type="button" data-preview-trigger="siwes" data-workflow="siwes" aria-pressed="true">
+            <!-- Interactive Live Dashboard Experience Preview -->
+            <div class="preview-shell" data-reveal>
+              <div class="preview-toolbar">
+                <span class="preview-caption">Product preview · Interactive sample view</span>
+                <div class="segmented" role="group" aria-label="Switch preview workflow">
+                  <button
+                    class="seg-btn is-active"
+                    type="button"
+                    data-preview-trigger="siwes"
+                    data-workflow="siwes"
+                    aria-pressed="true"
+                  >
                     SIWES
                   </button>
-                                <button class="seg-btn" type="button" disabled aria-disabled="true" title="Coming in a future phase">
-                    SWEP · Later
+                  <button
+                    class="seg-btn"
+                    type="button"
+                    data-preview-trigger="swep"
+                    data-workflow="swep"
+                    aria-pressed="false"
+                  >
+                    SWEP
                   </button>
-                                <button class="seg-btn" type="button" disabled aria-disabled="true" title="Coming in a future phase">
-                    Collaboration · Later
+                  <button
+                    class="seg-btn"
+                    type="button"
+                    data-preview-trigger="projects"
+                    data-workflow="projects"
+                    aria-pressed="false"
+                  >
+                    Collaboration
                   </button>
-                            </div>
-                        </div>
-                        <div class="preview-body" id="workflow-preview-body" aria-live="polite">
-                            <!-- Populated cleanly by js/main.js -->
-                        </div>
-                    </div>
                 </div>
-
-                <div class="value-strip-wrap" data-reveal>
-                    <div class="value-strip-rail" aria-hidden="true">
-                        <span class="value-strip-beam"></span>
-                    </div>
-                    <div class="value-strip">
-                        <div class="value-strip-item">
-                            <span class="value-strip-num tabular" data-count-to="1">1</span>
-                            <span class="value-strip-label">Active Workflow</span>
-                        </div>
-                        <div class="value-strip-item">
-                            <span class="value-strip-num">Any Institution</span>
-                            <span class="value-strip-label">Flexible Institution Support</span>
-                        </div>
-                        <div class="value-strip-item">
-                            <span class="value-strip-num">Day by Day</span>
-                            <span class="value-strip-label">Structured Academic Records</span>
-                        </div>
-                        <div class="value-strip-item">
-                            <span class="value-strip-num">One Workspace</span>
-                            <span class="value-strip-label">A Connected Student Experience</span>
-                        </div>
-                    </div>
-                </div>
+              </div>
+              <div class="preview-body" id="workflow-preview-body" aria-live="polite">
+                <!-- Populated cleanly by js/main.js -->
+              </div>
             </div>
-        </section>
+          </div>
 
-        <!-- Section 3: Dedicated Workflows Section (Distinct Editorial Treatments + Photography) -->
-        <section class="section" id="workflows" aria-labelledby="workflows-heading">
-            <div class="container">
-                <div class="section-header" data-reveal>
-                    <span class="section-kicker">Academic workflows</span>
-                    <h2 class="section-title" id="workflows-heading">
-A focused workspace for your SIWES placement.
-                    </h2>
-                </div>
+          <div class="value-strip-wrap" data-reveal>
+            <div class="value-strip-rail" aria-hidden="true">
+              <span class="value-strip-beam"></span>
+            </div>
+            <div class="value-strip">
+              <div class="value-strip-item">
+                <span class="value-strip-num tabular" data-count-to="3">3</span>
+                <span class="value-strip-label">Academic Workflows</span>
+              </div>
+              <div class="value-strip-item">
+                <span class="value-strip-num">Any Institution</span>
+                <span class="value-strip-label">Flexible Institution Support</span>
+              </div>
+              <div class="value-strip-item">
+                <span class="value-strip-num">Day by Day</span>
+                <span class="value-strip-label">Structured Academic Records</span>
+              </div>
+              <div class="value-strip-item">
+                <span class="value-strip-num">One Workspace</span>
+                <span class="value-strip-label">A Connected Student Experience</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-                <div class="workflows-showcase">
-                    <!-- 01. SIWES / Industrial Training -->
-                    <article class="wf-card wf-card--siwes" data-reveal>
-                        <div class="wf-media">
-                            <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="SIWES weekly logbook, working schedule, and attached voice note diagram">
+      <!-- Section 3: Dedicated Workflows Section (Distinct Editorial Treatments + Photography) -->
+      <section class="section" id="workflows" aria-labelledby="workflows-heading">
+        <div class="container">
+          <div class="section-header" data-reveal>
+            <span class="section-kicker">Academic workflows</span>
+            <h2 class="section-title" id="workflows-heading">
+              Three distinct workspaces, tuned for each requirement.
+            </h2>
+          </div>
+
+          <div class="workflows-showcase">
+            <!-- 01. SIWES / Industrial Training -->
+            <article class="wf-card wf-card--siwes" data-reveal>
+              <div class="wf-media">
+                <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="SIWES weekly logbook, working schedule, and attached voice note diagram">
                   <rect x="12" y="12" width="356" height="212" rx="12" fill="#FFFFFF" stroke="#2457F5" stroke-opacity="0.24" stroke-width="1.5" />
                   <rect x="12" y="12" width="356" height="38" rx="12" fill="#181B3A" />
                   <rect x="12" y="36" width="356" height="14" fill="#181B3A" />
@@ -479,10 +514,10 @@ A focused workspace for your SIWES placement.
                   </g>
                   <rect x="292" y="188" width="44" height="7" rx="3" fill="#6D42F5" opacity="0.45" />
                 </svg>
-                        </div>
-                        <div class="wf-content">
-                            <div class="wf-accent-bar">
-                                <span class="wf-icon-box" aria-hidden="true">
+              </div>
+              <div class="wf-content">
+                <div class="wf-accent-bar">
+                  <span class="wf-icon-box" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="4" y="4" width="16" height="16" rx="2"></rect>
                       <line x1="8" y1="9" x2="16" y2="9"></line>
@@ -490,19 +525,19 @@ A focused workspace for your SIWES placement.
                       <line x1="8" y1="17" x2="12" y2="17"></line>
                     </svg>
                   </span>
-                                <span>1. SIWES / Industrial Training</span>
-                            </div>
-                            <h3 class="wf-title">Log placement work cleanly.</h3>
-                            <p class="wf-desc">
-                                Track placement details, quick daily records, weekly logbooks, voice notes, evidence, and report chapters in order.
-                            </p>
-                        </div>
-                    </article>
+                  <span>1. SIWES / Industrial Training</span>
+                </div>
+                <h3 class="wf-title">Log placement work cleanly.</h3>
+                <p class="wf-desc">
+                  Track placement details, quick daily records, weekly logbooks, voice notes, evidence, and report chapters in order.
+                </p>
+              </div>
+            </article>
 
-                    <!-- 02. SWEP -->
-                    <article class="wf-card wf-card--swep" data-reveal>
-                        <div class="wf-media">
-                            <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="SWEP workshop rotations and station completion checklist illustration">
+            <!-- 02. SWEP -->
+            <article class="wf-card wf-card--swep" data-reveal>
+              <div class="wf-media">
+                <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="SWEP workshop rotations and station completion checklist illustration">
                   <rect x="12" y="12" width="356" height="212" rx="12" fill="#FFFFFF" stroke="#0E9F6E" stroke-opacity="0.26" stroke-width="1.5" />
                   <rect x="28" y="30" width="144" height="11" rx="3" fill="#181B3A" />
                   <rect x="290" y="29" width="60" height="14" rx="4" fill="#E8F8F1" />
@@ -531,27 +566,27 @@ A focused workspace for your SIWES placement.
                     <rect x="316" y="162" width="16" height="30" rx="3" opacity="0.88" />
                   </g>
                 </svg>
-                        </div>
-                        <div class="wf-content">
-                            <div class="wf-accent-bar">
-                                <span class="wf-icon-box" aria-hidden="true">
+              </div>
+              <div class="wf-content">
+                <div class="wf-accent-bar">
+                  <span class="wf-icon-box" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
                     </svg>
                   </span>
-                                <span>2. SWEP · Coming later</span>
-                            </div>
-                            <h3 class="wf-title">SWEP is planned for a later phase.</h3>
-                            <p class="wf-desc">
-                                Workshop rotations and practical records are not available in the current SIWES release.
-                            </p>
-                        </div>
-                    </article>
+                  <span>2. SWEP</span>
+                </div>
+                <h3 class="wf-title">Document workshop rotations.</h3>
+                <p class="wf-desc">
+                  Record bench exercises, practical activities, voice reflections, evidence photos, and reminders across every unit.
+                </p>
+              </div>
+            </article>
 
-                    <!-- 03. Project Collaboration -->
-                    <article class="wf-card wf-card--collab" data-reveal>
-                        <div class="wf-media">
-                            <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="Project Collaboration Kanban task board and team collaboration illustration">
+            <!-- 03. Project Collaboration -->
+            <article class="wf-card wf-card--collab" data-reveal>
+              <div class="wf-media">
+                <svg class="wf-svg" viewBox="0 0 380 236" role="img" aria-label="Project Collaboration Kanban task board and team collaboration illustration">
                   <rect x="12" y="12" width="356" height="212" rx="12" fill="#FFFFFF" stroke="#E5533D" stroke-opacity="0.25" stroke-width="1.5" />
                   <rect x="28" y="28" width="118" height="11" rx="3" fill="#181B3A" />
                   <circle cx="308" cy="34" r="11" fill="#6D42F5" />
@@ -579,10 +614,10 @@ A focused workspace for your SIWES placement.
                   <path d="M268 146l3 3 6-6" fill="none" stroke="#0E9F6E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                   <rect x="282" y="143" width="46" height="6" rx="2" fill="#181B3A" opacity="0.55" />
                 </svg>
-                        </div>
-                        <div class="wf-content">
-                            <div class="wf-accent-bar">
-                                <span class="wf-icon-box" aria-hidden="true">
+              </div>
+              <div class="wf-content">
+                <div class="wf-accent-bar">
+                  <span class="wf-icon-box" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                       <circle cx="9" cy="7" r="4"></circle>
@@ -590,136 +625,136 @@ A focused workspace for your SIWES placement.
                       <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                     </svg>
                   </span>
-                                <span>3. Project Collaboration · Coming later</span>
-                            </div>
-                            <h3 class="wf-title">Project Collaboration is planned.</h3>
-                            <p class="wf-desc">
-                                Shared project workspaces and team coordination will arrive in a future KOLEVO phase.
-                            </p>
-                        </div>
-                    </article>
+                  <span>3. Project Collaboration</span>
                 </div>
-            </div>
-        </section>
+                <h3 class="wf-title">Coordinate teams cleanly.</h3>
+                <p class="wf-desc">
+                  Organize tasks, contributor updates, shared documents, meeting notes, and announcements without messy chats.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
 
-        <!-- Section 4: Compact FAQ -->
-        <section class="section section-alt" id="faq" aria-labelledby="faq-heading">
-            <div class="container faq-layout">
-                <div data-reveal>
-                    <span class="section-kicker section-kicker--coral">Common questions</span>
-                    <h2 class="section-title" id="faq-heading">Quick answers before you start.</h2>
-                </div>
+      <!-- Section 4: Compact FAQ -->
+      <section class="section section-alt" id="faq" aria-labelledby="faq-heading">
+        <div class="container faq-layout">
+          <div data-reveal>
+            <span class="section-kicker section-kicker--coral">Common questions</span>
+            <h2 class="section-title" id="faq-heading">Quick answers before you start.</h2>
+          </div>
 
-                <div class="faq-list" data-reveal>
-                    <div class="faq-item">
-                        <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-1" id="faq-trigger-1">
-                <span>What does KOLEVO support right now?</span>
+          <div class="faq-list" data-reveal>
+            <div class="faq-item">
+              <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-1" id="faq-trigger-1">
+                <span>Can I choose only one workflow like SIWES or SWEP?</span>
                 <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
-                        <div class="faq-panel" id="faq-panel-1" role="region" aria-labelledby="faq-trigger-1" hidden>
-                            KOLEVO is currently focused on SIWES / Industrial Training. SWEP and Project Collaboration are planned for later development phases.
-                        </div>
-                    </div>
+              <div class="faq-panel" id="faq-panel-1" role="region" aria-labelledby="faq-trigger-1" hidden>
+                Yes. Your dashboard only shows the modules you register for, so you never have to scroll past empty sections you do not use.
+              </div>
+            </div>
 
-                    <div class="faq-item">
-                        <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-2" id="faq-trigger-2">
+            <div class="faq-item">
+              <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-2" id="faq-trigger-2">
                 <span>What if my university or polytechnic is not listed?</span>
                 <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
-                        <div class="faq-panel" id="faq-panel-2" role="region" aria-labelledby="faq-trigger-2" hidden>
-                            During academic setup, you can type your institution name directly even if it is not yet in the predefined suggestions list.
-                        </div>
-                    </div>
+              <div class="faq-panel" id="faq-panel-2" role="region" aria-labelledby="faq-trigger-2" hidden>
+                During academic setup, you can type your institution name directly even if it is not yet in the predefined suggestions list.
+              </div>
+            </div>
 
-                    <div class="faq-item">
-                        <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-3" id="faq-trigger-3">
+            <div class="faq-item">
+              <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-3" id="faq-trigger-3">
                 <span>Does KOLEVO work smoothly on phones and laptops?</span>
                 <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
-                        <div class="faq-panel" id="faq-panel-3" role="region" aria-labelledby="faq-trigger-3" hidden>
-                            Yes. The interface is responsive so you can jot down daily entries on your phone after work and review full reports on a larger screen later.
-                        </div>
-                    </div>
+              <div class="faq-panel" id="faq-panel-3" role="region" aria-labelledby="faq-trigger-3" hidden>
+                Yes. The interface is responsive so you can jot down daily entries on your phone after work and review full reports on a larger screen later.
+              </div>
+            </div>
 
-                    <div class="faq-item">
-                        <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-4" id="faq-trigger-4">
+            <div class="faq-item">
+              <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-panel-4" id="faq-trigger-4">
                 <span>Can I use another KOLEVO workflow later in my studies?</span>
                 <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
-                        <div class="faq-panel" id="faq-panel-4" role="region" aria-labelledby="faq-trigger-4" hidden>
-                            Each KOLEVO account is dedicated to one service so your workspace stays focused. To use another service, create a separate account with a different email address.
-                        </div>
-                    </div>
-                </div>
+              <div class="faq-panel" id="faq-panel-4" role="region" aria-labelledby="faq-trigger-4" hidden>
+                Each KOLEVO account is dedicated to one service so your workspace stays focused. To use another service, create a separate account with a different email address.
+              </div>
             </div>
-        </section>
+          </div>
+        </div>
+      </section>
 
-        <!-- Section 5: Final CTA -->
-        <section class="section" aria-labelledby="cta-heading">
-            <div class="container">
-                <div class="cta-banner" data-reveal>
-                    <div>
-                        <h2 class="cta-title" id="cta-heading">Start your academic workspace today.</h2>
-                        <p class="cta-lead">
-                            Set up your SIWES profile and keep your placement details, logbook, evidence, and report preparation organised in one place.
-                        </p>
-                    </div>
-                    <div class="cta-actions">
-                        <a class="btn btn-on-dark btn-lg" href="./register.html">Start Your Workspace</a>
-                    </div>
+      <!-- Section 5: Final CTA -->
+      <section class="section" aria-labelledby="cta-heading">
+        <div class="container">
+          <div class="cta-banner" data-reveal>
+            <div>
+              <h2 class="cta-title" id="cta-heading">Start your academic workspace today.</h2>
+              <p class="cta-lead">
+                Set up your profile, choose your workflow, and keep every log, practical, or Project Collaboration milestone organized in one place.
+              </p>
+            </div>
+            <div class="cta-actions">
+              <a class="btn btn-on-dark btn-lg" href="./register.html">Start Your Workspace</a>
+            </div>
 
-                    <svg class="cta-motif" viewBox="0 0 280 280" fill="none" aria-hidden="true">
+            <svg class="cta-motif" viewBox="0 0 280 280" fill="none" aria-hidden="true">
               <rect x="44" y="96" width="44" height="140" rx="22" fill="#2457F5" />
               <rect x="118" y="42" width="44" height="194" rx="22" fill="#0E9F6E" />
               <rect x="192" y="122" width="44" height="114" rx="22" fill="#E5533D" />
             </svg>
-                </div>
-            </div>
-        </section>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Simple Footer -->
     <footer class="site-footer">
-        <div class="container footer-inner">
-            <div class="footer-top">
-                <a class="brand" href="./index.html" aria-label="KOLEVO home">
-                    <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <div class="container footer-inner">
+        <div class="footer-top">
+          <a class="brand" href="./index.html" aria-label="KOLEVO home">
+            <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <rect width="32" height="32" rx="9" fill="#181B3A" />
               <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
               <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
               <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
-            </svg> KOLEVO
-                </a>
+            </svg>
+            KOLEVO
+          </a>
 
-                <nav class="footer-nav" aria-label="Footer navigation">
-                    <a class="footer-link" href="#experience">Experience</a>
-                    <a class="footer-link" href="#workflows">Workflows</a>
-                    <a class="footer-link" href="#faq">FAQ</a>
-                    <a class="footer-link" href="./login.html">Log in</a>
-                    <a class="footer-link" href="./register.html">Get started</a>
-                </nav>
-            </div>
-
-            <div class="footer-bottom">
-                <p class="footer-support">
-                    Support: <a href="mailto:poakinosho@gmail.com">poakinosho@gmail.com</a>
-                </p>
-                <p class="footer-credit">Built by <strong>THYHAKINS</strong></p>
-            </div>
+          <nav class="footer-nav" aria-label="Footer navigation">
+            <a class="footer-link" href="#experience">Experience</a>
+            <a class="footer-link" href="#workflows">Workflows</a>
+            <a class="footer-link" href="#faq">FAQ</a>
+            <a class="footer-link" href="./login.html">Log in</a>
+            <a class="footer-link" href="./register.html">Get started</a>
+          </nav>
         </div>
-    </footer>
-</body>
 
+        <div class="footer-bottom">
+          <p class="footer-support">
+            Support: <a href="mailto:poakinosho@gmail.com">poakinosho@gmail.com</a>
+          </p>
+          <p class="footer-credit">Built by <strong>THYHAKINS</strong></p>
+        </div>
+      </div>
+    </footer>
+  </body>
 </html>

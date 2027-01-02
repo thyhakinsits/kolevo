@@ -1,5 +1,7 @@
 -- KOLEVO single-service profile model and session-only AI.
+-- Corrected dollar-quoting syntax (`as $$` ... `$$;`) in handle_new_auth_user().
 -- Existing student profile and workspace data are retained. Storage buckets are untouched.
+-- Run manually in the Supabase SQL Editor only if you have not already applied this migration.
 begin;
 
 alter table public.profiles
@@ -58,6 +60,21 @@ begin
   end if;
 end $$;
 
+-- Preserve former institution_type inside service_data before dropping the legacy column.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='institution_type') then
+    execute $copy$
+      update public.profiles
+      set service_data = coalesce(service_data, '{}'::jsonb) ||
+        case when nullif(trim(coalesce(institution_type, '')), '') is not null
+          then jsonb_build_object('institution_type', trim(institution_type))
+          else '{}'::jsonb
+        end
+    $copy$;
+  end if;
+end $$;
+
 update public.profiles
 set service_type = coalesce(service_type, 'siwes'),
     service_data = coalesce(service_data, '{}'::jsonb)
@@ -85,12 +102,13 @@ alter table public.profiles
   drop column if exists service_setup;
 
 -- Keep automatic Supabase Auth profile creation compatible with the final columns.
+-- FIXED: uses valid PostgreSQL dollar-quoting (`as $$` ... `$$;`) instead of single `$`.
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   derived_name text := coalesce(
@@ -118,7 +136,7 @@ begin
   on conflict (user_id) do nothing;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -127,7 +145,7 @@ create trigger on_auth_user_created
 
 drop table if exists public.email_notifications cascade;
 
--- AI messages are never persisted to the database.
+-- AI messages are never persisted to the database when this migration is applied.
 drop table if exists public.ai_messages cascade;
 drop table if exists public.ai_conversations cascade;
 

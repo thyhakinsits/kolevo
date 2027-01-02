@@ -1,19 +1,34 @@
 {
-  "id": "./app.html",
-  "name": "KOLEVO — Your Academic Workspace",
+  "name": "KOLEVO — Academic Training Workspace",
   "short_name": "KOLEVO",
-  "description": "Your focused SIWES workspace for logbooks, evidence, placement records and academic reports.",
+  "description": "Structured workspace for SIWES, SWEP, and final-year academic projects with logbooks, evidence, diagrams, attendance, and KOLEVO AI.",
+  "id": "./app.html",
   "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "any",
-  "background_color": "#f7f9ff",
+  "orientation": "portrait-primary",
   "theme_color": "#2457f5",
+  "background_color": "#f7f9ff",
   "categories": ["education", "productivity"],
   "icons": [
-    { "src": "./assets/brand/favicon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/brand/favicon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "./assets/brand/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+    {
+      "src": "./assets/brand/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/brand/favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/brand/favicon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

@@ -1,25 +1,31 @@
 <!doctype html>
 <html lang="en">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Dashboard | KOLEVO</title>
-    <meta name="description" content="Your KOLEVO SIWES workspace for placement records, logbooks, evidence, and reports." />
+    <meta
+      name="description"
+      content="Your modular KOLEVO student dashboard for SIWES, SWEP, and Project Collaboration."
+    />
     <meta name="theme-color" content="#2457f5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KOLEVO" />
     <link rel="manifest" href="./manifest.webmanifest" />
-
     <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/favicon-192x192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png" />
     <link rel="shortcut icon" href="./assets/brand/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/brand/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="./css/style.css" />
     <link rel="stylesheet" href="./css/app.css" />
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
@@ -27,94 +33,127 @@
     <script src="./js/main.js" defer></script>
     <script src="./js/auth.js" defer></script>
     <script src="./js/app.js" defer></script>
-</head>
-
-<body class="app-body" data-page="dashboard">
+  </head>
+  <body class="app-body" data-page="dashboard">
+    <!-- Branded Launch Splash (dismissed smoothly after auth/workspace ready) -->
+    <div class="kolevo-splash" id="kolevo-splash" role="status" aria-live="polite" aria-label="Loading KOLEVO">
+      <div class="kolevo-splash__inner">
+        <svg class="kolevo-splash__mark" viewBox="0 0 32 32" width="56" height="56" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#181B3A" />
+          <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
+          <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
+          <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
+        </svg>
+        <div class="kolevo-splash__wordmark">KOLEVO</div>
+        <div class="kolevo-splash__bar" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
     <a class="skip-link" href="#app-main">Skip to dashboard content</a>
 
     <!-- Shown while checking Supabase Auth or if Supabase is not yet configured -->
     <div class="auth-gate-screen" id="app-gate">
-        <div class="auth-gate-box" id="auth-checking-state">
-            <span class="br-spinner" aria-hidden="true"></span>
-            <p style="font-size: 0.92rem; color: var(--ink-muted);">Checking your session...</p>
-        </div>
+      <div class="auth-gate-box" id="auth-checking-state">
+        <span class="br-spinner" aria-hidden="true"></span>
+        <p style="font-size: 0.92rem; color: var(--ink-muted);">Checking your session...</p>
+      </div>
 
-        <div class="auth-gate-box" id="auth-gate-content" hidden>
-            <a class="brand" href="./index.html" aria-label="KOLEVO home">
-                <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <div class="auth-gate-box" id="auth-gate-content" hidden>
+        <a class="brand" href="./index.html" aria-label="KOLEVO home">
+          <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <rect width="32" height="32" rx="9" fill="#181B3A" />
             <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
             <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
             <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
-          </svg> KOLEVO
-            </a>
-            <h1 style="font-size: 1.5rem;">Sign in to your workspace</h1>
-            <p id="app-gate-msg" style="font-size: 0.95rem; color: var(--ink-muted); max-width: 38ch;">
-                Sign in with your account to access your dashboard, or explore the local sample workspace while Supabase Auth credentials are being configured.
-            </p>
-            <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; width: 100%; margin-top: 0.5rem;">
-                <a class="btn btn-primary" href="./register.html">Create account</a>
-                <a class="btn btn-secondary" href="./login.html">Log in</a>
-            </div>
-            <button class="auth-link-btn" type="button" id="gate-sample-btn" style="margin-top: 0.25rem;">
+          </svg>
+          KOLEVO
+        </a>
+        <h1 style="font-size: 1.5rem;">Sign in to your workspace</h1>
+        <p id="app-gate-msg" style="font-size: 0.95rem; color: var(--ink-muted); max-width: 38ch;">
+          Sign in with your account to access your dashboard, or explore the local sample workspace while Supabase Auth credentials are being configured.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; width: 100%; margin-top: 0.5rem;">
+          <a class="btn btn-primary" href="./register.html">Create account</a>
+          <a class="btn btn-secondary" href="./login.html">Log in</a>
+        </div>
+        <button class="auth-link-btn" type="button" id="gate-sample-btn" style="margin-top: 0.25rem;">
           Explore sample student workspace
         </button>
-        </div>
+      </div>
     </div>
 
     <!-- Adaptive Workspace Shell -->
     <div class="app-shell" id="app-shell" hidden>
-        <div class="app-backdrop" id="sidebar-backdrop" hidden></div>
+      <div class="app-backdrop" id="sidebar-backdrop" hidden></div>
 
-        <!-- Adaptive Sidebar (populated strictly from selected services) -->
-        <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
-            <div class="sidebar-head">
-                <a class="brand" href="./index.html" aria-label="KOLEVO home">
-                    <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <!-- Adaptive Sidebar (populated strictly from selected services) -->
+      <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
+        <div class="sidebar-head">
+          <a class="brand" href="./index.html" aria-label="KOLEVO home">
+            <svg class="brand-mark-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <rect width="32" height="32" rx="9" fill="#181B3A" />
               <rect x="7" y="9" width="5" height="14" rx="2.5" fill="#2457F5" />
               <rect x="14" y="7" width="5" height="18" rx="2.5" fill="#0E9F6E" />
               <rect x="21" y="11" width="4.5" height="12" rx="2.25" fill="#E5533D" />
-            </svg> KOLEVO
-                </a>
-                <button class="icon-btn sidebar-close-btn" type="button" id="sidebar-close-btn" aria-label="Close navigation menu">
+            </svg>
+            KOLEVO
+          </a>
+          <button
+            class="icon-btn sidebar-close-btn"
+            type="button"
+            id="sidebar-close-btn"
+            aria-label="Close navigation menu"
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="6" y1="6" x2="18" y2="18"></line>
               <line x1="18" y1="6" x2="6" y2="18"></line>
             </svg>
           </button>
-            </div>
+        </div>
 
-            <nav class="sidebar-nav" id="sidebar-nav" aria-label="Module navigation">
-                <!-- Rendered dynamically by js/app.js based on student's selected services -->
-            </nav>
+        <nav class="sidebar-nav" id="sidebar-nav" aria-label="Module navigation">
+          <!-- Rendered dynamically by js/app.js based on student's selected services -->
+        </nav>
 
-            <div class="sidebar-foot" id="sidebar-institution">
-                Local preview workspace
-            </div>
-        </aside>
+        <div class="sidebar-foot" id="sidebar-institution">
+          Local preview workspace
+        </div>
+      </aside>
 
-        <!-- Workspace Content Column -->
-        <div class="app-workspace">
-            <header class="app-topbar">
-                <div class="topbar-left">
-                    <button class="icon-btn sidebar-open-btn" type="button" id="sidebar-open-btn" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false">
+      <!-- Workspace Content Column -->
+      <div class="app-workspace">
+        <header class="app-topbar">
+          <div class="topbar-left">
+            <button
+              class="icon-btn sidebar-open-btn"
+              type="button"
+              id="sidebar-open-btn"
+              aria-label="Open navigation menu"
+              aria-controls="app-sidebar"
+              aria-expanded="false"
+            >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <line x1="4" y1="7" x2="20" y2="7"></line>
                 <line x1="4" y1="12" x2="20" y2="12"></line>
                 <line x1="4" y1="17" x2="20" y2="17"></line>
               </svg>
             </button>
-                    <div class="topbar-crumb" id="topbar-crumb">
-                        <strong>Overview</strong>
-                    </div>
-                </div>
+            <div class="topbar-crumb" id="topbar-crumb">
+              <strong>Overview</strong>
+            </div>
+          </div>
 
-                <div class="topbar-right">
-                    <button class="btn btn-secondary btn-sm" type="button" id="topbar-quick-action" hidden></button>
+          <div class="topbar-right">
+            <button class="btn btn-secondary btn-sm" type="button" id="topbar-quick-action" hidden></button>
 
-                    <div class="account-menu">
-                        <button class="account-trigger" type="button" id="account-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="account-dropdown">
+            <div class="account-menu">
+              <button
+                class="account-trigger"
+                type="button"
+                id="account-trigger"
+                aria-expanded="false"
+                aria-haspopup="menu"
+                aria-controls="account-dropdown"
+              >
                 <span class="avatar" id="account-avatar">ST</span>
                 <span class="account-name" id="account-name">Student</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -122,38 +161,37 @@
                 </svg>
               </button>
 
-                        <div class="account-dropdown" id="account-dropdown" role="menu" hidden>
-                            <div class="account-dropdown-head">
-                                <p class="account-dropdown-name" id="dropdown-name">Student</p>
-                                <p class="account-dropdown-email" id="dropdown-email">student@university.edu</p>
-                            </div>
-                            <button class="dropdown-item" type="button" role="menuitem" data-account-nav="academic">
+              <div class="account-dropdown" id="account-dropdown" role="menu" hidden>
+                <div class="account-dropdown-head">
+                  <p class="account-dropdown-name" id="dropdown-name">Student</p>
+                  <p class="account-dropdown-email" id="dropdown-email">student@university.edu</p>
+                </div>
+                <button class="dropdown-item" type="button" role="menuitem" data-account-nav="academic">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
                   Academic Setup
                 </button>
-                            <button class="dropdown-item" type="button" role="menuitem" data-account-nav="placement">
+                <button class="dropdown-item" type="button" role="menuitem" data-account-nav="placement">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                   Placement
                 </button>
-                            <button class="dropdown-item" type="button" role="menuitem" data-account-nav="settings">
+                <button class="dropdown-item" type="button" role="menuitem" data-account-nav="settings">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                   Settings
                 </button>
-                            <div style="height: 1px; background: var(--border-hairline); margin: 0.35rem 0;"></div>
-                            <button class="dropdown-item dropdown-item--danger" type="button" role="menuitem" id="sign-out-btn">
+                <div style="height: 1px; background: var(--border-hairline); margin: 0.35rem 0;"></div>
+                <button class="dropdown-item dropdown-item--danger" type="button" role="menuitem" id="sign-out-btn">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                   Sign Out
                 </button>
-                        </div>
-                    </div>
-                </div>
-            </header>
+              </div>
+            </div>
+          </div>
+        </header>
 
-            <main class="app-main" id="app-main" tabindex="-1">
-                <!-- Dynamic view container rendered cleanly by js/app.js -->
-            </main>
-        </div>
+        <main class="app-main" id="app-main" tabindex="-1">
+          <!-- Dynamic view container rendered cleanly by js/app.js -->
+        </main>
+      </div>
     </div>
-</body>
-
+  </body>
 </html>

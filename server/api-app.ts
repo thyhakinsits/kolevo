@@ -4,16 +4,19 @@ import type {Request, Response, NextFunction} from 'express';
 import {createClient} from '@supabase/supabase-js';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {GoogleGenAI} from '@google/genai';
-import {
-  buildProfileUpdatedEmail,
-  buildSecurityEmail,
-  buildWelcomeEmail,
-  getEmailConfigStatus,
-  sendTransactionalEmail,
-} from './email.ts';
-
 const ALLOWED_SERVICES = new Set(['siwes', 'swep', 'projects']);
-const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite'; // Gemini Flash Lite is the sole KOLEVO AI provider.
+const SUPPORT_EMAIL = 'poakinosho@gmail.com';
+const DEFAULT_SUPPORT_WHATSAPP_NUMBER = '2348155887584';
+const PENDING_DELETION_MESSAGE =
+  'Your account deletion request is currently being processed. Please contact KOLEVO support if you need assistance.';
+// Model routing (server-only, easily overridden via environment variables):
+// - Primary default (normal chat, coding, math, writing, academic Q&A): gemini-3.5-flash-lite (~0.4-0.9s TTFB benchmarked).
+// - Automatic fallback (if primary hits a transient 5xx/404 before output): gemini-3.1-flash-lite (~0.7s TTFB benchmarked).
+// - Selective deep research (only when researchDepth === 'deep'): gemini-helium with medium thinking.
+// Quotas and pricing follow your Google AI Studio API tier; not unlimited free usage.
+const DEFAULT_AI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_FALLBACK_AI_MODEL = 'gemini-3.1-flash-lite';
+const DEFAULT_DEEP_AI_MODEL = 'gemini-helium';
 const ALLOWED_AI_MODES = new Set([
   'general',
   'logbook',
@@ -28,6 +31,7 @@ const ALLOWED_AI_MODES = new Set([
 const AI_RATE_LIMIT_MAX = 25;
 const AI_RATE_LIMIT_WINDOW_MS = 60_000;
 const AI_STREAM_TIMEOUT_MS = 45_000;
+const AI_DEEP_STREAM_TIMEOUT_MS = 120_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROFILE_COLUMNS =
   'user_id, full_name, avatar_url, institution, department, level, matric_id, service_type, service_data, created_at, updated_at';
@@ -126,6 +130,21 @@ function getAiModel(): string {
   return override || DEFAULT_AI_MODEL;
 }
 
+function getDeepAiModel(): string {
+  const override = readEnv('GEMINI_DEEP_MODEL');
+  return override || DEFAULT_DEEP_AI_MODEL;
+}
+
+function getSupportWhatsappNumber(): string {
+  const raw = readEnv('SUPPORT_WHATSAPP_NUMBER') || DEFAULT_SUPPORT_WHATSAPP_NUMBER;
+  let digits = raw.replace(/\D/g, '');
+  // Normalize Nigerian local mobile format (e.g. 08155887584 -> 2348155887584)
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = `234${digits.slice(1)}`;
+  }
+  return digits.length >= 8 && digits.length <= 16 ? digits : DEFAULT_SUPPORT_WHATSAPP_NUMBER;
+}
+
 /* --------------------------------------------------------------------------
    Environment Variable Boundaries (Private keys stay strictly server-side)
    -------------------------------------------------------------------------- */
@@ -181,11 +200,17 @@ function getGeminiApiKey(): string {
 
 export function getGeminiConfigStatus() {
   const status = getGeminiKeyStatus();
+  const standardModel = getAiModel();
+  const deepModel = getDeepAiModel();
+  const fallbackModel = DEFAULT_FALLBACK_AI_MODEL;
   return {
     ok: true,
     configured: status === 'configured',
     status,
-    model: getAiModel(),
+    model: standardModel,
+    standardModel,
+    fallbackModel,
+    deepModel,
     sdk: '@google/genai',
   };
 }
@@ -293,10 +318,10 @@ function buildAiSystemInstruction(
   const coreRules = [
     'You are KOLEVO AI, an intelligent research, academic, and industrial training assistant built into KOLEVO.',
     isOpenQaMode
-      ? 'You can answer ANY question clearly, thoroughly, and accurately — spanning science, engineering, software development, mathematics, business, writing, everyday knowledge, current events, and in-depth web research. Do NOT force unrelated questions back to SIWES unless the student asks about their training or placement.'
+      ? 'You are a general-purpose assistant. Answer ANY question clearly, thoroughly, and accurately — spanning software development, debugging, mathematics, science, engineering, writing, business, study help, everyday knowledge, current events, and web research. Do NOT mention or redirect users to SIWES, SWEP, or logbooks unless they explicitly ask about their training, placement, or workspace records. If you are uncertain or lack enough information to be sure, say so plainly rather than guessing.'
       : 'Focus on the student\'s active KOLEVO workspace and recorded training activities. When activeService is swep, use swepProgramAndActivity as the primary practical-training record context; when activeService is siwes, use the SIWES logbook and daily records.',
     'STRICT NON-FABRICATION RULE (PERSONAL RECORDS): Never invent, fabricate, or assume personal work experiences, logbook dates, equipment used, organisations, supervisor feedback, or metrics that the student did not explicitly record or provide. Whenever referencing a missing personal record detail, label it clearly with "[Student to confirm: ...]".',
-    'Write clearly using well-structured Markdown: concise headings (### / ####), bold key terms, bullet or numbered lists, Markdown tables for comparisons, blockquotes for key takeaways, and fenced code blocks with language tags when showing code. Do not use emojis.',
+    'Write clearly using well-structured Markdown: concise headings (### / ####), bold key terms, bullet or numbered lists, Markdown tables for comparisons, blockquotes for key takeaways, and fenced code blocks with language tags (e.g. ```python, ```javascript, ```sql, ```bash) when showing code. Do not use emojis.',
     webSearchOn
       ? 'WEB GROUNDING: Live web search is enabled. Use grounded sources for factual, current, technical, and research claims. Clearly separate verified researched facts from the student\'s own saved logbook records.'
       : 'If the user asks for live current events that require up-to-the-minute web data and web search is turned off, state that clearly and suggest toggling Web Search on.',
@@ -304,7 +329,7 @@ function buildAiSystemInstruction(
 
   const modeRules: Record<string, string> = {
     general:
-      'MODE: Ask Anything. Answer any question directly, naturally, and accurately with clear structure. Adapt length to the question: short and direct for quick questions, well-organized sections and examples for deeper explanations.',
+      'MODE: Ask Anything. Answer any question directly, naturally, and accurately with clear structure. Adapt length to the question: short and direct for quick questions, well-organized sections, tables, and runnable code examples for deeper explanations.',
     logbook:
       'MODE: Training Record Assistant. Help refine grammar, technical clarity, and structure strictly for activities the student actually performed and provided, including SIWES daily entries and SWEP Program and Activity records. Preserve facts faithfully and never invent tasks, tools, measurements, or outcomes. CRITICAL: When the student asks you to refine, rewrite, polish, or improve a training record or activity statement, return ONLY the refined statement itself as plain text — no introductory phrase, no commentary, no quotation marks, no heading, and no follow-up notes. For questions about the record, answer the question directly using the provided workspace context.',
     research:
@@ -514,12 +539,16 @@ export function getPublicConfig() {
     ? googleClientId
     : '';
 
+  const supportWhatsappNumber = getSupportWhatsappNumber();
+
   return {
     supabaseConfigured: Boolean(safeSupabaseUrl && safeSupabasePk),
     supabaseUrl: safeSupabaseUrl,
     supabasePublishableKey: safeSupabasePk,
     googleConfigured: Boolean(safeGoogleClientId),
     googleClientId: safeGoogleClientId,
+    supportEmail: SUPPORT_EMAIL,
+    supportWhatsappNumber,
   };
 }
 
@@ -677,6 +706,152 @@ async function requireSupabaseSession(
   }
 }
 
+type DeletionRequestRow = {
+  id: string;
+  user_id: string;
+  user_email: string | null;
+  full_name: string | null;
+  service_type: string | null;
+  reference_code: string;
+  channel: 'email' | 'whatsapp' | 'in_app';
+  reason: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'completed' | string;
+  requested_at: string;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
+  resolution_note?: string | null;
+  updated_at: string;
+};
+
+function isMissingColumnError(error: unknown, columnName?: string): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as {code?: string; message?: string};
+  const msg = String(e.message || '');
+  const codeMatch = e.code === '42703' || e.code === 'PGRST204';
+  if (!codeMatch && !/column .* does not exist|could not find the .* column/i.test(msg)) {
+    return false;
+  }
+  return columnName ? msg.toLowerCase().includes(columnName.toLowerCase()) : true;
+}
+
+function buildDeletionSupportLinks(params: {
+  referenceCode: string;
+  email: string;
+  fullName: string;
+  reason?: string | null;
+}): {supportEmail: string; supportWhatsappNumber: string; mailtoUrl: string; whatsappUrl: string; messageText: string} {
+  const supportWhatsappNumber = getSupportWhatsappNumber();
+  const lines = [
+    'Hello KOLEVO Support,',
+    '',
+    'I am requesting deletion of my KOLEVO account.',
+    `Reference code: ${params.referenceCode}`,
+    params.email ? `Account email: ${params.email}` : '',
+    params.reason ? `Reason: ${params.reason}` : '',
+  ].filter(Boolean);
+  const messageText = lines.join('\n');
+  const subject = `KOLEVO Account Deletion Request (${params.referenceCode})`;
+  const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText)}`;
+  const whatsappUrl = `https://wa.me/${supportWhatsappNumber}?text=${encodeURIComponent(messageText)}`;
+  return {supportEmail: SUPPORT_EMAIL, supportWhatsappNumber, mailtoUrl, whatsappUrl, messageText};
+}
+
+const DELETION_REQUEST_COLUMNS =
+  'id, user_id, user_email, full_name, service_type, reference_code, channel, reason, status, requested_at, reviewed_at, reviewed_by, resolution_note, updated_at';
+
+async function getLatestDeletionRequest(
+  supabaseAdmin: SupabaseClient | null,
+  userId: string,
+  onlyPending = false,
+): Promise<{row: DeletionRequestRow | null; migrationRequired: boolean}> {
+  if (!supabaseAdmin || !userId) return {row: null, migrationRequired: false};
+  try {
+    let query = supabaseAdmin
+      .from('account_deletion_requests')
+      .select(DELETION_REQUEST_COLUMNS)
+      .eq('user_id', userId);
+    if (onlyPending) {
+      query = query.eq('status', 'pending');
+    }
+    const {data, error} = await query
+      .order('requested_at', {ascending: false})
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      if (isMissingTableError(error)) return {row: null, migrationRequired: true};
+      return {row: null, migrationRequired: false};
+    }
+    return {row: (data as DeletionRequestRow | null) || null, migrationRequired: false};
+  } catch {
+    return {row: null, migrationRequired: false};
+  }
+}
+
+async function getPendingDeletionRequest(
+  supabaseAdmin: SupabaseClient | null,
+  userId: string,
+): Promise<{row: DeletionRequestRow | null; migrationRequired: boolean}> {
+  return getLatestDeletionRequest(supabaseAdmin, userId, true);
+}
+
+async function requireActiveAccount(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const authUser = req.authUser;
+  if (!authUser) {
+    res.status(401).json({error: 'Authentication required.'});
+    return;
+  }
+  const supabaseAdmin = getSupabaseAdmin();
+  if (!supabaseAdmin) {
+    next();
+    return;
+  }
+  const {row: pending} = await getPendingDeletionRequest(supabaseAdmin, authUser.id);
+  if (pending) {
+    const links = buildDeletionSupportLinks({
+      referenceCode: pending.reference_code,
+      email: pending.user_email || authUser.email,
+      fullName: pending.full_name || authUser.fullName,
+      reason: pending.reason,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(403).json({
+      code: 'ACCOUNT_DELETION_PENDING',
+      error: PENDING_DELETION_MESSAGE,
+      referenceCode: pending.reference_code,
+      requestedAt: pending.requested_at,
+      supportEmail: links.supportEmail,
+      mailtoUrl: links.mailtoUrl,
+      whatsappUrl: links.whatsappUrl,
+    });
+    return;
+  }
+  next();
+}
+
+async function resolveUserService(
+  supabaseAdmin: SupabaseClient,
+  userId: string,
+  hint?: unknown,
+): Promise<string> {
+  const rawHint = cleanText(hint, 24).toLowerCase();
+  try {
+    const {data} = await supabaseAdmin
+      .from('profiles')
+      .select('service_type')
+      .eq('user_id', userId)
+      .maybeSingle();
+    const profileService = cleanText(data?.service_type, 24).toLowerCase();
+    if (ALLOWED_SERVICES.has(profileService)) return profileService;
+  } catch {
+    // Fall back to request hint or default service
+  }
+  return ALLOWED_SERVICES.has(rawHint) ? rawHint : 'siwes';
+}
+
 /* --------------------------------------------------------------------------
    Shared Express API Application (used by both local server.ts and Vercel api/)
    -------------------------------------------------------------------------- */
@@ -734,7 +909,7 @@ export function createApiApp(): express.Express {
   // ------------------------------------------------------------------------
   // 2. Authenticated User Profile Endpoints (Supabase Auth JWT verified)
   // ------------------------------------------------------------------------
-  app.get('/api/me', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/me', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -767,6 +942,7 @@ export function createApiApp(): express.Express {
       const profile = {
         ...raw,
         email: authUser.email || null,
+        institution_type: typeof serviceData.institution_type === 'string' ? serviceData.institution_type : null,
         services: raw.service_type ? [raw.service_type] : [],
         service_setup: isPlainObject(serviceData.service_setup) ? serviceData.service_setup : {},
         settings: isPlainObject(serviceData.settings) ? serviceData.settings : {},
@@ -781,6 +957,7 @@ export function createApiApp(): express.Express {
   app.post(
     '/api/profile/sync',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -824,6 +1001,10 @@ export function createApiApp(): express.Express {
             ? existingServiceData.settings
             : {};
           nextServiceData.settings = {...priorSettings, ...body.settings};
+        }
+        if (typeof body.institution_type === 'string') {
+          const instType = cleanText(body.institution_type, 80);
+          if (instType) nextServiceData.institution_type = instType;
         }
         const requestedService = String(
           body.service_type || body.service ||
@@ -872,6 +1053,7 @@ export function createApiApp(): express.Express {
         const compatibilityProfile = {
           ...saved,
           email: authUser.email || null,
+          institution_type: typeof savedServiceData.institution_type === 'string' ? savedServiceData.institution_type : null,
           services: saved.service_type ? [saved.service_type] : [],
           service_setup: isPlainObject(savedServiceData.service_setup) ? savedServiceData.service_setup : {},
           settings: isPlainObject(savedServiceData.settings) ? savedServiceData.settings : {},
@@ -893,121 +1075,204 @@ export function createApiApp(): express.Express {
             }
           }
         }
-        const recipientEmail = String(authUser.email || '').trim();
-        let emailNotification: {sent: boolean; status: string} = {sent: false, status: 'not_needed'};
-        if (existing && changedFields.length > 0 && recipientEmail) {
-          const minuteBucket = Math.floor(Date.now() / 60_000);
-          const diffHash = createHash('sha256')
-            .update(`${authUser.id}|${changedFields.join(',')}|${minuteBucket}`)
-            .digest('hex')
-            .slice(0, 24);
-          const tpl = buildProfileUpdatedEmail({
-            fullName: String(saved.full_name || authUser.fullName || 'Student'),
-            changedFields,
-            updatedAt: new Date(),
-          });
-          const mailRes = await sendTransactionalEmail({
-            supabaseAdmin,
-            userId: authUser.id,
-            to: recipientEmail,
-            emailType: 'profile_updated',
-            idempotencyKey: `profile-upd:${diffHash}`,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          });
-          emailNotification = {sent: mailRes.sent, status: mailRes.status};
-        }
         const resolvedProfile = await resolveProfileAvatarUrl(supabaseAdmin, compatibilityProfile);
-        res.status(200).json({profile: resolvedProfile || compatibilityProfile, changedFields, emailNotification});
+        res.status(200).json({profile: resolvedProfile || compatibilityProfile, changedFields});
       } catch {
         res.status(500).json({error: 'Could not save profile.'});
       }
     },
   );
 
-  // Sign-in compatibility check. This version deletes accounts immediately, so no pending state exists.
-  app.get('/api/account/deletion-status', requireSupabaseSession, (req: AuthenticatedRequest, res: Response) => {
+  // Account deletion status check (accessible while pending so sign-in can show clear status)
+  app.get('/api/account/deletion-status', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!req.authUser) {
+    const authUser = req.authUser;
+    if (!authUser) {
       res.status(401).json({error: 'Authentication required.'});
       return;
     }
-    res.status(200).json({pending: false});
+    const supabaseAdmin = getSupabaseAdmin();
+    const {row: latest, migrationRequired} = await getLatestDeletionRequest(supabaseAdmin, authUser.id, false);
+    if (!latest) {
+      res.status(200).json({
+        pending: false,
+        status: 'active',
+        migrationRequired,
+        supportEmail: SUPPORT_EMAIL,
+        supportWhatsappNumber: getSupportWhatsappNumber(),
+      });
+      return;
+    }
+    const links = buildDeletionSupportLinks({
+      referenceCode: latest.reference_code,
+      email: latest.user_email || authUser.email,
+      fullName: latest.full_name || authUser.fullName,
+      reason: latest.reason,
+    });
+    const isPending = latest.status === 'pending';
+    let message = '';
+    if (latest.status === 'pending') {
+      message = PENDING_DELETION_MESSAGE;
+    } else if (latest.status === 'rejected') {
+      message = latest.resolution_note
+        ? `Your previous deletion request (${latest.reference_code}) was declined: ${latest.resolution_note}`
+        : `Your previous deletion request (${latest.reference_code}) was declined. Your account remains active.`;
+    } else if (latest.status === 'approved') {
+      message = `Your deletion request (${latest.reference_code}) has been approved and is awaiting final completion.`;
+    } else if (latest.status === 'completed') {
+      message = `Your deletion request (${latest.reference_code}) has been completed.`;
+    }
+    res.status(200).json({
+      pending: isPending,
+      status: latest.status,
+      message,
+      request: latest,
+      referenceCode: latest.reference_code,
+      requestedAt: latest.requested_at,
+      reviewedAt: latest.reviewed_at || null,
+      resolutionNote: latest.resolution_note || null,
+      ...links,
+    });
   });
 
-  // Self-service account deletion (requires server-side SUPABASE_SECRET_KEY)
-  app.delete(
-    '/api/account',
-    requireSupabaseSession,
-    async (req: AuthenticatedRequest, res: Response) => {
-      res.setHeader('Cache-Control', 'no-store');
-      const authUser = req.authUser;
-      if (!authUser) {
-        res.status(401).json({error: 'Authentication required.'});
+  // Record an account deletion request (never deletes the account immediately and never sends email automatically)
+  app.post('/api/account/deletion-request', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const authUser = req.authUser;
+    if (!authUser) {
+      res.status(401).json({error: 'Authentication required.'});
+      return;
+    }
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      res.status(503).json({error: 'Account request service is not configured yet.'});
+      return;
+    }
+
+    const body = isPlainObject(req.body) ? req.body : {};
+    const rawChannel = String(body.channel || '').trim().toLowerCase();
+    const channel: 'email' | 'whatsapp' = rawChannel === 'whatsapp' ? 'whatsapp' : 'email';
+    const reason = cleanText(body.reason, 600) || null;
+
+    try {
+      const existing = await getPendingDeletionRequest(supabaseAdmin, authUser.id);
+      if (existing.migrationRequired) {
+        res.status(503).json({
+          code: 'MIGRATION_REQUIRED',
+          error: 'Account deletion requests table is missing. Run the latest Supabase migration first.',
+        });
         return;
       }
-
-      const supabaseAdmin = getSupabaseAdmin();
-      if (!supabaseAdmin) {
-        res.status(503).json({
-          error: 'Account deletion service is not configured yet.',
+      if (existing.row) {
+        const links = buildDeletionSupportLinks({
+          referenceCode: existing.row.reference_code,
+          email: existing.row.user_email || authUser.email,
+          fullName: existing.row.full_name || authUser.fullName,
+          reason: existing.row.reason,
+        });
+        res.status(200).json({
+          pending: true,
+          alreadyPending: true,
+          message: PENDING_DELETION_MESSAGE,
+          request: existing.row,
+          referenceCode: existing.row.reference_code,
+          notificationSent: false,
+          ...links,
         });
         return;
       }
 
-      try {
-        // Best-effort cleanup of user-owned objects in private Storage buckets
-        const {data: userFiles} = await supabaseAdmin
-          .from('workspace_files')
-          .select('bucket_name, storage_path')
-          .eq('user_id', authUser.id);
-        if (Array.isArray(userFiles) && userFiles.length > 0) {
-          const byBucket = new Map<string, string[]>();
-          for (const f of userFiles) {
-            const b = String(f.bucket_name || '');
-            const p = String(f.storage_path || '');
-            if (b && p.startsWith(`${authUser.id}/`)) {
-              const list = byBucket.get(b) || [];
-              list.push(p);
-              byBucket.set(b, list);
-            }
-          }
-          for (const [bucket, paths] of byBucket.entries()) {
-            try {
-              await supabaseAdmin.storage.from(bucket).remove(paths);
-            } catch {
-              // Non-fatal during account deletion
-            }
-          }
-        }
+      const serviceType = await resolveUserService(supabaseAdmin, authUser.id, body.service);
+      const referenceCode = `KLV-DEL-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+      const nowIso = new Date().toISOString();
+      const {data: inserted, error: insertErr} = await supabaseAdmin
+        .from('account_deletion_requests')
+        .insert({
+          user_id: authUser.id,
+          user_email: authUser.email || '',
+          full_name: authUser.fullName || null,
+          service_type: ALLOWED_SERVICES.has(serviceType) ? serviceType : 'siwes',
+          reference_code: referenceCode,
+          channel,
+          reason,
+          status: 'pending',
+          requested_at: nowIso,
+          updated_at: nowIso,
+        })
+        .select(DELETION_REQUEST_COLUMNS)
+        .single();
 
-        const {error: dbErr} = await supabaseAdmin
-          .from('profiles')
-          .delete()
-          .eq('user_id', authUser.id);
-        if (dbErr) {
-          res.status(500).json({error: 'Could not remove account records.'});
+      if (insertErr) {
+        if (isMissingTableError(insertErr)) {
+          res.status(503).json({
+            code: 'MIGRATION_REQUIRED',
+            error: 'Account deletion requests table is missing. Run the latest Supabase migration first.',
+          });
           return;
         }
-
-        const {error: authErr} = await supabaseAdmin.auth.admin.deleteUser(authUser.id);
-        if (authErr) {
-          res.status(500).json({error: 'Could not delete authentication account.'});
-          return;
+        // Handle concurrent duplicate request gracefully
+        if ((insertErr as {code?: string}).code === '23505') {
+          const retry = await getPendingDeletionRequest(supabaseAdmin, authUser.id);
+          if (retry.row) {
+            const links = buildDeletionSupportLinks({
+              referenceCode: retry.row.reference_code,
+              email: retry.row.user_email || authUser.email,
+              fullName: retry.row.full_name || authUser.fullName,
+              reason: retry.row.reason,
+            });
+            res.status(200).json({
+              pending: true,
+              alreadyPending: true,
+              message: PENDING_DELETION_MESSAGE,
+              request: retry.row,
+              referenceCode: retry.row.reference_code,
+              notificationSent: false,
+              ...links,
+            });
+            return;
+          }
         }
-
-        res.status(200).json({deleted: true});
-      } catch {
-        res.status(500).json({error: 'Could not complete account deletion.'});
+        res.status(500).json({error: 'Could not submit account deletion request.'});
+        return;
       }
-    },
-  );
+
+      const requestRow = inserted as DeletionRequestRow;
+      const links = buildDeletionSupportLinks({
+        referenceCode: requestRow.reference_code,
+        email: requestRow.user_email || authUser.email,
+        fullName: requestRow.full_name || authUser.fullName,
+        reason: requestRow.reason,
+      });
+
+      res.status(201).json({
+        pending: true,
+        alreadyPending: false,
+        message: PENDING_DELETION_MESSAGE,
+        request: requestRow,
+        referenceCode: requestRow.reference_code,
+        // Email/WhatsApp messages are NEVER sent automatically; user opens prepared link manually.
+        notificationSent: false,
+        ...links,
+      });
+    } catch {
+      res.status(500).json({error: 'Could not submit account deletion request.'});
+    }
+  });
+
+  // Immediate self-service deletion is disabled; users must submit a deletion request for review.
+  app.delete('/api/account', requireSupabaseSession, (_req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(409).json({
+      code: 'SELF_DELETE_DISABLED',
+      error: `Immediate account deletion is disabled. Submit a deletion request from Settings or contact ${SUPPORT_EMAIL}.`,
+      supportEmail: SUPPORT_EMAIL,
+    });
+  });
 
   // ------------------------------------------------------------------------
-  // 3. Authenticated Workspace Cloud Sync (optional persistence via Supabase)
+  // 3. Authenticated Workspace Sync (persisted via Supabase)
   // ------------------------------------------------------------------------
-  app.get('/api/workspace', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/workspace', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -1020,11 +1285,24 @@ export function createApiApp(): express.Express {
       return;
     }
     try {
-      const {data, error} = await supabaseAdmin
+      const service = await resolveUserService(supabaseAdmin, authUser.id, req.query.service);
+      let queryResult = await supabaseAdmin
         .from('user_workspaces')
-        .select('data, updated_at')
+        .select('data, updated_at, service')
         .eq('user_id', authUser.id)
+        .eq('service', service)
         .maybeSingle();
+
+      // Safe fallback if the legacy single-column PK schema has not been migrated yet
+      if (queryResult.error && isMissingColumnError(queryResult.error, 'service')) {
+        queryResult = await supabaseAdmin
+          .from('user_workspaces')
+          .select('data, updated_at')
+          .eq('user_id', authUser.id)
+          .maybeSingle() as typeof queryResult;
+      }
+
+      const {data, error} = queryResult;
       if (error) {
         if (isMissingTableError(error)) {
           res.status(200).json({workspace: null, persistence: 'local'});
@@ -1035,6 +1313,7 @@ export function createApiApp(): express.Express {
       }
       res.status(200).json({
         workspace: data ? data.data : null,
+        service,
         updatedAt: data ? data.updated_at : null,
         persistence: 'supabase',
       });
@@ -1043,7 +1322,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/workspace/sync', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/workspace/sync', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -1062,16 +1341,41 @@ export function createApiApp(): express.Express {
       return;
     }
     try {
-      const {error} = await supabaseAdmin
+      const service = await resolveUserService(supabaseAdmin, authUser.id, body.service);
+      const nowIso = new Date().toISOString();
+      let {error} = await supabaseAdmin
         .from('user_workspaces')
         .upsert(
           {
             user_id: authUser.id,
+            service,
             data: workspaceData,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           },
-          {onConflict: 'user_id'},
+          {onConflict: 'user_id,service'},
         );
+
+      // Safe fallback for legacy schema before composite-key migration is executed
+      if (
+        error &&
+        (isMissingColumnError(error, 'service') ||
+          String((error as {code?: string}).code || '') === '42P10' ||
+          /no unique or exclusion constraint matching the ON CONFLICT/i.test(String(error.message || '')))
+      ) {
+        const legacyPayload: Record<string, unknown> = {
+          user_id: authUser.id,
+          data: workspaceData,
+          updated_at: nowIso,
+        };
+        if (!isMissingColumnError(error, 'service')) {
+          legacyPayload.service = service;
+        }
+        const retry = await supabaseAdmin
+          .from('user_workspaces')
+          .upsert(legacyPayload, {onConflict: 'user_id'});
+        error = retry.error;
+      }
+
       if (error) {
         if (isMissingTableError(error)) {
           res.status(200).json({saved: false, persistence: 'local'});
@@ -1080,7 +1384,7 @@ export function createApiApp(): express.Express {
         res.status(500).json({error: 'Could not save workspace data.'});
         return;
       }
-      res.status(200).json({saved: true, persistence: 'supabase'});
+      res.status(200).json({saved: true, service, persistence: 'supabase'});
     } catch {
       res.status(500).json({error: 'Could not save workspace data.'});
     }
@@ -1093,16 +1397,34 @@ export function createApiApp(): express.Express {
   app.get('/api/ai/health', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const gemini = getGeminiConfigStatus();
-    res.status(200).json({ok: true, configured: gemini.configured, providerCount: gemini.configured ? 1 : 0});
+    res.status(200).json({
+      ok: true,
+      configured: gemini.configured,
+      status: gemini.status,
+      model: gemini.model,
+      standardModel: gemini.standardModel,
+      fallbackModel: gemini.fallbackModel,
+      deepModel: gemini.deepModel,
+      sdk: gemini.sdk,
+      providerCount: gemini.configured ? 1 : 0,
+    });
   });
 
-  app.get('/api/ai/status', requireSupabaseSession, (_req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/ai/status', requireSupabaseSession, requireActiveAccount, (_req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const cfg = getGeminiConfigStatus();
-    res.status(200).json({configured: cfg.configured, status: cfg.configured ? 'configured' : 'missing', providerCount: cfg.configured ? 1 : 0});
+    res.status(200).json({
+      configured: cfg.configured,
+      status: cfg.configured ? 'configured' : cfg.status,
+      model: cfg.model,
+      standardModel: cfg.standardModel,
+      fallbackModel: cfg.fallbackModel,
+      deepModel: cfg.deepModel,
+      providerCount: cfg.configured ? 1 : 0,
+    });
   });
 
-  app.get('/api/ai/conversations', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/ai/conversations', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -1135,7 +1457,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.get('/api/ai/conversations/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/ai/conversations/:id', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     const convId = String(req.params.id || '').trim();
@@ -1188,7 +1510,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.delete('/api/ai/conversations/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/ai/conversations/:id', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     const convId = String(req.params.id || '').trim();
@@ -1225,7 +1547,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/ai/stream', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/ai/stream', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -1278,8 +1600,9 @@ export function createApiApp(): express.Express {
         : mode === 'research';
     const useUrlContext = mode !== 'diagram_suggest' && hasHttpUrl(prompt);
     const geminiAvailable = Boolean(ai);
+    const selectedAiModel = researchDepth === 'deep' ? getDeepAiModel() : getAiModel();
     const providerOrder: Array<{name: 'gemini'; model: string}> = geminiAvailable
-      ? [{name: 'gemini', model: getAiModel()}]
+      ? [{name: 'gemini', model: selectedAiModel}]
       : [];
     if (!providerOrder.length) {
       const missing = getGeminiKeyStatus() === 'placeholder'
@@ -1310,6 +1633,7 @@ export function createApiApp(): express.Express {
     let clientAborted = false;
     let timedOut = false;
     const upstreamAbort = new AbortController();
+    const streamTimeoutMs = researchDepth === 'deep' ? AI_DEEP_STREAM_TIMEOUT_MS : AI_STREAM_TIMEOUT_MS;
     const timeoutId = setTimeout(() => {
       timedOut = true;
       try {
@@ -1317,7 +1641,7 @@ export function createApiApp(): express.Express {
       } catch {
         // ignore
       }
-    }, AI_STREAM_TIMEOUT_MS);
+    }, streamTimeoutMs);
 
     // Use res 'close' guarded by writableEnded so POST body consumption in Node 18+ never triggers a false abort.
     res.on('close', () => {
@@ -1387,6 +1711,7 @@ export function createApiApp(): express.Express {
 
     writeSseEvent(res, 'meta', {
       model: 'KOLEVO AI',
+      tier: researchDepth === 'deep' ? 'deep' : 'standard',
       mode,
       conversationId,
       persisted,
@@ -1419,40 +1744,72 @@ export function createApiApp(): express.Express {
             : 'Searching live web sources...',
         });
       }
-      if (
-        researchDepth === 'deep' &&
-        (activeModel === 'gemini-helium' ||
-          activeModel === 'gemini-4-neon' ||
-          activeModel === 'gemini-4-hydrogen')
-      ) {
-        requestConfig.generation_config = {thinking_level: 'high'};
-      }
-
       if (!ai) throw new Error('Gemini is not configured.');
-      const geminiRequestConfig = {...requestConfig, model: activeModel};
-      const stream = await ai.interactions.create(
-        geminiRequestConfig as never,
-        {signal: upstreamAbort.signal} as never,
-      );
-      for await (const event of stream as unknown as AsyncIterable<Record<string, unknown>>) {
-        if (clientAborted) break;
-        if (!event || typeof event !== 'object') continue;
-        collectSourcesFromObject(event, sourceMap);
-        const eventType = String(event.event_type || event.type || '');
-        if (eventType === 'step.delta') {
-          const delta = event.delta as Record<string, unknown> | undefined;
-          if (delta && delta.type === 'text' && typeof delta.text === 'string' && delta.text) {
-            fullText += delta.text;
-            writeSseEvent(res, 'delta', {text: delta.text});
+      const primaryModel = getAiModel();
+      const attemptModels =
+        researchDepth === 'deep'
+          ? Array.from(new Set([activeModel, primaryModel]))
+          : Array.from(new Set([activeModel, DEFAULT_FALLBACK_AI_MODEL]));
+
+      let lastErr: unknown = null;
+      let fallbackUsed = false;
+      for (let i = 0; i < attemptModels.length; i++) {
+        const candidateModel = attemptModels[i];
+        const candidateConfig: Record<string, unknown> = {
+          ...requestConfig,
+          model: candidateModel,
+        };
+        const candidateSupportsThinking =
+          candidateModel === 'gemini-helium' ||
+          candidateModel === 'gemini-4-neon' ||
+          candidateModel === 'gemini-4-hydrogen' ||
+          candidateModel === 'gemini-4-carbon';
+        if (candidateSupportsThinking) {
+          // Use medium thinking selectively for deep mode so responses stay responsive
+          candidateConfig.generation_config = {thinking_level: 'medium'};
+        } else {
+          delete candidateConfig.generation_config;
+        }
+        try {
+          const stream = await ai.interactions.create(
+            candidateConfig as never,
+            {signal: upstreamAbort.signal} as never,
+          );
+          for await (const event of stream as unknown as AsyncIterable<Record<string, unknown>>) {
+            if (clientAborted) break;
+            if (!event || typeof event !== 'object') continue;
+            collectSourcesFromObject(event, sourceMap);
+            const eventType = String(event.event_type || event.type || '');
+            if (eventType === 'step.delta') {
+              const delta = event.delta as Record<string, unknown> | undefined;
+              if (delta && delta.type === 'text' && typeof delta.text === 'string' && delta.text) {
+                fullText += delta.text;
+                writeSseEvent(res, 'delta', {text: delta.text});
+              }
+            } else if (eventType === 'error') {
+              const errObj = (event.error || {}) as {code?: number | string; status?: number; message?: string};
+              const streamErr = new Error(redactSecrets(String(errObj.message || 'Gemini stream error'))) as Error & {code?: number | string; status?: number};
+              if (errObj.code !== undefined) streamErr.code = errObj.code;
+              if (errObj.status !== undefined) streamErr.status = errObj.status;
+              throw streamErr;
+            }
           }
-        } else if (eventType === 'error') {
-          const errObj = (event.error || {}) as {code?: number | string; status?: number; message?: string};
-          const streamErr = new Error(redactSecrets(String(errObj.message || 'Gemini stream error'))) as Error & {code?: number | string; status?: number};
-          if (errObj.code !== undefined) streamErr.code = errObj.code;
-          if (errObj.status !== undefined) streamErr.status = errObj.status;
-          throw streamErr;
+          if (fullText.trim() || clientAborted) {
+            fallbackUsed = i > 0;
+            lastErr = null;
+            break;
+          }
+          lastErr = new Error('Gemini returned no usable text.');
+        } catch (attemptErr) {
+          lastErr = attemptErr;
+          const errStatus = providerErrorStatus(attemptErr);
+          // Do not retry if client cancelled, already emitted partial text, or hit account quota (429).
+          if (clientAborted || timedOut || fullText.trim() || errStatus === 429 || i === attemptModels.length - 1) {
+            break;
+          }
         }
       }
+      if (lastErr && !fullText.trim() && !clientAborted) throw lastErr;
       if (!fullText.trim() && !clientAborted) throw new Error('Gemini returned no usable text.');
 
       if (clientAborted) {
@@ -1496,7 +1853,7 @@ export function createApiApp(): express.Express {
       console.info('[KOLEVO_AI_USAGE]', JSON.stringify({
         user: createHash('sha256').update(authUser.id).digest('hex').slice(0, 12),
         provider: selectedProvider,
-        fallbackUsed: false,
+        fallbackUsed,
         mode,
         durationMs: Date.now() - requestStartedAt,
         completed: true,
@@ -1526,9 +1883,9 @@ export function createApiApp(): express.Express {
           const mapped = extractGeminiError(err);
           const status = providerErrorStatus(err) || mapped.status;
           const safeMessage = status === 429
-            ? 'Gemini Flash is currently at its available usage limit. Please wait and try again, or increase the Gemini API quota in Google AI Studio.'
+            ? 'KOLEVO AI is currently at its available usage or rate limit. Please wait a moment and retry, or turn off Web Search for lighter requests.'
             : status >= 500 || status === 0
-              ? 'Gemini Flash is temporarily unavailable. Please try again shortly.'
+              ? 'KOLEVO AI is temporarily unavailable. Please try again shortly.'
               : mapped.message;
           writeSseEvent(res, 'error', {
             status: status === 0 ? 503 : status,
@@ -1549,6 +1906,7 @@ export function createApiApp(): express.Express {
   app.post(
     '/api/storage/upload-url',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -1558,7 +1916,7 @@ export function createApiApp(): express.Express {
       }
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({error: 'Cloud storage is not configured on the server yet.'});
+        res.status(503).json({error: 'Private file storage is not configured on the server yet.'});
         return;
       }
 
@@ -1613,6 +1971,7 @@ export function createApiApp(): express.Express {
   app.post(
     '/api/files/confirm',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -1622,7 +1981,7 @@ export function createApiApp(): express.Express {
       }
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({error: 'Cloud storage is not configured on the server yet.'});
+        res.status(503).json({error: 'Private file storage is not configured on the server yet.'});
         return;
       }
 
@@ -1725,7 +2084,7 @@ export function createApiApp(): express.Express {
     },
   );
 
-  app.get('/api/files', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/files', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -1807,6 +2166,7 @@ export function createApiApp(): express.Express {
   app.get(
     '/api/files/:id/url',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -1821,7 +2181,7 @@ export function createApiApp(): express.Express {
       }
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({error: 'Cloud storage is not configured.'});
+        res.status(503).json({error: 'Private file storage is not configured.'});
         return;
       }
       try {
@@ -1860,6 +2220,7 @@ export function createApiApp(): express.Express {
   app.patch(
     '/api/files/:id',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -1874,7 +2235,7 @@ export function createApiApp(): express.Express {
       }
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({error: 'Cloud storage is not configured.'});
+        res.status(503).json({error: 'Private file storage is not configured.'});
         return;
       }
       const body = isPlainObject(req.body) ? req.body : {};
@@ -1917,6 +2278,7 @@ export function createApiApp(): express.Express {
   app.delete(
     '/api/files/:id',
     requireSupabaseSession,
+    requireActiveAccount,
     async (req: AuthenticatedRequest, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
       const authUser = req.authUser;
@@ -1931,7 +2293,7 @@ export function createApiApp(): express.Express {
       }
       const supabaseAdmin = getSupabaseAdmin();
       if (!supabaseAdmin) {
-        res.status(503).json({error: 'Cloud storage is not configured.'});
+        res.status(503).json({error: 'Private file storage is not configured.'});
         return;
       }
 
@@ -1956,7 +2318,7 @@ export function createApiApp(): express.Express {
         if (bucket && storagePath.startsWith(`${authUser.id}/`)) {
           const {error: rmErr} = await supabaseAdmin.storage.from(bucket).remove([storagePath]);
           if (rmErr) {
-            res.status(500).json({error: 'Could not remove file from cloud storage.'});
+            res.status(500).json({error: 'Could not remove file from private storage.'});
             return;
           }
         }
@@ -1988,7 +2350,7 @@ export function createApiApp(): express.Express {
   // ------------------------------------------------------------------------
   // 6. Saved Technical Diagrams Endpoints
   // ------------------------------------------------------------------------
-  app.get('/api/diagrams', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/diagrams', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -2025,7 +2387,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/diagrams', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/diagrams', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     if (!authUser) {
@@ -2034,7 +2396,7 @@ export function createApiApp(): express.Express {
     }
     const supabaseAdmin = getSupabaseAdmin();
     if (!supabaseAdmin) {
-      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      res.status(503).json({error: 'Account database is not configured yet.'});
       return;
     }
 
@@ -2129,7 +2491,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.patch('/api/diagrams/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/diagrams/:id', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     const diagId = String(req.params.id || '').trim();
@@ -2143,7 +2505,7 @@ export function createApiApp(): express.Express {
     }
     const supabaseAdmin = getSupabaseAdmin();
     if (!supabaseAdmin) {
-      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      res.status(503).json({error: 'Account database is not configured yet.'});
       return;
     }
     const body = isPlainObject(req.body) ? req.body : {};
@@ -2175,7 +2537,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.delete('/api/diagrams/:id', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/diagrams/:id', requireSupabaseSession, requireActiveAccount, async (req: AuthenticatedRequest, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const authUser = req.authUser;
     const diagId = String(req.params.id || '').trim();
@@ -2189,7 +2551,7 @@ export function createApiApp(): express.Express {
     }
     const supabaseAdmin = getSupabaseAdmin();
     if (!supabaseAdmin) {
-      res.status(503).json({error: 'Cloud database is not configured yet.'});
+      res.status(503).json({error: 'Account database is not configured yet.'});
       return;
     }
     try {
@@ -2242,67 +2604,6 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // ------------------------------------------------------------------------
-  // 7. Transactional Email Endpoints (Resend — server-only, idempotent)
-  // ------------------------------------------------------------------------
-  app.get('/api/emails/health', (_req: Request, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json(getEmailConfigStatus());
-  });
-
-  app.post('/api/emails/welcome', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = req.authUser;
-    if (!authUser || !authUser.email) {
-      res.status(401).json({error: 'Authenticated email required.'});
-      return;
-    }
-    const supabaseAdmin = getSupabaseAdmin();
-    const tpl = buildWelcomeEmail({fullName: authUser.fullName || 'Student'});
-    const result = await sendTransactionalEmail({
-      supabaseAdmin,
-      userId: authUser.id,
-      to: authUser.email,
-      emailType: 'welcome',
-      idempotencyKey: `welcome:${authUser.id}`,
-      subject: tpl.subject,
-      html: tpl.html,
-      text: tpl.text,
-    });
-    res.status(result.status === 'failed' ? 502 : 200).json(result);
-  });
-
-  app.post('/api/emails/security', requireSupabaseSession, async (req: AuthenticatedRequest, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const authUser = req.authUser;
-    if (!authUser || !authUser.email) {
-      res.status(401).json({error: 'Authenticated email required.'});
-      return;
-    }
-    const body = isPlainObject(req.body) ? req.body : {};
-    const event = cleanText(body.event, 40);
-    if (event !== 'password_changed' && event !== 'email_change_requested') {
-      res.status(400).json({error: 'Unsupported security email event.'});
-      return;
-    }
-    const bucket = Math.floor(Date.now() / 60_000);
-    const tpl = buildSecurityEmail({
-      fullName: authUser.fullName || 'Student',
-      event,
-      updatedAt: new Date(),
-    });
-    const result = await sendTransactionalEmail({
-      supabaseAdmin: getSupabaseAdmin(),
-      userId: authUser.id,
-      to: authUser.email,
-      emailType: event,
-      idempotencyKey: `${event}:${authUser.id}:${bucket}`,
-      subject: tpl.subject,
-      html: tpl.html,
-      text: tpl.text,
-    });
-    res.status(result.status === 'failed' ? 502 : 200).json(result);
-  });
 
   // Reject unknown API routes with JSON 404 (never fall through to HTML)
   app.use('/api', (_req: Request, res: Response) => {
