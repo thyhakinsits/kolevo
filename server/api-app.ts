@@ -1021,13 +1021,14 @@ export function createApiApp(): express.Express {
           return;
         }
         const existingService = String(existing && existing.service_type || '').trim().toLowerCase();
-        if (existingService && requestedService !== existingService) {
-          res.status(409).json({error: 'This email is already registered for another KOLEVO service. Use a different email address to register for another service.'});
-          return;
-        }
+        // The authenticated Supabase user ID is the account identity. If this user
+        // already has a profile, keep its assigned service instead of rejecting a
+        // profile update with a misleading email/service conflict error. This also
+        // allows interrupted email-verification and onboarding flows to resume.
+        const effectiveService = existingService || requestedService;
         const safeRow: Record<string, unknown> = {
           user_id: authUser.id,
-          service_type: existingService || requestedService,
+          service_type: effectiveService,
           service_data: nextServiceData,
           updated_at: new Date().toISOString(),
         };
