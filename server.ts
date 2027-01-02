@@ -19,6 +19,15 @@ async function startServer() {
   // Frontend Serving (Vite middleware in dev, dist/ static files in prod)
   // ------------------------------------------------------------------------
   if (!IS_PROD) {
+    app.get('/__download/kolevo-updated-files.zip', (_req, res) => {
+      const zipPath = path.resolve(__dirname, 'kolevo-updated-files.zip');
+      if (fs.existsSync(zipPath)) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.download(zipPath, 'kolevo-updated-files.zip');
+        return;
+      }
+      res.status(404).json({error: 'Updated files archive not found.'});
+    });
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {middlewareMode: true},

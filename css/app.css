@@ -9014,8 +9014,8 @@ body[data-active-service="swep"] .ai-workspace .ai-retry-btn {
 .swep-week-record { overflow:hidden; border:1px solid var(--border-hairline); border-radius:var(--radius-md); background:var(--bg-surface); }
 .swep-week-summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.1rem; cursor:pointer; list-style:none; }
 .swep-week-summary::-webkit-details-marker { display:none; }
-.swep-week-summary::after { content:"＋"; color:#087f5b; font-size:1.25rem; font-weight:700; }
-.swep-week-record[open] .swep-week-summary::after { content:"−"; }
+.swep-week-summary::after { content:"⌄"; color:#087f5b; font-size:1.35rem; font-weight:700; transition:transform .18s ease; }
+.swep-week-record[open] .swep-week-summary::after { transform:rotate(180deg); }
 .swep-week-summary-main { display:grid; gap:.3rem; min-width:0; }
 .swep-week-summary-main strong { color:var(--ink-indigo); font-size:.96rem; }
 .swep-week-summary-main span { color:var(--ink-muted); font-size:.82rem; }
@@ -9474,12 +9474,8 @@ body[data-active-service="swep"] .swep-equipment-inline .kv-card-body { display:
     border: 1px solid rgba(15, 23, 42, 0.12);
     background: #f8fafc;
     color: var(--ink-body, #334155);
-    cursor: pointer;
-    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
-}
-.swep-att-day:hover {
-    border-color: rgba(14, 159, 110, 0.5);
-    transform: translateY(-1px);
+    cursor: default;
+    transition: border-color 0.16s ease, background 0.16s ease;
 }
 .swep-att-day.is-attended {
     background: rgba(14, 159, 110, 0.1);
@@ -9564,3 +9560,22 @@ body[data-active-service="swep"] .swep-equipment-inline .kv-card-body { display:
     margin-top: 0.25rem;
 }
 
+
+/* SWEP weekly record: compact status, day-by-day activity and paired tools/voice note */
+.swep-week-form { display:grid; gap:1rem; }
+.swep-week-form-top { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.2rem 0 .8rem; border-bottom:1px solid var(--border-hairline); }
+.swep-week-form-top > strong { color:var(--ink-indigo); font-size:1.08rem; }
+.swep-form-status { display:inline-flex; align-items:center; gap:.45rem; font-size:.84rem; font-weight:700; }
+.swep-form-status i { width:8px; height:8px; border-radius:50%; background:#d97706; }
+.swep-form-status.is-complete { color:#087f5b; }
+.swep-form-status.is-complete i { background:#0d9b6c; }
+.swep-form-status.is-progress { color:#a16207; }
+.swep-daily-activities { display:grid; gap:.8rem; }
+.swep-daily-field { margin:0; }
+.swep-tools-voice-grid { align-items:start; }
+.swep-tools-voice-grid > .field { min-width:0; }
+.swep-record-day { padding:.45rem 0; border-bottom:1px solid var(--border-hairline); }
+.swep-record-day:last-child { border-bottom:0; }
+.swep-record-day strong { color:var(--ink-indigo); font-size:.86rem; }
+.swep-record-day p { margin:.2rem 0 0; }
+@media (max-width:640px) { .swep-tools-voice-grid { grid-template-columns:1fr; } .swep-location-instructor { grid-template-columns:1fr; } }
