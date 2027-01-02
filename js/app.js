@@ -3438,7 +3438,6 @@
                     accent: "swep",
                     items: [
                         { view: "swep-records", label: "Program and Activities", icon: ICONS.wrench, accent: "swep" },
-                        { view: "swep-attendance", label: "Attendance", icon: ICONS.calendar || ICONS.check, accent: "swep" },
                         { view: "swep-evidence", label: "Evidence", icon: ICONS.image, accent: "swep" },
                     ],
                 });
@@ -5176,6 +5175,9 @@
                     });
                     const completedWeeks = swepRecords.filter(function(g) { return g.status === "Completed"; }).length;
                     const swepAttended = getSwepRecordedAttendance().length;
+                    const plannedWorkingDays = normalizeDays(setup.workingDays).length || 5;
+                    const plannedPlacementDays = Math.max(1, totalWeeks * plannedWorkingDays);
+                    const attendanceRate = Math.min(100, Math.round((swepAttended / plannedPlacementDays) * 100));
                     const progressPct = totalWeeks ? Math.min(100, Math.round((completedWeeks / totalWeeks) * 100)) : 0;
                     const weekCells = [];
                     for (let wn = 1; wn <= totalWeeks; wn++) {
@@ -5188,7 +5190,7 @@
                     const dashOffset = circumference * (1 - progressPct / 100);
                     main.innerHTML = '<div class="view-stage dash-stage swep-dashboard-stage">' +
                         '<header class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(firstNameOther) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-ring-wrap"><div class="swep-progress-ring"><svg viewBox="0 0 48 48" role="img" aria-label="' + progressPct + '% placement completion"><circle class="swep-ring-track" cx="24" cy="24" r="20"></circle><circle class="swep-ring-value" cx="24" cy="24" r="20" style="stroke-dasharray:125.66;stroke-dashoffset:' + dashOffset.toFixed(2) + '"></circle></svg><strong>' + progressPct + '%</strong></div><span>Overall progress</span></div></header>' +
-                        '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span></div><div class="dash-metric"><span class="dash-metric-label">Days attended</span><span class="dash-metric-value">' + swepAttended + '</span></div></section>' +
+                        '<section class="dash-metrics swep-dash-metrics"><div class="dash-metric"><span class="dash-metric-label">Completed weeks</span><span class="dash-metric-value">' + completedWeeks + '<span class="dash-metric-denom"> / ' + totalWeeks + '</span></span></div><div class="dash-metric"><span class="dash-metric-label">Days attended</span><span class="dash-metric-value">' + swepAttended + '</span></div><div class="dash-metric"><span class="dash-metric-label">Attendance rate</span><span class="dash-metric-value">' + attendanceRate + '%</span></div></section>' +
                         '<section class="kv-card swep-placement-progress"><div class="kv-card-head"><div><h2 class="kv-card-title">Placement weeks</h2><p class="kv-card-meta">' + esc(placementLabel) + '</p></div><span class="dash-pct-readout">' + completedWeeks + ' / ' + totalWeeks + '</span></div><div class="kv-card-body"><div class="dash-track" role="progressbar" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="SWEP placement completion"><div class="dash-track-fill swep-dash-track-fill" style="width:' + progressPct + '%"></div></div><div class="dash-week-matrix">' + weekCells.join('') + '</div></div></div></section>' + '</div>';;
                     main.querySelectorAll('[data-go]').forEach(function(b) { b.addEventListener('click', function() { navigate(b.getAttribute('data-go')); }); });
                     main.querySelectorAll('[data-swep-week]').forEach(function(b) { b.addEventListener('click', function() { navigate('swep-records'); }); });
@@ -5948,7 +5950,7 @@
                     "") +
                 '<div class="ai-composer-shell">' +
                 '<form class="ai-composer' + (aiState.streaming ? " is-streaming" : "") + '" id="ai-composer-form">' +
-                '<textarea class="ai-composer-input" id="ai-prompt-input" rows="1" placeholder="' + esc(composerPlaceholder) + '"' + (aiState.streaming ? " disabled" : "") + ' aria-label="Message KOLEVO AI"></textarea>' +
+                '<textarea class="ai-composer-input" id="ai-prompt-input" rows="1"' + (aiState.streaming ? " disabled" : "") + ' aria-label="Message KOLEVO AI"></textarea>' +
                 '<div class="ai-composer-bar">' +
                 '<div class="ai-composer-submit">' +
                 '<span class="ai-composer-hint">' + (aiState.streaming ? "Generating response…" : "Enter to send · Shift+Enter newline") + "</span>" +
@@ -6385,6 +6387,10 @@
             });
 
             const swepUnified = isSiwes ? [] : getSwepUnifiedRecords();
+            const swepAttendedDays = isSiwes ? 0 : getSwepRecordedAttendance().length;
+            const swepSetupForRate = (state.serviceSetup && state.serviceSetup.swep) || {};
+            const swepPlannedDays = Math.max(1, (Number(inferPlacementDurationWeeks(swepSetupForRate)) || 24) * (normalizeDays(swepSetupForRate.workingDays).length || 5));
+            const swepAttendanceRate = Math.min(100, Math.round((swepAttendedDays / swepPlannedDays) * 100));
             const primaryCount = isSiwes ? state.data.siwes.logbook.length : swepUnified.length;
             const donePrimary = isSiwes ?
                 state.data.siwes.logbook.filter(function(x) { return x.status === "Completed"; }).length :
@@ -6417,9 +6423,13 @@
                     '<section class="swep-dashboard-hero"><div class="swep-dashboard-hero-copy"><p class="dash-eyebrow">SWEP Workspace</p><h1 class="dash-title">Welcome back, ' + esc(overviewFirstName) + '.</h1><p class="dash-subtitle">Your practical training workspace at a glance.</p></div><div class="swep-dashboard-hero-actions"><button class="btn btn-primary" type="button" data-go="swep-records">' + ICONS.book + '<span>Program and Activities</span></button><button class="btn btn-secondary" type="button" id="ov-download-pdf">Download PDF</button></div></section>') +
                 '<div class="kpi-grid">' +
                 '<div class="kpi-card ' + (isSiwes ? "kpi-card--blue" : "kpi-card--mint") + '"><span class="kpi-label">' + (isSiwes ? "Logged weeks" : "Program and Activities") + '</span><span class="kpi-value tabular">' + primaryCount + '</span><span class="kpi-meta">' + donePrimary + " completed (" + pct + "%)</span></div>" +
-                '<div class="kpi-card"><span class="kpi-label">' + (isSiwes ? "Daily records" : "Voice notes") + '</span><span class="kpi-value tabular">' + secondaryCount + '</span><span class="kpi-meta">Saved entries</span></div>' +
-                '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>' +
-                '<div class="kpi-card"><span class="kpi-label">Voice notes</span><span class="kpi-value tabular">' + voiceCount + '</span><span class="kpi-meta">Recorded audio</span></div>' +
+                (isSiwes ?
+                    '<div class="kpi-card"><span class="kpi-label">Daily records</span><span class="kpi-value tabular">' + secondaryCount + '</span><span class="kpi-meta">Saved entries</span></div>' +
+                    '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>' +
+                    '<div class="kpi-card"><span class="kpi-label">Voice notes</span><span class="kpi-value tabular">' + voiceCount + '</span><span class="kpi-meta">Recorded audio</span></div>' :
+                    '<div class="kpi-card"><span class="kpi-label">Days attended</span><span class="kpi-value tabular">' + swepAttendedDays + '</span><span class="kpi-meta">From saved daily activities</span></div>' +
+                    '<div class="kpi-card"><span class="kpi-label">Attendance rate</span><span class="kpi-value tabular">' + swepAttendanceRate + '%</span><span class="kpi-meta">Across planned placement days</span></div>' +
+                    '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>') +
                 "</div>" +
                 swepScheduleMarkup +
                 '<div class="overview-focus-grid" style="margin-bottom: 1.25rem;">' +
@@ -8861,10 +8871,12 @@
                 '</div>' +
                 '<div class="field"><span class="field-label">Program and Activities</span><div class="swep-daily-activities">' + dailyFields + '</div></div>' +
                 '<div class="form-grid-2 swep-tools-voice-grid">' +
+                '<div class="swep-week-left-fields">' +
                 '<div class="field"><label class="field-label" for="su-equipment">Equipment/Tools</label><input class="input" id="su-equipment" type="text" value="' + esc(currentEquipment) + '" /></div>' +
+                '<div class="field"><label class="field-label" for="su-understanding">What I Learned</label><input class="input" id="su-understanding" type="text" value="' + esc(currentUnderstanding) + '" /></div>' +
+                '</div>' +
                 '<div class="field"><span class="field-label">Voice Note</span><div class="swep-week-voice-wrap" id="su-week-voice-recorder"></div></div>' +
                 '</div>' +
-                '<div class="field"><label class="field-label" for="su-understanding">What I Learned</label><input class="input" id="su-understanding" type="text" value="' + esc(currentUnderstanding) + '" /></div>' +
                 '<div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;"><button class="btn btn-ai-subtle btn-sm" type="button" id="su-refine-ai">' + ICONS.sparkles + ' Refine with KOLEVO AI</button><button class="btn btn-primary" type="submit">Save record</button></div></form>';
             const modal = openModal({ title: item ? "Edit Week " + assignedWeekNumber + " Record" : "New Week " + assignedWeekNumber + " Record", content: wrap, wide: true });
             const dayFields = Array.from(wrap.querySelectorAll(".su-daily-activity"));
@@ -13049,7 +13061,7 @@
                 case "swep-records":
                     return renderSwepRecords();
                 case "swep-attendance":
-                    return renderSwepAttendance();
+                    return renderDashboard();
                 case "swep-ai":
                     return renderKolevoAI();
                 case "swep-activities":

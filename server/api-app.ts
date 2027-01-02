@@ -444,7 +444,7 @@ function extractGeminiError(err: unknown): {status: number; code: string; messag
       status: 429,
       code: 'GEMINI_QUOTA_EXCEEDED',
       message:
-        'AI quota or rate limit reached right now. Wait a moment and retry, or turn off Web Search for lighter requests.',
+        'KOLEVO AI has temporarily reached its available usage limit. Please try again later.',
     };
   }
   if (numericStatus === 404 || /NOT_FOUND|model.*not found|unsupported model/i.test(haystack)) {
@@ -1803,9 +1803,14 @@ export function createApiApp(): express.Express {
         } catch (attemptErr) {
           lastErr = attemptErr;
           const errStatus = providerErrorStatus(attemptErr);
-          // Do not retry if client cancelled, already emitted partial text, or hit account quota (429).
-          if (clientAborted || timedOut || fullText.trim() || errStatus === 429 || i === attemptModels.length - 1) {
+          // Try the configured alternate model once on a provider quota response.
+          // Remove optional grounding tools on retry so a Search-specific quota does not block a normal answer.
+          if (clientAborted || timedOut || fullText.trim() || i === attemptModels.length - 1) {
             break;
+          }
+          if (errStatus === 429 && i < attemptModels.length - 1) {
+            requestConfig.tools = undefined;
+            continue;
           }
         }
       }
@@ -1877,13 +1882,13 @@ export function createApiApp(): express.Express {
           writeSseEvent(res, 'error', {
             status: 504,
             code: 'GEMINI_TIMEOUT',
-            error: 'KOLEVO AI timed out waiting for the model. Click Retry to try again.',
+            error: 'KOLEVO AI took too long to respond. Please try again.',
           });
         } else {
           const mapped = extractGeminiError(err);
           const status = providerErrorStatus(err) || mapped.status;
           const safeMessage = status === 429
-            ? 'KOLEVO AI is currently at its available usage or rate limit. Please wait a moment and retry, or turn off Web Search for lighter requests.'
+            ? 'KOLEVO AI has temporarily reached its available usage limit. Please try again later.'
             : status >= 500 || status === 0
               ? 'KOLEVO AI is temporarily unavailable. Please try again shortly.'
               : mapped.message;

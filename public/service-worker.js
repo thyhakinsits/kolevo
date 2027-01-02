@@ -1,5 +1,5 @@
 /* KOLEVO Progressive Web App Service Worker */
-const CACHE_NAME = "kolevo-shell-v13";
+const CACHE_NAME = "kolevo-shell-v14";
 const SHELL_FILES = [
   "./",
   "./index.html",

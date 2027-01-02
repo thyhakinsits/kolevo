@@ -586,7 +586,8 @@
 
     function showPwaUpdateNotice(registration) {
         if (registration) activeSwRegistration = registration;
-        if (document.getElementById("pwa-update-notice")) return;
+        if (window.__kolevoUpdateNoticeShown || document.getElementById("pwa-update-notice")) return;
+        window.__kolevoUpdateNoticeShown = true;
         const notice = document.createElement("div");
         notice.id = "pwa-update-notice";
         notice.className = "pwa-update-notice";
@@ -598,6 +599,10 @@
             '<span class="pwa-update-sub">Refresh the application</span>' +
             '</div>';
         document.body.appendChild(notice);
+        // Keep the notice brief and avoid repeatedly covering an open form.
+        window.setTimeout(function() {
+            if (notice.isConnected) notice.remove();
+        }, 3000);
     }
 
     async function promptPwaInstall() {

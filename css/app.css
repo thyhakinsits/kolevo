@@ -9623,3 +9623,28 @@ body[data-active-service="swep"] details:not([open]) > .swep-week-summary .swep-
 .swep-dashboard-day i { width:7px; height:7px; border-radius:50%; background:#0e9f6e; }
 .swep-dashboard-schedule-note { margin:.85rem 0 0; color:var(--ink-muted); font-size:.83rem; line-height:1.55; }
 @media (max-width:640px) { .swep-dashboard-schedule .panel-head { align-items:flex-start; flex-direction:column; } }
+
+
+/* Final SWEP weekly editor alignment and touch-friendly spacing. */
+.swep-week-form .input.su-daily-activity,
+.swep-week-form #su-location,
+.swep-week-form #su-instructor,
+.swep-week-form #su-equipment,
+.swep-week-form #su-understanding {
+  min-height: 44px;
+  padding: .72rem .9rem;
+  border-radius: 10px;
+  line-height: 1.35;
+}
+.swep-week-left-fields { display: grid; gap: .9rem; min-width: 0; }
+.swep-tools-voice-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.swep-week-form .swep-daily-activities { gap: .85rem; }
+.swep-week-form .swep-daily-field { max-width: 100%; }
+@media (max-width: 640px) {
+  .swep-tools-voice-grid { grid-template-columns: minmax(0, 1fr); }
+  .swep-week-left-fields { gap: .85rem; }
+}
+
+.swep-week-form { width: 100%; max-width: 780px; margin-inline: auto; }
+.swep-week-form .swep-daily-activities .input { max-width: 100%; }
+.swep-week-form .modal-footer { width: 100%; }
