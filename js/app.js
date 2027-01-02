@@ -566,11 +566,15 @@
 
     function normalizeDays(days) {
         if (!Array.isArray(days)) return [];
-        return days.map(function(d) {
-            if (FULL_WEEKDAYS.includes(d)) return d;
-            const found = FULL_WEEKDAYS.find(function(full) { return DAY_SHORT_MAP[full] === d; });
-            return found || d;
-        }).filter(function(d) { return FULL_WEEKDAYS.includes(d); });
+        const normalized = days.map(function(value) {
+            const raw = String(value == null ? "" : value).trim();
+            if (!raw) return "";
+            const lower = raw.toLowerCase();
+            return FULL_WEEKDAYS.find(function(full) {
+                return full.toLowerCase() === lower || DAY_SHORT_MAP[full].toLowerCase() === lower || full.slice(0, 3).toLowerCase() === lower;
+            }) || "";
+        }).filter(Boolean);
+        return FULL_WEEKDAYS.filter(function(day) { return normalized.includes(day); });
     }
 
     function getInitials(name) {
@@ -3612,7 +3616,7 @@
                 '<span class="recorder-title">' + esc(opts.title || "Record audio voice note") + '</span>' +
                 '<span class="recorder-status" data-rec-status>' +
                 (supported ?
-                    (authUser ? "Ready · Saved to your KOLEVO account." : "Ready · Stored locally in this browser.") :
+                    "Ready to record." :
                     "Microphone recording is unavailable in this browser.") +
                 "</span>" +
                 "</div>" +
@@ -3684,7 +3688,7 @@
 
                 let cloudFile = null;
                 if (authUser && !state.isSample) {
-                    statusEl.textContent = "Uploading audio to private storage...";
+                    statusEl.textContent = "Uploading...";
                     const upRes = await uploadFileToCloudStorage(
                         blob, {
                             category: "voice_note",
@@ -3696,14 +3700,14 @@
                             durationSec: durationSec,
                         },
                         function(pct) {
-                            statusEl.textContent = "Uploading audio (" + pct + "%)...";
+                            statusEl.textContent = "Uploading...";
                         }
                     );
                     if (upRes.ok && upRes.file) {
                         cloudFile = upRes.file;
                     } else {
-                        statusEl.textContent = "Account storage upload failed: " + (upRes.error || "keeping local backup copy.");
-                        toast(upRes.error || "Could not save audio to your account storage. Keeping local copy in browser.", "error");
+                        statusEl.textContent = "Upload failed. Recording saved locally.";
+                        toast("Upload failed. The recording is saved locally.", "error");
                     }
                 }
 
@@ -3712,7 +3716,7 @@
                     await AudioStore.saveBlob(entryId, blob);
                 } catch (_err) {
                     if (!cloudFile) {
-                        statusEl.textContent = "Could not store recording locally or in your account storage.";
+                        statusEl.textContent = "Could not save recording.";
                         toast("Recording could not be saved.", "error");
                         return;
                     }
@@ -3747,8 +3751,19 @@
                 }
                 writeState(state);
                 scheduleCloudWorkspaceSync();
-                statusEl.textContent = (cloudFile ? "Saved to account storage (" : "Saved locally (") + formatDuration(entry.durationSec) + ").";
-                toast(existingReplace ? "Voice note replaced." : (cloudFile ? "Voice note saved to your account storage." : "Voice note saved locally."), "success");
+                statusEl.textContent = "Saved.";
+                const oldPlayback = container.querySelector(".swep-recorder-playback");
+                if (oldPlayback) oldPlayback.remove();
+                try {
+                    const playback = document.createElement("audio");
+                    playback.className = "swep-recorder-playback";
+                    playback.controls = true;
+                    playback.preload = "metadata";
+                    playback.setAttribute("aria-label", "Play recorded voice note");
+                    playback.src = URL.createObjectURL(blob);
+                    container.appendChild(playback);
+                } catch (_playbackError) { /* The saved recording remains available in Voice Notes. */ }
+                toast(existingReplace ? "Voice note replaced." : "Voice note saved.", "success");
                 if (typeof opts.onSaved === "function") opts.onSaved(entry);
             }
 
@@ -6388,6 +6403,12 @@
             const recentWeeks = isSiwes ?
                 state.data.siwes.logbook.slice().sort(function(a, b) { return (Number(b.week) || 0) - (Number(a.week) || 0); }).slice(0, 3) :
                 swepUnified.slice(0, 3);
+            const swepSetupForDashboard = (state.serviceSetup && state.serviceSetup.swep) || {};
+            const swepDashboardDays = normalizeDays(swepSetupForDashboard.workingDays);
+            const swepScheduleMarkup = !isSiwes ?
+                '<section class="swep-dashboard-schedule panel"><div class="panel-head"><div><h2 class="panel-title">Your training schedule</h2><p class="field-hint">Your selected practical training days</p></div><button class="inline-action" type="button" data-go="swep-records">Open weekly records</button></div>' +
+                '<div class="swep-dashboard-day-list">' + (swepDashboardDays.length ? swepDashboardDays.map(function(day) { return '<span class="swep-dashboard-day"><i aria-hidden="true"></i>' + esc(day) + '</span>'; }).join("") : '<span class="field-hint">No working days selected yet. Update your SWEP placement setup to add your schedule.</span>') + '</div>' +
+                '<p class="swep-dashboard-schedule-note">Record each practical day in your weekly logbook. Attendance updates automatically from your saved daily activities.</p></section>' : "";
 
             main.innerHTML =
                 '<div class="view-stage">' +
@@ -6400,6 +6421,7 @@
                 '<div class="kpi-card"><span class="kpi-label">Evidence items</span><span class="kpi-value tabular">' + evidenceCount + '</span><span class="kpi-meta">Files &amp; photos</span></div>' +
                 '<div class="kpi-card"><span class="kpi-label">Voice notes</span><span class="kpi-value tabular">' + voiceCount + '</span><span class="kpi-meta">Recorded audio</span></div>' +
                 "</div>" +
+                swepScheduleMarkup +
                 '<div class="overview-focus-grid" style="margin-bottom: 1.25rem;">' +
                 '<div class="panel" style="margin-bottom: 0;"><div class="panel-head"><h2 class="panel-title">' + (isSiwes ? "Logbook activity &amp; progress" : "Programme progress") + '</h2><button class="inline-action" type="button" data-go="' + (isSiwes ? "siwes-logbook" : "swep-records") + '">' + (isSiwes ? "Open logbook" : "View records") + "</button></div>" +
                 '<div class="panel-body" style="display: grid; gap: 1rem;">' +
@@ -8758,7 +8780,14 @@
             });
             return Object.keys(grouped).map(function(key) {
                 const group = grouped[key];
-                group.status = group.entries.length && group.entries.every(function(entry) { return String(entry.activity || "").trim().length > 0; }) ? "Completed" : "In progress";
+                const configuredDays = normalizeDays(setup.workingDays);
+                const statusDays = configuredDays.length ? configuredDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+                group.status = group.entries.length && group.entries.every(function(entry) {
+                    if (entry.dailyActivities && typeof entry.dailyActivities === "object") {
+                        return statusDays.every(function(day) { return String(entry.dailyActivities[day] || "").trim().length > 0; });
+                    }
+                    return String(entry.activity || "").trim().length > 0;
+                }) ? "Completed" : "In progress";
                 group.title = group.entries.length + (group.entries.length === 1 ? " record" : " records");
                 return group;
             }).sort(function(a, b) { return String(a.week).localeCompare(String(b.week), undefined, { numeric: true }); });
@@ -8805,35 +8834,39 @@
                 return Math.min(totalWeeks + 1, (usedNums.length ? Math.max.apply(null, usedNums) + 1 : 1));
             })();
             const assignedWeekNumber = item ? Math.max(1, Number(String(item.week).match(/\d+/)?.[0]) || nextWeek) : nextWeek;
-            const workingDays = normalizeDays(swepSetup.workingDays).length ? normalizeDays(swepSetup.workingDays) : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const configuredWorkingDays = normalizeDays(swepSetup.workingDays);
+            const workingDays = (configuredWorkingDays.length ? configuredWorkingDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]).slice();
             const dayOffsets = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
             const monday = getMondayIso(addDaysIso(swepSetup.startDate || todayIso(), (assignedWeekNumber - 1) * 7));
-            const dailyActivities = item && item.dailyActivities ? Object.assign({}, item.dailyActivities) : {};
+            const dailyActivities = {};
+            if (item && item.dailyActivities && typeof item.dailyActivities === "object") {
+                Object.keys(item.dailyActivities).forEach(function(dayKey) {
+                    const normalizedDay = normalizeDays([dayKey])[0];
+                    if (normalizedDay) dailyActivities[normalizedDay] = String(item.dailyActivities[dayKey] || "");
+                });
+            }
             if (item && !item.dailyActivities && String(item.activity || "").trim()) dailyActivities[workingDays[0]] = item.activity;
             const wrap = document.createElement("div");
             const dailyFields = workingDays.map(function(day) {
-                const offset = dayOffsets.indexOf(day);
-                const date = addDaysIso(monday, offset < 0 ? 0 : offset);
-                if ((swepSetup.startDate && date < swepSetup.startDate) || (swepSetup.endDate && date > swepSetup.endDate)) return "";
-                return '<div class="field swep-daily-field"><label class="field-label" for="su-day-' + esc(day.toLowerCase()) + '">' + esc(day) + '</label><textarea class="textarea su-daily-activity" id="su-day-' + esc(day.toLowerCase()) + '" data-swep-day="' + esc(day) + '" rows="3" placeholder="Record the practical activities carried out on ' + esc(day) + '…">' + esc(dailyActivities[day] || "") + '</textarea></div>';
+                return '<div class="field swep-daily-field"><label class="field-label" for="su-day-' + esc(day.toLowerCase()) + '">' + esc(day) + '</label><input class="input su-daily-activity" id="su-day-' + esc(day.toLowerCase()) + '" data-swep-day="' + esc(day) + '" type="text" value="' + esc(dailyActivities[day] || "") + '" /></div>';
             }).join("");
-            const initialHasActivity = workingDays.some(function(day) { return String(dailyActivities[day] || "").trim(); });
-            const statusMarkup = '<span class="swep-form-status ' + (initialHasActivity ? 'is-complete' : 'is-progress') + '" id="su-auto-status"><i aria-hidden="true"></i>' + (initialHasActivity ? 'Completed' : 'In progress') + '</span>';
+            const initialComplete = workingDays.length > 0 && workingDays.every(function(day) { return String(dailyActivities[day] || "").trim(); });
+            const statusMarkup = '<span class="swep-form-status ' + (initialComplete ? 'is-complete' : 'is-progress') + '" id="su-auto-status"><i aria-hidden="true"></i>' + (initialComplete ? 'Completed' : 'In progress') + '</span>';
             wrap.innerHTML =
                 '<form class="modal-form swep-week-form" id="swep-unified-form">' +
                 '<div class="swep-week-form-top"><strong>Week ' + assignedWeekNumber + '</strong>' + statusMarkup + '</div>' +
                 '<div class="form-grid-2 swep-location-instructor">' +
-                '<div class="field"><label class="field-label" for="su-location">Training location / type</label><input class="input" id="su-location" type="text" placeholder="e.g. Mechanical Workshop / Lab / Field" value="' + esc(currentLocation) + '" /></div>' +
+                '<div class="field"><label class="field-label" for="su-location">Training location / type</label><input class="input" id="su-location" type="text" value="' + esc(currentLocation) + '" /></div>' +
                 '<div class="field"><label class="field-label" for="su-instructor">Instructor name</label><input class="input" id="su-instructor" type="text" value="' + esc(currentInstructor) + '" /></div>' +
                 '</div>' +
                 '<div class="field"><span class="field-label">Program and Activities</span><div class="swep-daily-activities">' + dailyFields + '</div></div>' +
                 '<div class="form-grid-2 swep-tools-voice-grid">' +
-                '<div class="field"><label class="field-label" for="su-equipment">Equipment and Tools</label><textarea class="textarea" id="su-equipment" rows="4" placeholder="List machines, instruments, tools, or software used this week…">' + esc(currentEquipment) + '</textarea></div>' +
+                '<div class="field"><label class="field-label" for="su-equipment">Equipment/Tools</label><input class="input" id="su-equipment" type="text" value="' + esc(currentEquipment) + '" /></div>' +
                 '<div class="field"><span class="field-label">Voice Note</span><div class="swep-week-voice-wrap" id="su-week-voice-recorder"></div></div>' +
                 '</div>' +
-                '<div class="field"><label class="field-label" for="su-understanding">What I Learned</label><textarea class="textarea" id="su-understanding" rows="4" placeholder="Record the knowledge, skills, and practical understanding gained…">' + esc(currentUnderstanding) + '</textarea></div>' +
+                '<div class="field"><label class="field-label" for="su-understanding">What I Learned</label><input class="input" id="su-understanding" type="text" value="' + esc(currentUnderstanding) + '" /></div>' +
                 '<div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;"><button class="btn btn-ai-subtle btn-sm" type="button" id="su-refine-ai">' + ICONS.sparkles + ' Refine with KOLEVO AI</button><button class="btn btn-primary" type="submit">Save record</button></div></form>';
-            const modal = openModal({ title: item ? "Edit Week " + assignedWeekNumber + " Record" : "New Week " + assignedWeekNumber + " Record", content: wrap });
+            const modal = openModal({ title: item ? "Edit Week " + assignedWeekNumber + " Record" : "New Week " + assignedWeekNumber + " Record", content: wrap, wide: true });
             const dayFields = Array.from(wrap.querySelectorAll(".su-daily-activity"));
             const equipmentField = wrap.querySelector("#su-equipment");
             const locationField = wrap.querySelector("#su-location");
@@ -8845,7 +8878,8 @@
                 return result;
             }
             function updateAutoStatus() {
-                const complete = Object.keys(collectDailyActivities()).length > 0;
+                const currentDaily = collectDailyActivities();
+                const complete = workingDays.length > 0 && workingDays.every(function(day) { return Boolean(String(currentDaily[day] || "").trim()); });
                 if (statusReadout) {
                     statusReadout.className = "swep-form-status " + (complete ? "is-complete" : "is-progress");
                     statusReadout.innerHTML = '<i aria-hidden="true"></i>' + (complete ? "Completed" : "In progress");
@@ -8869,7 +8903,7 @@
                 const equipment = equipmentField.value.trim();
                 const location = locationField.value.trim();
                 const understanding = understandingField.value.trim();
-                const status = activity ? "Completed" : "In progress";
+                const status = workingDays.length > 0 && workingDays.every(function(day) { return Boolean(String(daily[day] || "").trim()); }) ? "Completed" : "In progress";
                 const swep = state.data.swep || (state.data.swep = {});
                 swep.attendance = Array.isArray(swep.attendance) ? swep.attendance : [];
                 if (item && item.source === "activity") {
@@ -8901,7 +8935,8 @@
             swep.attendance = Array.isArray(swep.attendance) ? swep.attendance : [];
             const swepSetup = (state.serviceSetup && state.serviceSetup.swep) || {};
             const totalWeeks = Math.max(1, Number(inferPlacementDurationWeeks(swepSetup)) || 12);
-            const workingDays = normalizeDays(swepSetup.workingDays).length ? normalizeDays(swepSetup.workingDays) : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const configuredWorkingDays = normalizeDays(swepSetup.workingDays);
+            const workingDays = (configuredWorkingDays.length ? configuredWorkingDays : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]).slice();
             const dayOffsets = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
             function getWeekDays(weekNum) {
@@ -8982,8 +9017,8 @@
                         (r.understanding ? '<div class="swep-record-section"><span class="field-label">What I Learned</span><p>' + esc(r.understanding) + '</p></div>' : '') +
                         '<div class="swep-record-actions"><button class="btn btn-secondary btn-sm" type="button" data-edit-swep-record="' + recordId + '">Edit record</button><button class="btn btn-ai-subtle btn-sm" type="button" data-ask-swep-ai="' + recordId + '">' + ICONS.sparkles + ' Ask KOLEVO AI</button></div></article>';
                 }).join("");
-                return '<details class="swep-week-record"' + (index === 0 ? ' open' : '') + '>' +
-                    '<summary class="swep-week-summary"><span class="swep-week-summary-main"><strong>' + esc(group.week) + '</strong><span>' + group.entries.length + ' record(s) · ' + esc(group.status) + '</span></span><span class="swep-week-toggle" aria-hidden="true"></span></summary>' +
+                return '<details class="swep-week-record">' +
+                    '<summary class="swep-week-summary"><span class="swep-week-summary-main"><strong>' + esc(group.week) + '</strong><span>' + group.entries.length + ' record(s) · ' + esc(group.status) + '</span></span><span class="swep-week-toggle" aria-hidden="true">Expand</span></summary>' +
                     '<div class="swep-week-body">' + entryMarkup + '</div></details>';
             }).join("");
             main.innerHTML =
@@ -12902,8 +12937,6 @@
             if (deleteAcctBtn && auth && authUser) {
                 deleteAcctBtn.addEventListener("click", function() {
                     const supportEmail = (auth.config && auth.config.SUPPORT_EMAIL) || "poakinosho@gmail.com";
-                    const whatsappNum = (auth.config && auth.config.SUPPORT_WHATSAPP_NUMBER) || "2348155887584";
-                    const waDisplay = whatsappNum === "2348155887584" ? "08155887584" : ("+" + whatsappNum);
                     const wrap = document.createElement("div");
                     wrap.className = "del-req-modal";
                     wrap.innerHTML =
@@ -12912,7 +12945,7 @@
                         '<div class="field"><span class="field-label">Preferred confirmation channel</span>' +
                         '<div class="del-req-channels">' +
                         '<label class="del-req-channel"><input type="radio" name="del-channel" value="email" checked /><span><strong>Email</strong><small>' + esc(supportEmail) + '</small></span></label>' +
-                        '<label class="del-req-channel"><input type="radio" name="del-channel" value="whatsapp" /><span><strong>WhatsApp</strong><small>' + esc(waDisplay) + '</small></span></label>' +
+                        '<label class="del-req-channel"><input type="radio" name="del-channel" value="whatsapp" /><span><strong>WhatsApp</strong><small>Open WhatsApp to confirm your request</small></span></label>' +
                         '</div></div>' +
                         '<div class="field"><label class="field-label" for="del-req-reason">Reason (optional)</label><textarea class="textarea" id="del-req-reason" rows="3" maxlength="600" placeholder="Let us know why you are leaving or anything we should note..."></textarea></div>' +
                         '<div class="field-error" id="del-req-err" hidden></div>' +
@@ -12946,8 +12979,8 @@
                                 '<p class="field-hint">Reference code: <code class="del-req-code">' + refCode + '</code></p>' +
                                 '<p class="field-hint">No email or WhatsApp message was sent automatically. Use the button below to open your prepared message and send it to KOLEVO support to confirm your request.</p>' +
                                 '<div class="del-req-actions">' +
-                                '<a class="btn btn-primary btn-sm" href="' + esc(mailLink) + '" target="_blank" rel="noopener noreferrer">Open Email request</a>' +
-                                (waLink ? '<a class="btn btn-secondary btn-sm" href="' + esc(waLink) + '" target="_blank" rel="noopener noreferrer">Open WhatsApp request</a>' : '') +
+                                (channel === "email" ? '<a class="btn btn-primary btn-sm" href="' + esc(mailLink) + '" target="_blank" rel="noopener noreferrer">Open Email request</a>' : '') +
+                                (channel === "whatsapp" && waLink ? '<a class="btn btn-secondary btn-sm" href="' + esc(waLink) + '" target="_blank" rel="noopener noreferrer">Open WhatsApp request</a>' : '') +
                                 '<button class="btn btn-secondary btn-sm" type="button" id="del-req-copy">Copy message</button>' +
                                 '</div>' +
                                 '<button class="btn btn-secondary btn-sm" type="button" id="del-req-finish" style="margin-top:0.5rem;">Sign out now</button>' +

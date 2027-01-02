@@ -1,5 +1,5 @@
 /* KOLEVO Progressive Web App Service Worker */
-const CACHE_NAME = "kolevo-shell-v11";
+const CACHE_NAME = "kolevo-shell-v13";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -30,7 +30,7 @@ self.addEventListener("install", (event) => {
       )
     )
   );
-  // Keep new worker waiting until user confirms Refresh now (or claims immediately on first install).
+  // Keep update workers waiting so the user can refresh the application when ready.
   if (!self.registration.active) {
     self.skipWaiting();
   }

@@ -672,32 +672,44 @@
         if (window.__kolevoSwRegistered) return;
         window.__kolevoSwRegistered = true;
 
-        window.addEventListener("load", function() {
+        function registerAndWatchServiceWorker() {
             navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).then(function(registration) {
                 activeSwRegistration = registration;
-                if (registration.waiting && navigator.serviceWorker.controller) {
-                    showPwaUpdateNotice(registration);
-                }
+                // A waiting worker means a real update is ready, including after a previous visit.
+                if (registration.waiting) showPwaUpdateNotice(registration);
                 registration.addEventListener("updatefound", function() {
                     const installing = registration.installing;
                     if (!installing) return;
                     installing.addEventListener("statechange", function() {
+                        // A first install has no existing controller; only announce a real update.
                         if (installing.state === "installed" && navigator.serviceWorker.controller) {
                             showPwaUpdateNotice(registration);
                         }
                     });
                 });
-                registration.update().catch(function() {});
+                registration.update().then(function() {
+                    if (registration.waiting) showPwaUpdateNotice(registration);
+                }).catch(function() {});
                 document.addEventListener("visibilitychange", function() {
                     if (document.visibilityState === "visible") {
-                        registration.update().catch(function() {});
+                        if (registration.waiting) showPwaUpdateNotice(registration);
+                        registration.update().then(function() {
+                            if (registration.waiting) showPwaUpdateNotice(registration);
+                        }).catch(function() {});
                     }
+                });
+                window.addEventListener("focus", function() {
+                    registration.update().then(function() {
+                        if (registration.waiting) showPwaUpdateNotice(registration);
+                    }).catch(function() {});
                 });
             }).catch(function(error) {
                 window.__kolevoSwRegistered = false;
                 console.warn("KOLEVO offline shell could not be registered:", error);
             });
-        }, { once: true });
+        }
+        if (document.readyState === "complete") registerAndWatchServiceWorker();
+        else window.addEventListener("load", registerAndWatchServiceWorker, { once: true });
     }
 
     /* ------------------------------------------------------------------------
